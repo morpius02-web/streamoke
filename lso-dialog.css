@@ -1,0 +1,145 @@
+/* ============================================================
+   LetSingOke — unified dialog system
+   Visual language taken from the Stream Oke "Support me" popup:
+   dark violet card, lilac hairline, gradient pill actions,
+   white D-pad focus ring. Shared by every web screen.
+   ============================================================ */
+:root{
+  --lso-dlg-bg:#16102a;
+  --lso-dlg-line:#c4b5fd;
+  --lso-dlg-ink:#ffffff;
+  --lso-dlg-dim:#b8aedb;
+  --lso-dlg-violet:#7c3aed;
+  --lso-dlg-violet-deep:#4c1d95;
+}
+
+.lso-dlg{
+  position:fixed;top:0;right:0;bottom:0;left:0;inset:0;z-index:2147483000;
+  display:none;align-items:center;justify-content:center;
+  padding:1.2rem;background:#05020cd9;
+  color:var(--lso-dlg-ink);
+  font-family:Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  -webkit-tap-highlight-color:transparent;
+}
+.lso-dlg.on{display:flex;animation:lsoDlgFade .16s ease-out}
+@keyframes lsoDlgFade{from{opacity:0}to{opacity:1}}
+
+.lso-dlg-card{
+  position:relative;
+  width:34rem;max-width:94vw;width:min(94vw,34rem);max-height:92vh;overflow:auto;
+  padding:1.6rem 1.5rem 1.35rem;
+  display:flex;flex-direction:column;align-items:center;gap:.8rem;
+  text-align:center;
+  background:linear-gradient(160deg,#1d1538 0%,#16102a 55%,#120c24 100%);
+  border:1px solid var(--lso-dlg-line);
+  border-radius:1.4rem;
+  box-shadow:0 1.6rem 4rem #000b,0 0 0 .35rem #7c3aed22;
+  animation:lsoDlgPop .18s cubic-bezier(.2,.9,.3,1.2);
+}
+@keyframes lsoDlgPop{from{transform:translateY(14px) scale(.97);opacity:0}to{transform:none;opacity:1}}
+.lso-dlg-card::before{
+  content:"";position:absolute;top:0;left:0;right:0;height:3px;
+  border-radius:1.4rem 1.4rem 0 0;
+  background:linear-gradient(90deg,#7c3aed,#c4b5fd,#7c3aed);
+}
+.lso-dlg-badge{
+  width:3.4rem;height:3.4rem;border-radius:1rem;flex:none;
+  display:grid;place-items:center;font-size:1.55rem;line-height:1;
+  background:linear-gradient(135deg,#7c3aed,#4c1d95);
+  box-shadow:0 .5rem 1.4rem #0008;
+}
+.lso-dlg-title{margin:0;font-size:1.45rem;font-weight:800;letter-spacing:-.01em;line-height:1.25;color:#fff}
+.lso-dlg-body{margin:0;color:var(--lso-dlg-dim);font-size:.98rem;line-height:1.5;max-width:100%}
+.lso-dlg-body b,.lso-dlg-body strong{color:#fff}
+.lso-dlg-body p{margin:0 0 .55rem}
+.lso-dlg-body p:last-child{margin-bottom:0}
+.lso-dlg-media{max-height:36vh;max-width:100%;border-radius:1rem;background:#fff;display:block;margin:0 auto}
+/* On a short window (a phone held upright, or a small box) the card would have to
+   scroll to reach Close, so the artwork gives up its height first. */
+@media (max-height:760px){
+  .lso-dlg{padding:.7rem}
+  .lso-dlg-card{padding:1rem 1.1rem .9rem;gap:.55rem;max-height:96vh}
+  .lso-dlg-media{max-height:26vh}
+  .lso-dlg-badge{width:2.7rem;height:2.7rem;font-size:1.25rem}
+  .lso-dlg-title{font-size:1.2rem}
+  .lso-dlg-body{font-size:.92rem;line-height:1.42}
+}
+.lso-dlg-actions{display:flex;flex-wrap:wrap;gap:.6rem;justify-content:center;width:100%;margin-top:.25rem}
+
+/* The host pages set `button{text-align:left}` (and flex centring on some of
+   them), which leaked into the dialog pills and pushed the Close label to the
+   left edge. Every rule below is scoped to .lso-dlg and re-asserted with
+   !important so the shared card looks identical on all screens. */
+.lso-dlg .lso-dlg-btn{
+  min-width:7rem;padding:.7rem 1.5rem;border-radius:999px;
+  font:inherit;font-weight:700;font-size:.95rem;line-height:1.2;
+  text-align:center!important;justify-content:center!important;align-items:center!important;
+  display:inline-flex!important;
+  color:#e9e3ff!important;background:#241a47!important;border:2px solid #4b3a86!important;
+  cursor:pointer;transition:transform .12s,border-color .12s,box-shadow .12s;
+  box-shadow:none;
+}
+.lso-dlg .lso-dlg-btn.primary{
+  color:#fff!important;border-color:transparent!important;
+  background:linear-gradient(135deg,#7c3aed,#c4b5fd)!important;
+  box-shadow:0 .4rem 1.2rem #7c3aed55;
+}
+.lso-dlg .lso-dlg-btn.danger{
+  color:#fff!important;border-color:transparent!important;
+  background:linear-gradient(135deg,#8b5cf6,#3b82f6)!important;
+  box-shadow:0 .4rem 1.2rem #8b5cf655;
+}
+.lso-dlg .lso-dlg-btn:hover,.lso-dlg .lso-dlg-btn:focus{
+  border-color:#fff!important;transform:translateY(-1px);
+}
+.lso-dlg .lso-dlg-btn:focus-visible{
+  outline:3px solid #fff;outline-offset:2px;
+  box-shadow:inset 0 0 0 4px rgba(124,58,237,.7);
+}
+
+/* ---- Legacy modal cards are pulled into the same design system ----
+   The player pages already ship several .modal > .card dialogs. Rather
+   than rewriting each one, a class is added at runtime so every dialog
+   in the app shares the Support-me card, buttons and focus ring. */
+.lso-unify.lso-card{
+  background:linear-gradient(160deg,#1d1538 0%,#16102a 55%,#120c24 100%)!important;
+  border:1px solid #c4b5fd!important;
+  border-radius:1.4rem!important;
+  box-shadow:0 1.6rem 4rem #000b,0 0 0 .35rem #7c3aed22!important;
+  color:#fff!important;
+}
+.lso-unify.lso-card h2,.lso-unify.lso-card h3{color:#fff!important;font-weight:800}
+.lso-unify.lso-card p{color:#b8aedb}
+.lso-unify.lso-card p b,.lso-unify.lso-card p strong{color:#fff}
+/* Legacy cards put their action labels in plain page buttons, which the host
+   page styles left-aligned. Centre every action inside a unified card. */
+.lso-unify.lso-card button{
+  text-align:center!important;justify-content:center!important;align-items:center!important;
+}
+.lso-unify.lso-card .btn:not(.pri):not(.primary),
+.lso-unify.lso-card button:not(.pri):not(.primary):not(.ok){
+  border-radius:999px!important;
+}
+.lso-unify.lso-card .btn.pri,
+.lso-unify.lso-card .btn.primary,
+.lso-unify.lso-card .ok,
+.lso-unify.lso-card button.pri,
+.lso-unify.lso-card button.ok{
+  background:linear-gradient(135deg,#7c3aed,#c4b5fd)!important;
+  color:#fff!important;border:2px solid transparent!important;
+  border-radius:999px!important;
+  box-shadow:0 .35rem 1rem #7c3aed55;
+}
+.lso-unify.lso-card .btn.pri:focus,
+.lso-unify.lso-card .btn.primary:focus,
+.lso-unify.lso-card .ok:focus,
+.lso-unify.lso-card button.pri:focus,
+.lso-unify.lso-card button.ok:focus{
+  border-color:#fff!important;
+  box-shadow:inset 0 0 0 4px rgba(124,58,237,.7)!important;
+}
+
+@media (prefers-reduced-motion:reduce){
+  .lso-dlg.on,.lso-dlg-card{animation:none}
+  .lso-dlg-btn{transition:none}
+}

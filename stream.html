@@ -5,12 +5,12 @@
    so the pages stay in pure-browser mode and use the same-origin API proxy. */
 (function(){
   if(window.Android)return;
-  var map={movie:'movie.html',iptv:'iptv.html',stream:'index.html'};
+  var map={movie:'movie.html',iptv:'iptv.html',stream:'index.html',music:'music.html'};
   window.Android={
     open:function(w){location.href=map[w]||(String(w)+'.html')},
     close:function(){if(history.length>1)history.back();else location.href='index.html'},
     exit:function(){location.href='index.html'},
-    music:function(){location.href='https://github.com/dabestakoh/ReChord/releases/latest'}
+    music:function(){location.href='music.html'}
   };
 })();
 </script>
@@ -705,8 +705,7 @@ textarea:focus,textarea:focus-visible,[role=button]:focus,[role=button]:focus-vi
   <button class="so-back" id="bBack" type="button" aria-label="Back"><svg viewBox="0 0 24 24"><path d="M20 11H7.8l5.6-5.6L12 4l-8 8 8 8 1.4-1.4L7.8 13H20z"/></svg></button>
   <div class="so-brand"><span class="r">STREAM</span><span class="t">OKE</span><span class="o">watch anything</span></div>
   <span class="so-end">Phone · Tablet · TV</span>
-  <button class="so-support" id="bSupport" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-8-4.9-8-10.5A4.5 4.5 0 0 1 12 7a4.5 4.5 0 0 1 8 3.5C20 16.1 12 21 12 21z"/></svg><span>Support</span></button>
-</header>
+  </header>
 <div class="so-stage">
   <section class="so-hero">
     <h1>Pick a screen.</h1>
@@ -808,17 +807,6 @@ $('bIptv').onclick=function(){go('iptv')};
 $('bMovie').onclick=function(){go('movie')};
 $('bMusic').onclick=function(){try{Android.music()}catch(e){location.href='https://github.com/dabestakoh/ReChord/releases/latest'}};
 $('bBack').onclick=close;
-$('bSupport').onclick=openS;
-function openS(){
-  LsoDialog.show({
-    icon:'S',title:'Support me',
-    html:'<p>Enjoying Stream Oke? Any amount of support helps keep the app free and updated. Maraming salamat!</p>'
-      +'<img class="lso-dlg-media" src="gcash_qr.png" alt="GCash QR code">'
-      +'<p>Open <b>GCash</b> &rarr; <b>Scan QR</b> &rarr; scan this code &rarr; enter any amount.<br>On this phone? Screenshot the QR and use <b>Upload QR</b> in GCash.</p>',
-    buttons:[{label:'Close',value:true,primary:true}],
-    onClose:function(){$('bBack').focus()}
-  });
-}
 function closeS(){LsoDialog.close()}
 window.stBack=function(){if(LsoDialog.active()){closeS();return true}return false};
 $('bIptv').focus();

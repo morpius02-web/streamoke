@@ -936,10 +936,13 @@ var CN={};CT.forEach(function(c){CN[c[0]]=c[1]});
    because that is the copy whose tokens they keep refreshed. `key` is the channel key in
    my_channels.json - it is only used to build the relay URL, never shown. `url` stays as
    the direct upstream so the channel still plays when the relay is not running. */
+var SO_HLS_PROXY='';
+/* Same-origin UA-rewriting proxy, used by the hosted build so GMA/A2Z/ALLTV2
+   also play in desktop browsers, which the ZTE boxes otherwise answer with 403. */
 var PH_EXTRA=[
- {name:'GMA TV',id:'5',grp:'General',cc:'ph',logo:'https://i.imgur.com/cGvKkQy.png',key:'gma',keep:1,
+ {name:'GMA TV',id:'5',grp:'General',cc:'ph',logo:'https://i.imgur.com/cGvKkQy.png',key:'gma',keep:1,px:'gma',
   url:'http://136.158.97.2:6610/001/2/ch00000090990000001093/index.m3u8?AuthInfo=v87HD9rEhwHiAdYyrP20Tg5pgSMSITY%2FHYvvCWJRp%2BoLvT86fM74ocVChyFS93HUytokK1MIobcue1ImXa0ZEA%3D%3D&version=v1.0&BreakPoint=0&virtualDomain=001.live_hls.zte.com&programid=ch00000000000000001214&contentid=ch00000000000000001214&videoid=ch00000090990000001093&recommendtype=0&userid=1084724632836&boid=001&stbid=02%3A00%3A00%3A00%3A00%3A00&terminalflag=1&profilecode=&usersessionid=FGE3OISG4KGXXX&NeedJITP=1&JITPMediaType=HLS&JITPDRMType=NO'},
- {name:'A2Z',id:'6',grp:'General',cc:'ph',logo:'https://i.imgur.com/1zsdloF.png',key:'a2z',keep:1,srv:'AZ2',
+ {name:'A2Z',id:'6',grp:'General',cc:'ph',logo:'https://i.imgur.com/1zsdloF.png',key:'a2z',keep:1,px:'a2z',srv:'AZ2',
   url:'http://136.239.173.2:6610/001/2/ch00000090990000001087/index.m3u8?AuthInfo=v87HD9rEhwHiAdYyrP20Tg5pgSMSITY%2FHYvvCWJRp%2BqHRrK8UUahwItHhKpXgPXKytokK1MIobcue1ImXa0ZEA%3D%3D&version=v1.0&BreakPoint=0&virtualDomain=001.live_hls.zte.com&programid=ch00000000000000001176&contentid=ch00000000000000001176&videoid=ch00000090990000001087&recommendtype=0&userid=1287297673984&boid=001&stbid=02%3A00%3A00%3A00%3A00%3A00&terminalflag=1&profilecode=&usersessionid=U4DB4Z0H2EXXXX&NeedJITP=1&JITPMediaType=HLS&JITPDRMType=NO'},
  {name:'Cine Mo! / Cinemo',id:'8',grp:'General',cc:'ph',logo:'https://i.imgur.com/KUwrSOH.png',key:'cinemo',srv:'Cine Mo!',
   url:'https://d1bail49udbz1k.cloudfront.net/out/v1/78e282e04f0944f3ad0aa1db7a1be645/index.m3u8'},
@@ -957,8 +960,8 @@ var PH_EXTRA=[
     TV5 and NBA TV Philippines were dropped on request. Both were DASH-only and
     Common-Encryption, and the live API still lists them, so HIDE below filters them out
     of the server feed too - otherwise they would be appended straight back. */
- {name:'ALLTV2',id:'ph-alltv2',grp:'General',cc:'ph',key:'alltv2',logo:'logos/alltv2.png',
-  url:'http://136.239.158.10:6610/001/2/ch00000090990000001179/manifest.mpd?AuthInfo=v87HD9rEhwHiAdYyrP20Tg5pgSMSITY%2FHYvvCWJRp%2Bow35sHUcBhGBpxqddBGYEnytokK1MIobcue1ImXa0ZEA%3D%3D&version=v1.0&BreakPoint=0&virtualDomain=001.live_hls.zte.com&programid=ch00000000000000001415&contentid=ch00000000000000001415&videoid=ch00000090990000001179&recommendtype=0&userid=1205050496206&boid=001&stbid=02%3A00%3A00%3A00%3A00%3A00&terminalflag=1&profilecode=&usersessionid=02WMA0HI2O3AXX&NeedJITP=1&JITPMediaType=DASH&JITPDRMType=NO'}
+ {name:'ALLTV2',id:'ph-alltv2',grp:'General',cc:'ph',key:'alltv2',px:'alltv2',logo:'logos/alltv2.png',
+  url:'http://136.239.158.10:6610/001/2/ch00000090990000001179/index.m3u8?AuthInfo=v87HD9rEhwHiAdYyrP20Tg5pgSMSITY%2FHYvvCWJRp%2Bow35sHUcBhGBpxqddBGYEnytokK1MIobcue1ImXa0ZEA%3D%3D&version=v1.0&BreakPoint=0&virtualDomain=001.live_hls.zte.com&programid=ch00000000000000001415&contentid=ch00000000000000001415&videoid=ch00000090990000001179&recommendtype=0&userid=1205050496206&boid=001&stbid=02%3A00%3A00%3A00%3A00%3A00&terminalflag=1&profilecode=&usersessionid=02WMA0HI2O3AXX&NeedJITP=1&JITPMediaType=HLS&JITPDRMType=NO'}
 ];
 /* ---- Live channel server ----
    The stations above are pinned to upstream links whose AuthInfo token is issued per
@@ -1007,7 +1010,7 @@ function mergeLive(){
     if(!s){head.push(x);return}
     delete by[k];
     head.push({name:x.name,id:x.id,grp:x.grp,cc:'ph',logo:s.logo||x.logo,key:x.key,
-      url:x.keep?x.url:s.url,drm:s.url===x.url?x.drm:null});
+      url:x.keep?x.url:s.url,px:x.px,drm:s.url===x.url?x.drm:null});
   });
   Object.keys(by).forEach(function(k){if(!hidden(k))head.push(by[k])});
   return head;
@@ -1455,8 +1458,14 @@ function stopHls(){if(hls){try{hls.destroy()}catch(e){}hls=null}
    reachable: 127.0.0.1 for the same machine, 10.0.2.2 for an Android emulator on that PC
    (LDPlayer / MEmu map the host loopback there). Set localStorage ip_srv
    (e.g. "http://192.168.1.10:8899") to use a LAN address. */
+function soHlsUrl(x,u){
+  if(!SO_HLS_PROXY||!x||!x.px||!/\.m3u8/i.test(u))return u;
+  try{var a=document.createElement('a');a.href=u;
+    return SO_HLS_PROXY+x.px+'/'+a.pathname.replace(/^\//,'')+(a.search||'')}
+  catch(e){return u}
+}
 function srcList(x){
-  var ext=/\.mpd(\?|$)/i.test(x.url)?'.mpd':'.m3u8',out=[{u:x.url,p:0,drm:x.drm}],b=ls('ip_srv','');
+  var ext=/\.mpd(\?|$)/i.test(x.url)?'.mpd':'.m3u8',out=[{u:soHlsUrl(x,x.url),p:0,drm:x.drm}],b=ls('ip_srv','');
   if(x.key){
     if(b){out.push({u:String(b).replace(/\/+$/,'')+'/live/'+x.key+ext,p:1})}
     else{
@@ -1594,16 +1603,6 @@ $('q').addEventListener('keydown',function(e){var q=$('q');
   else if(e.key==='ArrowLeft'&&q.selectionStart===0){$('bSearch').focus();e.preventDefault()}
   else if(e.key==='ArrowUp'||e.key==='Escape'){q.blur();$('bSearch').focus();e.preventDefault()}});
 
-function openS(){
-  LsoDialog.show({
-    icon:'\u2764',title:'Support me',
-    html:'<p>Enjoying Stream Oke? Any amount of support helps keep the app free and updated. Maraming salamat!</p>'
-      +'<img class="lso-dlg-media" src="gcash_qr.png" alt="GCash QR code">'
-      +'<p>Open <b>GCash</b> on your phone &rarr; <b>Scan QR</b> &rarr; scan this code &rarr; enter any amount.<br>Or take a screenshot of this QR first and use <b>Upload QR</b> in GCash.</p>',
-    buttons:[{label:'Close',value:true,primary:true}],
-    onClose:function(){$('bRel').focus()}
-  });
-}
 function closeS(){LsoDialog.close()}
 
 window.ipBack=function(){

@@ -192,6 +192,103 @@ def yt_stream(request: Request):
     return JSONResponse({"error": last_reason}, status_code=442, headers=CORS)
 
 
+# --- YouTube Music (catalogue-quality metadata: track, artist, album, duration) ---
+YTM_CTX = {"client": {"clientName": "WEB_REMIX", "clientVersion": "1.20250204.01.00",
+                      "hl": "en", "gl": "PH"}}
+YTM_UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+          "(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36")
+YTM_SONGS = "EgWKAQIIAWoKEAkQBRAKEAMQBA%3D%3D"
+
+
+def ytm_post(path, payload):
+    req = urllib.request.Request(
+        "https://music.youtube.com/youtubei/v1/" + path + "?prettyPrint=false",
+        data=json.dumps(payload).encode("utf-8"),
+        headers={"Content-Type": "application/json", "User-Agent": YTM_UA,
+                 "Origin": "https://music.youtube.com",
+                 "Referer": "https://music.youtube.com/"},
+        method="POST",
+    )
+    with urllib.request.urlopen(req, timeout=30) as r:
+        return json.loads(r.read().decode("utf-8", "replace"))
+
+
+def _runs_text(node):
+    if not node:
+        return ""
+    if node.get("simpleText"):
+        return node["simpleText"]
+    return "".join(str(r.get("text", "")) for r in (node.get("runs") or []))
+
+
+def _dur_secs(s):
+    try:
+        total = 0
+        for part in str(s or "").split(":"):
+            total = total * 60 + int(part)
+        return total
+    except Exception:
+        return 0
+
+
+@app.get("/ytm/search")
+def ytm_search(request: Request):
+    q = request.query_params.get("q", "")
+    if not q:
+        return JSONResponse({"results": []}, headers=CORS)
+    try:
+        d = ytm_post("search", {"context": YTM_CTX, "query": q, "params": YTM_SONGS})
+    except Exception as e:
+        return JSONResponse({"error": str(e)}, status_code=502, headers=CORS)
+
+    out, seen = [], set()
+
+    def walk(n, dep=0):
+        if dep > 12 or not isinstance(n, (dict, list)):
+            return
+        if isinstance(n, list):
+            for x in n:
+                walk(x, dep + 1)
+            return
+        r = n.get("musicResponsiveListItemRenderer")
+        if isinstance(r, dict):
+            vid = ""
+            try:
+                vid = r["playlistItemData"]["videoId"]
+            except Exception:
+                try:
+                    vid = (r["overlay"]["musicItemThumbnailOverlayRenderer"]["content"]
+                           ["musicPlayButtonRenderer"]["playNavigationEndpoint"]
+                           ["watchEndpoint"]["videoId"])
+                except Exception:
+                    pass
+            cols = r.get("flexColumns") or []
+            title = _runs_text((cols[0].get("musicResponsiveListItemFlexColumnRenderer", {})
+                                .get("text")) if cols else None)
+            sub = _runs_text((cols[1].get("musicResponsiveListItemFlexColumnRenderer", {})
+                              .get("text")) if len(cols) > 1 else None)
+            parts = [p.strip() for p in sub.split("\u2022") if p.strip()]
+            artist = parts[0] if parts else "YouTube Music"
+            album = parts[1] if len(parts) > 2 else ""
+            duration = parts[-1] if len(parts) > 1 and ":" in parts[-1] else ""
+            art = ""
+            try:
+                art = (r["thumbnail"]["musicThumbnailRenderer"]["thumbnail"]
+                       ["thumbnails"][-1]["url"])
+            except Exception:
+                pass
+            if vid and title and vid not in seen and _dur_secs(duration) <= 1200 and len(title) <= 100:
+                seen.add(vid)
+                out.append({"id": vid, "title": title, "artist": artist,
+                            "album": album, "duration": duration, "art": art})
+        for k in n:
+            if isinstance(n[k], (dict, list)):
+                walk(n[k], dep + 1)
+
+    walk(d)
+    return JSONResponse({"results": out[:40]}, headers=CORS)
+
+
 @app.get("/proxy")
 def proxy(request: Request):
     target = request.query_params.get("u", "")

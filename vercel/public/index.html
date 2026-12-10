@@ -703,7 +703,6 @@ textarea:focus,textarea:focus-visible,[role=button]:focus,[role=button]:focus-vi
 
 </head><body>
 <header class="so-head">
-  <button class="so-back" id="bBack" type="button" aria-label="Back"><svg viewBox="0 0 24 24"><path d="M20 11H7.8l5.6-5.6L12 4l-8 8 8 8 1.4-1.4L7.8 13H20z"/></svg></button>
   <div class="so-brand"><span class="r">STREAM</span><span class="t">OKE</span><span class="o">watch anything</span></div>
   <span class="so-end">Phone · Tablet · TV</span>
   </header>
@@ -807,7 +806,6 @@ function close(){try{Android.close()}catch(e){}}
 $('bIptv').onclick=function(){go('iptv')};
 $('bMovie').onclick=function(){go('movie')};
 $('bMusic').onclick=function(){try{Android.music()}catch(e){location.href='https://github.com/dabestakoh/ReChord/releases/latest'}};
-$('bBack').onclick=close;
 function closeS(){LsoDialog.close()}
 window.stBack=function(){if(LsoDialog.active()){closeS();return true}return false};
 $('bIptv').focus();
@@ -817,10 +815,10 @@ document.addEventListener('keydown',function(e){
   if(LsoDialog.active()){e.preventDefault();return}
   if(k==='Escape'||k==='Backspace'){close();e.preventDefault();return}
   if(k==='ArrowLeft'||k==='ArrowUp'){
-    if(i>0)tiles[i-1].focus();else $('bBack').focus();
+    if(i>0)tiles[i-1].focus();else tiles[tiles.length-1].focus();
     e.preventDefault();return}
   if(k==='ArrowRight'||k==='ArrowDown'){
-    if(a===$('bBack')||i<0)tiles[0].focus();else if(i<tiles.length-1)tiles[i+1].focus();
+    if(i<0)tiles[0].focus();else if(i<tiles.length-1)tiles[i+1].focus();else tiles[0].focus();
     e.preventDefault()}
 });
 })();

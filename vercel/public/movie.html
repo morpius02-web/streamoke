@@ -1592,7 +1592,14 @@ var PROMO_RE=/invite\s*(your\s*)?friends?|free\s*premium|get\s*(free\s*)?(vip|pr
 function isPromo(o){if(!o)return false;var t=String(o.title||o.name||'');if(PROMO_RE.test(t))return true;
   var hasDp=!!(o.detailPath||o.detail_path||o.dp);if(hasDp)return false;
   try{return PROMO_RE.test(JSON.stringify(o).slice(0,1500))}catch(e){return false}}
-function notPromo(o){return !isPromo(o)&&!adultItem(o)}
+var JUNK_RE=/\b(playlist|nonstop|non-stop|megamix|mixtape|compilation|nursery rhymes?|baby songs?|lullab\w*|karaoke|murotal|pengajian|sermon|podcast|ted ?talk|tedx|freestyle|dj mix|remix|lyric video|full album|study music|sleep music|acoustic music|instrumental music|top trending|best of live|home tour|vlog|unboxing|reaction|tutorial|how to)\b/i;
+function junkItem(x){
+  if(!x)return false;
+  var t=String(x.title||x.name||'');
+  if(t.length>70)return true;
+  return JUNK_RE.test(t);
+}
+function notPromo(o){return !isPromo(o)&&!adultItem(o)&&!junkItem(o)}
 function currentYear(){return new Date().getFullYear()}
 function releaseYear(x){
   var y=String((x&&(x.year||x.release_date||x.releaseDate))||'').slice(0,4);

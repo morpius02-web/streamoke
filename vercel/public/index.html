@@ -794,7 +794,7 @@ textarea:focus,textarea:focus-visible,[role=button]:focus,[role=button]:focus-vi
       </svg></span>
       <span class="wash"></span>
       <span class="tag">Music</span>
-      <span class="meta"><b>Music Oke</b><small>ReChord player</small></span>
+      <span class="meta"><b>Music Oke</b><small>Full songs, your way</small></span>
     </button>
   </main>
 </div>
@@ -805,7 +805,7 @@ function go(w){try{Android.open(w)}catch(e){}}
 function close(){try{Android.close()}catch(e){}}
 $('bIptv').onclick=function(){go('iptv')};
 $('bMovie').onclick=function(){go('movie')};
-$('bMusic').onclick=function(){try{Android.music()}catch(e){location.href='https://github.com/dabestakoh/ReChord/releases/latest'}};
+$('bMusic').onclick=function(){try{Android.music()}catch(e){location.href='music.html'}};
 function closeS(){LsoDialog.close()}
 window.stBack=function(){if(LsoDialog.active()){closeS();return true}return false};
 $('bIptv').focus();

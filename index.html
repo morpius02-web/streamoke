@@ -6,11 +6,12 @@
    so the pages stay in pure-browser mode and use the same-origin API proxy. */
 (function(){
   if(window.Android)return;
-  var map={ani:'anioke.html',movie:'movie.html',iptv:'iptv.html',stream:'index.html'};
+  var map={movie:'movie.html',iptv:'iptv.html',stream:'index.html'};
   window.Android={
     open:function(w){location.href=map[w]||(String(w)+'.html')},
     close:function(){if(history.length>1)history.back();else location.href='index.html'},
-    exit:function(){location.href='index.html'}
+    exit:function(){location.href='index.html'},
+    music:function(){location.href='https://github.com/dabestakoh/ReChord/releases/latest'}
   };
 })();
 </script>
@@ -777,22 +778,25 @@ textarea:focus,textarea:focus-visible,[role=button]:focus,[role=button]:focus-vi
       <span class="meta"><b>Movie Oke</b><small>Films and series</small></span>
     </button>
 
-    <button class="so-card" id="bAni" type="button" style="--accent:#6366f1">
+    <button class="so-card" id="bMusic" type="button" style="--accent:#22d3ee">
       <span class="art"><svg viewBox="0 0 400 400" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-        <rect width="400" height="400" fill="#0b1035"/>
-        <g stroke="#6366f1" stroke-width="3" opacity=".55">
-          <path d="M-20 300 L160 120"/><path d="M-20 350 L210 120"/><path d="M40 400 L270 170"/>
-          <path d="M420 300 L240 120"/><path d="M420 350 L190 120"/><path d="M360 400 L130 170"/>
+        <rect width="400" height="400" fill="#061c2b"/>
+        <g fill="none" stroke="#22d3ee" stroke-width="5" opacity=".45">
+          <path d="M0 300h400M0 250h400M0 200h400M0 150h400"/>
         </g>
-        <path d="M200 58 L226 142 L310 168 L226 194 L200 278 L174 194 L90 168 L174 142 Z" fill="#93c5fd" opacity=".9"/>
-        <path d="M200 110 L214 154 L258 168 L214 182 L200 226 L186 182 L142 168 L186 154 Z" fill="#f5f3ff" opacity=".9"/>
-        <g fill="#c4b5fd">
-          <circle cx="78" cy="76" r="5"/><circle cx="332" cy="92" r="4"/><circle cx="310" cy="306" r="6"/><circle cx="96" cy="318" r="4"/>
+        <g fill="#67e8f9">
+          <rect x="70" y="205" width="30" height="95" rx="12"/>
+          <rect x="118" y="160" width="30" height="140" rx="12"/>
+          <rect x="166" y="105" width="30" height="195" rx="12"/>
+          <rect x="214" y="180" width="30" height="120" rx="12"/>
+          <rect x="262" y="135" width="30" height="165" rx="12"/>
+          <rect x="310" y="220" width="30" height="80" rx="12"/>
         </g>
+        <path d="M258 72v92a30 30 0 1 1-22-29V96l92-20v88a30 30 0 1 1-22-29V46z" fill="#f0fdfa" opacity=".95"/>
       </svg></span>
       <span class="wash"></span>
-      <span class="tag">Anime</span>
-      <span class="meta"><b>AniOke</b><small>Official streams</small></span>
+      <span class="tag">Music</span>
+      <span class="meta"><b>Music Oke</b><small>ReChord player</small></span>
     </button>
   </main>
 </div>
@@ -803,7 +807,7 @@ function go(w){try{Android.open(w)}catch(e){}}
 function close(){try{Android.close()}catch(e){}}
 $('bIptv').onclick=function(){go('iptv')};
 $('bMovie').onclick=function(){go('movie')};
-$('bAni').onclick=function(){go('ani')};
+$('bMusic').onclick=function(){try{Android.music()}catch(e){location.href='https://github.com/dabestakoh/ReChord/releases/latest'}};
 $('bBack').onclick=close;
 $('bSupport').onclick=openS;
 function openS(){
@@ -819,7 +823,7 @@ function openS(){
 function closeS(){LsoDialog.close()}
 window.stBack=function(){if(LsoDialog.active()){closeS();return true}return false};
 $('bIptv').focus();
-var tiles=[$('bIptv'),$('bMovie'),$('bAni')];
+var tiles=[$('bIptv'),$('bMovie'),$('bMusic')];
 document.addEventListener('keydown',function(e){
   var k=e.key,a=document.activeElement,i=tiles.indexOf(a);
   if(LsoDialog.active()){e.preventDefault();return}

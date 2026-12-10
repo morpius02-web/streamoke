@@ -5,11 +5,12 @@
    so the pages stay in pure-browser mode and use the same-origin API proxy. */
 (function(){
   if(window.Android)return;
-  var map={ani:'anioke.html',movie:'movie.html',iptv:'iptv.html',stream:'index.html'};
+  var map={movie:'movie.html',iptv:'iptv.html',stream:'index.html'};
   window.Android={
     open:function(w){location.href=map[w]||(String(w)+'.html')},
     close:function(){if(history.length>1)history.back();else location.href='index.html'},
-    exit:function(){location.href='index.html'}
+    exit:function(){location.href='index.html'},
+    music:function(){location.href='https://github.com/dabestakoh/ReChord/releases/latest'}
   };
 })();
 </script>
@@ -974,7 +975,7 @@ button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible,[r
 </script>
 
 <style id="tv-scale">
-/* ---- 10-foot scale ---- see anioke.html for the reasoning ---- */
+/* ---- 10-foot scale ---- see the redesign notes ---- */
 html{font-size:clamp(10px,2.3vh,60px)}
 /* --cw was clamped to 240px, which is 4.9% of a 4K panel against 7.3% of a
    1080p one. 13.5vw keeps ~7 posters in a row on any panel. */
@@ -1032,8 +1033,6 @@ button:focus,select:focus,input:focus{outline:3px solid rgba(168,85,247,.85);out
    have borders, so the shadow can go without changing the design. */
 .card .nm,.row .chip{box-shadow:none!important}
 </style>
-<script src="../osk/noime.js"></script>
-
 <style id="lso-portrait-compact">
 @media (orientation:portrait){
   html{font-size:clamp(10px,min(2.6vw,2vh),14px)!important}
@@ -1580,6 +1579,7 @@ function pageSize(){return 20}
 function endpoint(){
   if(query)return '/search?q='+encodeURIComponent(query)+'&page='+page+'&per_page=20';
   if(tab==='mov'||tab==='tv'){var f=fGet(tab);
+    if(!NAT){var sq0=soCatQuery(f);if(sq0)return '/search?q='+encodeURIComponent(sq0)+'&page='+page+'&per_page='+pageSize()}
     return '/filter?tab='+(tab==='mov'?2:5)+'&page='+page+'&per_page='+pageSize()
       +'&genre='+encodeURIComponent(f.genre)+'&country='+encodeURIComponent(f.country)
       +'&year='+encodeURIComponent(f.year)+'&sort='+encodeURIComponent(f.sort)
@@ -1826,7 +1826,7 @@ function updPlayLbl(){if(!cur)return;var k=plKey(),lbl='Play',res=false;
   if(!(k.tv&&$('dSe').style.display!=='flex')){var p=PRG[k.id+'|'+k.se+'|'+k.ep];if(p&&p.t>10){lbl='Resume '+fmt(p.t);res=true}}
   $('bPlay').innerHTML=(res?IC_RES:IC_PLAY)+'<span>'+lbl+'</span>';renderEpGrid()}
 function prefetchPlay(){clearTimeout(pfP);pfP=setTimeout(function(){if(!cur||!det||!$('mDet').classList.contains('on'))return;var k=plKey();
-  findStreams({id:k.id,se:k.se,ep:k.ep,dp:cur.dp||(det&&det.detail_path)||''}).catch(function(){})},600)}
+  findStreams({id:k.id,se:k.se,ep:k.ep,dub:k.id!==cur.id?1:0,dp:cur.dp||(det&&det.detail_path)||''}).catch(function(){})},600)}
 function restoreLast(x){var le=LASTEP[x.id];if(!le||!seasons.length)return;var se=le.se,ep=le.ep,s=seasons.filter(function(z){return String(z.season)===String(se)})[0];if(!s)return;
   if(le.fin){if(ep<s.episode_count)ep++;else{var ns=seasons.filter(function(z){return z.season>se})[0];if(ns){se=ns.season;ep=1}}}
   $('sSe').value=String(se);fillEp();var n=$('sEp').options.length;$('sEp').value=String(Math.max(1,Math.min(ep,n)))}
@@ -1917,7 +1917,10 @@ var ICO_PLAY='<svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>',ICO_PAUS
 function isTvNow(){return det&&(det.subject_type===2||det.type==='Series')||(cur&&cur.type==='Series')}
 function errMsg(e){var m=e&&e.message;if(m==='upgrade')return'Server only returned an app-upgrade notice video. Please try again later or pick another title.';if(m==='none')return'No stream found for this title.';return'Stream failed ('+(m||'error')+').'}
 function findStreams(c){
-  var path='/api/stream/'+encodeURIComponent(c.id)+'?se='+c.se+'&ep='+c.ep+(c.dp?'&detail_path='+encodeURIComponent(c.dp):'');
+  /* SO DUB FIX: the backend resolves detail_path to the ORIGINAL subject and returns its
+     streams, so a Tagalog pick silently played the original audio. A dub subject has to be
+     looked up by its own id alone; detail_path is only sent for the original track. */
+  var path='/api/stream/'+encodeURIComponent(c.id)+'?se='+c.se+'&ep='+c.ep+((c.dp&&!c.dub)?'&detail_path='+encodeURIComponent(c.dp):'');
   var hit=SCH[path];if(hit&&Date.now()-hit.ts<120000)return hit.p;
   function usable(d){
     d=d||{};var raw=(d.streams||[]).filter(function(s){return s&&s.url});
@@ -1945,6 +1948,7 @@ $('bPlay').onclick=function(){
   startPlay({id:id,se:se,ep:ep,lang:lang,dub:id!==cur.id?1:0,title:(det&&det.title||cur.title),sub:tv?'S'+se+':E'+ep:'',tv:tv,dp:cur.dp||(det&&det.detail_path)||'',cid:cur.id,meta:{id:cur.id,title:cur.title,cover:cur.cover,type:cur.type,year:cur.year,rating:cur.rating,dp:cur.dp||(det&&det.detail_path)||''}});
 };
 function startPlay(c){
+  try{window.__DBG="id="+c.id+" dub="+(c.dub||0)+" lang="+(c.lang||"")+" cur="+((window.cur&&cur.id)||"?")}catch(e){}
   plCtx=c;var dm=$('dMsg');dm.textContent='Finding stream…';dm.className='msg';$('bPlay').disabled=true;
   findStreams(c).then(function(list){
     streams=list;setTitles(c);fillQ();
@@ -1968,6 +1972,7 @@ function viaProxy(s,url){var h={};var src=s&&s.headers||{};for(var k in src)h[k]
   return 'https://wbapp-tx194n3j3wnjuvzpejp2zo.apps.workbuddy.host/proxy?u='+encodeURIComponent(url||s.url)+(Object.keys(h).length?'&h='+b64u(h):'')+'&sharecode=7ILMKQYSMX'}
 function killDash(){if(dash){try{dash.reset()}catch(e){}dash=null}}
 function playStream(i){
+  var s=streams[i];if(!s)return;try{document.title=(window.__DBG||"")+" || "+(s.source||"")+" | "+String(s.url).slice(0,60)}catch(e){}
   var s=streams[i];if(!s)return;killDash();qIdx=i;spin(true);ppSt=null;
   if(NVOK&&!isDashS(s)&&nvStart(s))return;
   nvStop();
@@ -2063,7 +2068,7 @@ function epNeighbor(d){var c=plCtx;if(!c||!c.tv)return null;
 function hasNeighbor(d){return !!epNeighbor(d)}
 function jumpTo(se,ep){var c=plCtx;if(!c||!c.tv||c.local)return;
   $('sSe').value=String(se);fillEp();$('sEp').value=String(ep);
-  loadEpisode({id:c.id,se:se,ep:ep,title:c.title,sub:'S'+se+':E'+ep,tv:true,dp:c.dp})}
+  loadEpisode({id:c.id,se:se,ep:ep,title:c.title,sub:'S'+se+':E'+ep,tv:true,dp:c.dp,dub:c.dub,lang:c.lang})}
 function step(d){var c=plCtx;if(!c||!c.tv)return;var n=epNeighbor(d);
   if(!n){if(d>0)pmFlash('Last episode');return}
   if(c.local){playLocalAt(c.list,n.idx);return}
@@ -2692,8 +2697,34 @@ function rowSrc(t){t=String(t||'');var g='ALL',tids=[2,5];
   else if(/series|drama|tv|show|episode/i.test(t))tids=[5];
   else if(/movie|film/i.test(t))tids=[2];
   return{tids:tids,g:g,k:0,pg:{}}}
+
+/* SO CATEGORY FIX: the static host has no signed list endpoint, and its /movies feed
+   ignores country/genre/classify (it returns the same rotating list for every query), so
+   picking "Filipino" showed unrelated titles. Those categories are translated into a
+   search phrase instead, which the host does answer correctly. */
+function soCatQuery(f){
+  f=f||{};
+  var c=String(f.country||''),g=String(f.genre||''),k=String(f.classify||'');
+  if(/philippin/i.test(c))return 'Filipino';
+  if(/korea/i.test(c))return 'Korean drama';
+  if(/china/i.test(c))return 'Chinese drama';
+  if(/japan/i.test(c))return 'Japanese drama';
+  if(/thai/i.test(c))return 'Thai drama';
+  if(/india/i.test(c))return 'Indian';
+  if(k)return k;
+  if(/^horror$/i.test(g))return 'Horror';
+  if(/^anime$|^animation$/i.test(g))return 'Anime';
+  if(/^comedy$/i.test(g))return 'Comedy';
+  if(/^action$/i.test(g))return 'Action';
+  if(/^romance$/i.test(g))return 'Romance';
+  if(/^thriller$/i.test(g))return 'Thriller';
+  if(/^drama$/i.test(g))return 'Drama';
+  return '';
+}
 function fetchList(tid,g,pg,per,c){var ge=g&&g!=='ALL',gq=(ge?'&genre='+encodeURIComponent(g):'')+(c&&c!=='ALL'?'&country='+encodeURIComponent(c):'');
   if(NAT)return api('/filter?tab='+tid+'&page='+pg+'&per_page='+per+gq);
+  var sq1=soCatQuery({genre:ge?g:'',country:c&&c!=='ALL'?c:''});
+  if(sq1)return api('/search?q='+encodeURIComponent(sq1)+'&page='+pg+'&per_page='+per);
   return api((tid===5?'/tv-series':'/movies')+'?page='+pg+'&per_page='+per+gq)}
 function rvFetch(v,n){var s=v.src;
   if(!s||s.k>=s.tids.length)return Promise.resolve([]);
@@ -3125,70 +3156,6 @@ header .tabs,#fbChips{scroll-padding-inline:.5rem}
 })();
 </script>
 
-<script id="lso-vkb">
-/* ---- Search keyboard = the LetSingOke keyboard, never Android's ----
-   The search box is a plain <input>. `inputmode="none"` tells the WebView that no soft
-   keyboard is wanted for it, so highlighting the box with the remote no longer raises
-   Android's keyboard while the field stays fully editable. OK opens the app's own D-pad
-   keyboard through the Android bridge. Phones are untouched: this block is inert when
-   the page is not running inside the TV app. */
-(function(){
-  var TV = (location.protocol==='file:'||!!window.Android) && /Android/i.test(navigator.userAgent||'');
-  window.__lsoVkb={tv:TV,open:function(){},close:function(){},inert:function(){},isOpen:function(){return false}};
-  if(!TV) return;
-  function textual(el){
-    if(!el)return false;
-    if(el.tagName==='TEXTAREA')return true;
-    if(el.tagName!=='INPUT')return false;
-    var ty=(el.type||'text').toLowerCase();
-    return ty==='text'||ty==='search'||ty==='url'||ty==='number'||ty==='password'||ty==='email'||ty==='tel';
-  }
-  function mute(el){
-    if(!textual(el))return;
-    try{el.setAttribute('inputmode','none');}catch(e){}
-    window.__lsoOskEl=el;
-  }
-  function ask(){
-    try{ if(window.Android&&typeof Android.kb==='function') Android.kb(true); }catch(e){}
-  }
-  window.addEventListener('focusin',function(e){ mute(e.target); },true);
-  window.addEventListener('focusout',function(e){ if(e.target)e.target.__hwTyped=false; },true);
-  /* Mouse / touch on a TV box: open the app keyboard instead of the system one. */
-  ['pointerdown','mousedown','touchstart'].forEach(function(t){
-    window.addEventListener(t,function(e){
-      if(!textual(e.target))return;
-      mute(e.target);
-      setTimeout(ask,30);
-    },true);
-  });
-  /* A real USB / air-mouse keyboard still submits: remember when it typed. */
-  window.addEventListener('keydown',function(e){
-    if(e.isTrusted&&textual(e.target)&&e.key&&e.key.length===1)e.target.__hwTyped=true;
-  },true);
-  /* OK on the box opens the app keyboard. Only trusted presses are taken over: the
-     Enter that the app keyboard dispatches after SEARCH must still reach the page so
-     its own search handler runs. */
-  window.addEventListener('keydown',function(e){
-    if(!e.isTrusted)return;
-    var kc=e.keyCode;
-    if(!(e.key==='Enter'||kc===23||(kc===66&&!(e.key&&e.key.length===1)&&!/^Key[A-Z]$/.test(e.code||'')&&e.key!=='Unidentified')))return;
-    var a=document.activeElement;
-    if(!textual(a))return;
-    if(a.__hwTyped&&a.value)return;    /* typed on a real keyboard: let it submit */
-    mute(a);
-    e.stopImmediatePropagation();
-    e.preventDefault();
-    ask();
-  },true);
-  function sweep(){
-    var n=document.querySelectorAll('input,textarea'),i;
-    for(i=0;i<n.length;i++) mute(n[i]);
-  }
-  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',sweep);
-  else sweep();
-})();
-</script>
-
 <style id="lso-redesign">
 :root{--g1:#c084fc;--g2:#ec4899;--g1a:#c084fcd9;--g1b:#c084fc73;--g2s:#ec48993d;--g2b:#ec489973;--g2d:#98336f;--g1d:#7551a0}
 /* ======================================================================
@@ -3366,9 +3333,6 @@ html.lso-tv .btn:focus,html.lso-tv .chip:focus,html.lso-tv .dd:focus,html.lso-tv
 html.lso-tv .hc:focus .im,html.lso-tv .pc:focus .im,html.lso-tv .hs:focus{box-shadow:var(--ring)}
 /* TV search field: OK opens the LetSingOke keyboard, never Android's */
 html.lso-tv .srch{position:relative;cursor:pointer}
-html.lso-tv .srch input{caret-color:var(--g1);padding-right:3.6rem!important}
-html.lso-tv .srch:focus-within::after{content:"OK \2328";position:absolute;right:.8rem;top:50%;transform:translateY(-50%);
-  font-size:.7rem;font-weight:800;letter-spacing:.04em;color:#14081f;background:#fff;border-radius:.5rem;padding:.12rem .5rem;pointer-events:none}
 html.lso-tv *{scroll-behavior:auto!important}
 @media (prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;transition-duration:.01ms!important}}
 

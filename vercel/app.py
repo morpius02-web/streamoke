@@ -28,6 +28,31 @@ MEDIA_UA = ("Mozilla/5.0 (Linux; Android 13; SM-S918B) AppleWebKit/537.36 "
 YT_UA = "com.google.android.youtube/20.10.38 (Linux; U; Android 13)"
 YT_CTX = {"client": {"clientName": "ANDROID", "clientVersion": "20.10.38", "hl": "en", "gl": "PH"}}
 
+# Player fallbacks. Some videos are gated behind a po_token / "confirm you're not
+# a bot" check on the ANDROID client, so try several clients until one plays.
+YT_PLAYERS = [
+    ({"client": {"clientName": "ANDROID", "clientVersion": "20.10.38",
+                 "androidSdkVersion": 30, "hl": "en", "gl": "PH"}},
+     YT_UA),
+    ({"client": {"clientName": "IOS", "clientVersion": "20.10.4",
+                 "deviceModel": "iPhone16,2", "hl": "en", "gl": "PH"}},
+     "com.google.ios.youtube/20.10.4 (iPhone16,2; U; CPU iOS 18_1_0 like Mac OS X;)"),
+    ({"client": {"clientName": "TVHTML5_SIMPLY_EMBEDDED_PLAYER", "clientVersion": "2.0",
+                 "hl": "en", "gl": "PH"},
+      "thirdParty": {"embedUrl": "https://www.youtube.com/"}},
+     "Mozilla/5.0 (PlayStation; PlayStation 4/12.00) AppleWebKit/605.1.15 "
+     "(KHTML, like Gecko) Version/16.0 Safari/605.1.15"),
+    ({"client": {"clientName": "WEB_EMBEDDED_PLAYER", "clientVersion": "1.20250204.01.00",
+                 "hl": "en", "gl": "PH"},
+      "thirdParty": {"embedUrl": "https://www.youtube.com/"}},
+     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+     "(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"),
+    ({"client": {"clientName": "MWEB", "clientVersion": "2.20250204.01.00",
+                 "hl": "en", "gl": "PH"}},
+     "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1_0 like Mac OS X) AppleWebKit/605.1.15 "
+     "(KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1"),
+]
+
 app = FastAPI()
 CORS = {"Access-Control-Allow-Origin": "*", "Cache-Control": "no-store"}
 
@@ -42,13 +67,13 @@ def safe_range(value):
     return value
 
 
-def yt_post(path, payload):
+def yt_post(path, payload, ua=None):
     body = json.dumps(payload).encode("utf-8")
     req = urllib.request.Request(
         "https://www.youtube.com/youtubei/v1/" + path + "?prettyPrint=false",
         data=body,
         headers={"Content-Type": "text/plain;charset=UTF-8",
-                 "User-Agent": YT_UA,
+                 "User-Agent": ua or YT_UA,
                  "Origin": "https://www.youtube.com"},
         method="POST",
     )
@@ -124,36 +149,47 @@ def yt_search(request: Request):
 @app.get("/yt/stream")
 def yt_stream(request: Request):
     vid = request.query_params.get("id", "")
-    try:
-        d = yt_post("player", {"context": YT_CTX, "videoId": vid})
-    except Exception as e:
-        return JSONResponse({"error": str(e)}, status_code=502, headers=CORS)
-    status = d.get("playabilityStatus", {})
-    if status.get("status") != "OK":
-        return JSONResponse({"error": status.get("reason", "unplayable")}, status_code=442, headers=CORS)
-    sd = d.get("streamingData") or {}
-    fmts = sd.get("adaptiveFormats", []) + sd.get("formats", [])
-    aud = [f for f in fmts if str(f.get("mimeType", "")).startswith("audio/") and f.get("url")]
-    if not aud:
-        return JSONResponse({"error": "no audio stream"}, status_code=442, headers=CORS)
+    if not vid:
+        return JSONResponse({"error": "missing id"}, status_code=400, headers=CORS)
 
-    def score(f):
-        m = str(f.get("mimeType", ""))
-        return (2 if "opus" in m else 1, int(f.get("bitrate") or f.get("averageBitrate") or 0))
+    last_reason = "unplayable"
+    for ctx, ua in YT_PLAYERS:
+        try:
+            d = yt_post("player", {"context": ctx, "videoId": vid}, ua)
+        except Exception as e:
+            last_reason = str(e)
+            continue
+        status = d.get("playabilityStatus", {})
+        if status.get("status") != "OK":
+            last_reason = status.get("reason", "unplayable")
+            continue
+        sd = d.get("streamingData") or {}
+        fmts = (sd.get("adaptiveFormats") or []) + (sd.get("formats") or [])
+        aud = [f for f in fmts
+               if str(f.get("mimeType", "")).startswith("audio/") and f.get("url")]
+        if not aud:
+            last_reason = "no audio stream"
+            continue
 
-    aud.sort(key=score, reverse=True)
-    f = aud[0]
-    vd = d.get("videoDetails", {})
-    artist = vd.get("author", "") or "YouTube"
-    return JSONResponse({
-        "url": f["url"],
-        "type": f.get("mimeType", "audio/mp4"),
-        "bitrate": f.get("bitrate"),
-        "duration": int(vd.get("lengthSeconds") or 0),
-        "title": vd.get("title", ""),
-        "artist": artist,
-        "art": (vd.get("thumbnail", {}).get("thumbnails") or [{}])[-1].get("url", ""),
-    }, headers=CORS)
+        def score(f):
+            m = str(f.get("mimeType", ""))
+            return (2 if "opus" in m else 1,
+                    int(f.get("bitrate") or f.get("averageBitrate") or 0))
+
+        aud.sort(key=score, reverse=True)
+        f = aud[0]
+        vd = d.get("videoDetails", {})
+        return JSONResponse({
+            "url": f["url"],
+            "type": f.get("mimeType", "audio/mp4"),
+            "bitrate": f.get("bitrate"),
+            "duration": int(vd.get("lengthSeconds") or 0),
+            "title": vd.get("title", ""),
+            "artist": vd.get("author", "") or "YouTube",
+            "art": (vd.get("thumbnail", {}).get("thumbnails") or [{}])[-1].get("url", ""),
+        }, headers=CORS)
+
+    return JSONResponse({"error": last_reason}, status_code=442, headers=CORS)
 
 
 @app.get("/proxy")

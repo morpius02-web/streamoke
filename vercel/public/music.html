@@ -48,23 +48,23 @@ h2 small{color:var(--mut);font-weight:600;font-size:.75rem;margin-left:.5rem}
 .mix b{font-size:1.05rem;line-height:1.2;text-shadow:0 1px 6px #000}
 .mix span{position:absolute;top:.7rem;right:.7rem;font-size:.6rem;font-weight:900;letter-spacing:.08em;background:#0008;border-radius:999px;padding:.2rem .5rem}
 .shelf{display:flex;gap:.75rem;overflow-x:auto;padding:.25rem .1rem .6rem;scrollbar-width:thin}
-.song{flex:0 0 11.4rem;background:var(--panel);border:1px solid var(--line);border-radius:.9rem;padding:.55rem;display:flex;gap:.6rem;align-items:center;text-align:left;min-width:0}
+.song{flex:0 0 16rem;background:var(--panel);border:1px solid var(--line);border-radius:.9rem;padding:.55rem;display:flex;gap:.45rem;align-items:center;text-align:left;min-width:0}
 .song:hover{border-color:#b98cff77;background:var(--panel2)}
-.song img{width:3rem;height:3rem;border-radius:.6rem;object-fit:cover;background:#261a3a;flex:none}
+.song img{width:2.6rem;height:2.6rem;border-radius:.6rem;object-fit:cover;background:#261a3a;flex:none}
 .song .tx{min-width:0;flex:1}
 .song b,.song small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .song b{font-size:.83rem}.song small{color:var(--mut);font-size:.72rem;margin-top:.15rem}
-.song .play{width:1.9rem;height:1.9rem;border-radius:50%;background:#ffffff14;display:grid;place-items:center;flex:none}
+.song .play{width:1.7rem;height:1.7rem;border-radius:50%;background:#ffffff14;display:grid;place-items:center;flex:none}
 .song .play svg{width:.8rem;height:.8rem;fill:#fff}
 .chips{display:flex;gap:.45rem;flex-wrap:wrap;margin:.6rem 0 1rem}
 .chips button{border:1px solid var(--line);background:#ffffff0d;border-radius:999px;padding:.45rem .85rem;font-size:.78rem;font-weight:700;color:var(--mut)}
 .chips button.on,.chips button:hover{background:#b98cff33;color:#fff;border-color:#b98cff77}
 .results{display:flex;flex-direction:column;gap:.4rem}
 .results .song{flex:none;width:100%;max-width:48rem;padding:.6rem}
-.rowacts{display:flex;gap:.25rem;flex:none}
-.iconbtn{width:2rem;height:2rem;border-radius:.55rem;display:grid;place-items:center;color:var(--mut)}
+.rowacts{display:flex;gap:.1rem;flex:none}
+.iconbtn{width:1.75rem;height:1.75rem;border-radius:.5rem;display:grid;place-items:center;color:var(--mut)}
 .iconbtn:hover{background:#ffffff14;color:#fff}
-.iconbtn svg{width:1.05rem;height:1.05rem;fill:currentColor}
+.iconbtn svg{width:.95rem;height:.95rem;fill:currentColor}
 .iconbtn.on{color:var(--ac3)}
 .set{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:1rem;margin-bottom:.8rem;max-width:48rem}
 .set h3{margin:0 0 .2rem;font-size:.95rem}
@@ -190,7 +190,7 @@ var QUEUE=[],cur=-1,viewName='home',lastResults=[],shelves=[],backend=false;
 
 function api(path){return fetch(path).then(function(r){return r.json().then(function(j){if(!r.ok)throw new Error(j.error||r.status);return j})})}
 function checkBackend(){api('/yt/search?q=music').then(function(){backend=true;$('statusText').textContent='Full songs ready'}).catch(function(){backend=false;$('statusText').textContent='Server needed for full songs';toast('Start Stream Oke server for full songs and downloads')})}
-function toSong(x){return{id:'yt-'+x.id,videoId:x.id,title:x.title,artist:x.channel,art:x.thumb,src:'',full:false}}
+function toSong(x){return{id:'yt-'+x.id,videoId:x.id,title:x.title,artist:x.artist||'YouTube',art:x.art||'',src:'',full:false}}
 function fetchSongs(q,n){
   if(!q)return Promise.resolve([]);
   return api('/yt/search?q='+encodeURIComponent(q)).then(function(j){return (j.results||[]).slice(0,n||20).map(toSong)})

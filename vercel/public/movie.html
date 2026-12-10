@@ -10,7 +10,29 @@
     open:function(w){location.href=map[w]||(String(w)+'.html')},
     close:function(){if(history.length>1)history.back();else location.href='index.html'},
     exit:function(){location.href='index.html'},
-    music:function(){location.href='music.html'}
+    music:function(){location.href='music.html'},
+    /* Playback resolution needs raw requests with custom headers, which the
+       browser cannot send cross-origin. Relay them through the same-origin
+       proxy and hand the result back through the native callback. */
+    http:function(id,url,payload){
+      var raw=String(payload||''),sep=raw.indexOf('\u0002');
+      var hpart=(sep>=0?raw.slice(0,sep):raw).replace(/^\u0001/,'');
+      var body=sep>=0?raw.slice(sep+1):'';
+      var h={};
+      hpart.split('\n').forEach(function(line){
+        var i=line.indexOf(':');
+        if(i>0)h[line.slice(0,i).trim()]=line.slice(i+1).trim();
+      });
+      var blob='';
+      try{
+        blob=btoa(unescape(encodeURIComponent(JSON.stringify(h))))
+          .replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+      }catch(e){}
+      var q='/proxy?u='+encodeURIComponent(url)+(blob?'&h='+blob:'');
+      fetch(q).then(function(r){
+        return r.text().then(function(t){try{window.__fx(id,r.status,t)}catch(e){}});
+      }).catch(function(){try{window.__fx(id,0,'')}catch(e){}});
+    }
   };
 })();
 </script>
@@ -1592,16 +1614,7 @@ var PROMO_RE=/invite\s*(your\s*)?friends?|free\s*premium|get\s*(free\s*)?(vip|pr
 function isPromo(o){if(!o)return false;var t=String(o.title||o.name||'');if(PROMO_RE.test(t))return true;
   var hasDp=!!(o.detailPath||o.detail_path||o.dp);if(hasDp)return false;
   try{return PROMO_RE.test(JSON.stringify(o).slice(0,1500))}catch(e){return false}}
-var JUNK_RE=/\b(playlist|nonstop|non-stop|megamix|mixtape|compilation|nursery rhymes?|baby songs?|lullab\w*|karaoke|murotal|pengajian|sermon|podcast|ted ?talk|tedx|freestyle|dj mix|remix|mix|lyric video|full album|study music|sleep music|acoustic music|instrumental music|top trending|best of live|home tour|vlog|unboxing|reaction|tutorial|lifestyle|en vivo|sin interrupciones|concert|official video|visualizer|teaser|trailer|feat|ep|mv)\b/i;
-var JUNK_STR=/\[sub\]|#\w|official audio|full video|hd sin|remastered/i;
-function junkItem(x){
-  if(!x)return false;
-  var t=String(x.title||x.name||'');
-  if(t.length>64)return true;
-  if(JUNK_STR.test(t))return true;
-  return JUNK_RE.test(t);
-}
-function notPromo(o){return !isPromo(o)&&!adultItem(o)&&!junkItem(o)}
+function notPromo(o){return !isPromo(o)&&!adultItem(o)}
 function currentYear(){return new Date().getFullYear()}
 function releaseYear(x){
   var y=String((x&&(x.year||x.release_date||x.releaseDate))||'').slice(0,4);

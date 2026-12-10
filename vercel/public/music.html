@@ -251,16 +251,15 @@ var HOMEQ=[['Recently played','opm'],['Made for you','korean ballad'],['Trending
 var QUEUE=[],cur=-1,viewName='home',lastResults=[],shelves=[],backend=false;
 
 function api(path){return fetch(path).then(function(r){return r.json().then(function(j){if(!r.ok)throw new Error(j.error||r.status);return j})})}
-function checkBackend(){api('/ytm/search?q=music').then(function(){backend=true;$('statusText').textContent='Full songs ready'}).catch(function(){backend=false;$('statusText').textContent='Server needed for full songs';toast('Start Stream Oke server for full songs and downloads')})}
-function toSong(x){return{id:'yt-'+x.id,videoId:x.id,title:x.title,artist:x.artist||'YouTube Music',art:x.art||'',src:'',full:false,duration:x.duration||''}}
+function checkBackend(){api('/aud/search?q=music').then(function(){backend=true;$('statusText').textContent='Full songs ready'}).catch(function(){backend=false;$('statusText').textContent='Server needed for full songs';toast('Start Stream Oke server for full songs and downloads')})}
+function toSong(x){return{id:'aud-'+x.id,videoId:x.id,title:x.title,artist:x.artist||'Audius',art:x.art||'',src:'',full:false,duration:x.duration||''}}
 function fetchSongs(q,n){
   if(!q)return Promise.resolve([]);
-  return api('/ytm/search?q='+encodeURIComponent(q)).then(function(j){return (j.results||[]).slice(0,n||20).map(toSong)})
+  return api('/aud/search?q='+encodeURIComponent(q)).then(function(j){return (j.results||[]).slice(0,n||20).map(toSong)})
 }
 function resolveSong(x){if(x.src&&x.src.indexOf('/proxy')===0)return Promise.resolve(x);
-  return api('/yt/stream?id='+encodeURIComponent(x.videoId)).then(function(d){
-    var y=Object.assign({},x);y.src='/proxy?u='+encodeURIComponent(d.url);y.title=d.title||x.title;y.artist=d.artist||d.author||x.artist||'YouTube';y.duration=d.duration||0;y.full=true;return y
-  })
+  var u='https://api.audius.co/v1/tracks/'+encodeURIComponent(x.videoId)+'/stream?app_name=StreamOke';
+  var y=Object.assign({},x);y.src='/proxy?u='+encodeURIComponent(u);y.full=true;return Promise.resolve(y)
 }
 function setView(v){viewName=v;
   ['home','search','library','settings'].forEach(function(n){

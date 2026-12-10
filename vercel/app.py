@@ -14,7 +14,7 @@ ROOT = os.path.dirname(os.path.abspath(__file__))
 PUBLIC = os.path.join(ROOT, "public")
 UPSTREAM = "https://wbapp-0hvf1672tfnoyqevloztwf.apps.workbuddy.host"
 SHARE_CODE = "X4TVVLNXXC"
-API_RE = re.compile(r"^/(?:home|filter|movies|tv-series|cats|search|detail/|episodes/|api/)")
+API_RE = re.compile(r"^/(?:home|filter|movies|tv-series|cats|search|detail/|episodes/|api/|wefeed-)")
 
 HLS_HOSTS = {
     "gma": "http://136.158.97.2:6610/",
@@ -287,6 +287,50 @@ def ytm_search(request: Request):
 
     walk(d)
     return JSONResponse({"results": out[:40]}, headers=CORS)
+
+
+# --- Audius: full-length streaming that works from server IPs ---
+AUD_API = "https://api.audius.co/v1"
+AUD_APP = "StreamOke"
+
+
+def _mmss(secs):
+    try:
+        s = int(secs)
+    except Exception:
+        return ""
+    if s <= 0:
+        return ""
+    return "%d:%02d" % (s // 60, s % 60)
+
+
+@app.get("/aud/search")
+def aud_search(request: Request):
+    q = request.query_params.get("q", "")
+    if not q:
+        return JSONResponse({"results": []}, headers=CORS)
+    url = "%s/tracks/search?query=%s&limit=30&app_name=%s" % (
+        AUD_API, urllib.parse.quote(q), AUD_APP)
+    try:
+        req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0",
+                                                   "Accept": "application/json"})
+        with urllib.request.urlopen(req, timeout=25) as r:
+            d = json.loads(r.read().decode("utf-8", "replace"))
+    except Exception as e:
+        return JSONResponse({"error": str(e)}, status_code=502, headers=CORS)
+
+    out = []
+    for t in (d.get("data") or []):
+        art = t.get("artwork") or {}
+        out.append({
+            "id": t.get("id", ""),
+            "title": t.get("title", ""),
+            "artist": (t.get("user") or {}).get("name", "") or "Audius",
+            "album": t.get("genre", "") or "",
+            "duration": _mmss(t.get("duration")),
+            "art": art.get("480x480") or art.get("150x150") or "",
+        })
+    return JSONResponse({"results": out}, headers=CORS)
 
 
 @app.get("/proxy")

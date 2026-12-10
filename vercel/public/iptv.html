@@ -1442,9 +1442,50 @@ $('feed').addEventListener('scroll',function(){
   var f=$('feed');
   if(GRID.shown<GRID.list.length&&f.scrollTop+f.clientHeight>f.scrollHeight-320)gridMore();
 });
+/* Fullscreen that also works on iPad. iPadOS has no Element.requestFullscreen,
+   so the old code threw inside try/catch and silently did nothing. iPad only
+   honours the WebKit video presentation APIs, so fall through to those. */
+function soFsEl(){return document.fullscreenElement||document.webkitFullscreenElement||document.webkitCurrentFullScreenElement||null}
+function soFsOn(){
+  var v=$('v');
+  if(soFsEl())return true;
+  if(v&&v.webkitPresentationMode==='fullscreen')return true;
+  return false;
+}
+function soFsEnter(){
+  var el=$('pl'),v=$('v');
+  var rq=el.requestFullscreen||el.webkitRequestFullscreen||el.webkitRequestFullScreen||el.mozRequestFullScreen||el.msRequestFullscreen;
+  if(rq){try{rq.call(el);return true}catch(e){}}
+  if(v&&v.webkitSupportsPresentationMode&&typeof v.webkitSetPresentationMode==='function'){
+    try{v.webkitSetPresentationMode('fullscreen');return true}catch(e){}
+  }
+  if(v&&v.webkitEnterFullscreen){try{v.webkitEnterFullscreen();return true}catch(e){}}
+  return false;
+}
+function soFsExit(){
+  var v=$('v');
+  if(v&&v.webkitPresentationMode==='fullscreen'){
+    try{v.webkitSetPresentationMode('inline');return}catch(e){}
+  }
+  var ex=document.exitFullscreen||document.webkitExitFullscreen||document.webkitCancelFullScreen||document.mozCancelFullScreen||document.msExitFullscreen;
+  if(ex){try{ex.call(document);return}catch(e){}}
+  if(v&&v.webkitExitFullscreen){try{v.webkitExitFullscreen()}catch(e){}}
+}
+function soFsSync(){
+  var b=$('pFs');if(!b)return;
+  var on=soFsOn();
+  b.textContent=on?'Exit full screen':'Full screen';
+  b.setAttribute('aria-pressed',on?'true':'false');
+}
+['fullscreenchange','webkitfullscreenchange'].forEach(function(ev){document.addEventListener(ev,soFsSync)});
+(function(){var v=$('v');if(!v)return;
+  ['webkitbeginfullscreen','webkitendfullscreen','webkitpresentationmodechanged'].forEach(function(ev){v.addEventListener(ev,soFsSync)});
+})();
 $('pExit').onclick=function(){fs(false)};
-$('pFs').onclick=function(){try{if(document.fullscreenElement)document.exitFullscreen();
-  else document.documentElement.requestFullscreen()}catch(e){}};
+$('pFs').onclick=function(){
+  if(soFsOn())soFsExit();else if(!soFsEnter())showTop();
+  setTimeout(soFsSync,60);
+};
 $('v').onclick=function(){showTop()};
 
 var V=$('v'),hls=null,dashP=null,tries=0;

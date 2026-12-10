@@ -2048,7 +2048,7 @@ $('bPlay').onclick=function(){
 function startPlay(c){
   plCtx=c;var dm=$('dMsg');dm.textContent='Finding stream…';dm.className='msg';$('bPlay').disabled=true;
   findStreams(c).then(function(list){
-    streams=list;setTitles(c);fillQ();
+    streams=list;proxyTried={};setTitles(c);fillQ();
     dm.textContent='';$('mDet').classList.remove('on');PL.classList.add('on');
     clearSubs();startCueTimer();playStream(pickIdx(streams));loadSubs(c);resumeFor(c);showOv();$('bPP').focus();
   }).catch(function(e){dm.textContent=errMsg(e);dm.className='msg bad'})
@@ -2057,7 +2057,7 @@ function startPlay(c){
 function loadEpisode(c){
   saveProg();psup=1;if(plCtx){c.cid=c.cid||plCtx.cid;c.meta=c.meta||plCtx.meta}
   plCtx=c;V.pause();killDash();V.removeAttribute('src');clearSubs();setTitles(c);spin(true);pm('');$('nxt').style.display='none';showOv();
-  findStreams(c).then(function(list){if(plCtx!==c)return;streams=list;fillQ();playStream(pickIdx(list));loadSubs(c);resumeFor(c);showOv()},
+  findStreams(c).then(function(list){if(plCtx!==c)return;streams=list;proxyTried={};fillQ();playStream(pickIdx(list));loadSubs(c);resumeFor(c);showOv()},
     function(e){if(plCtx!==c)return;spin(false);pm(errMsg(e),true)})}
 function setTitles(c){$('pTitle').textContent=c.title||'';$('pSub').textContent=c.sub||'';$('bNext').style.display=(c.tv&&hasNeighbor(1))?'':'none';$('bEps').style.display=c.tv?'':'none'}
 function fillQ(){var loc=streams[0]&&streams[0].local;
@@ -2068,6 +2068,16 @@ function viaProxy(s,url){var h={};var src=s&&s.headers||{};for(var k in src)h[k]
   if(NAT&&!window.__soWeb){var hl=[];for(var k2 in h)hl.push(k2+':'+h[k2]);return 'https://mvp.invalid/v?u='+encodeURIComponent(url||s.url)+'&h='+encodeURIComponent('\u0001'+hl.join('\n')+'\u0002')}
   return API+'/proxy?u='+encodeURIComponent(url||s.url)+(Object.keys(h).length?'&h='+b64u(h):'')}
 function killDash(){if(dash){try{dash.reset()}catch(e){}dash=null}}
+/* Several CDNs answer 426/429 to the relay but send Access-Control-Allow-Origin:*,
+   so a browser can pull them straight from the source. Try direct first, then fall
+   back to the proxy for the same quality before moving on. */
+var proxyTried={};
+function streamUrl(s,url){
+  var raw=url||s.url;
+  if(proxyTried[qIdx])return viaProxy(s,raw);
+  if(NAT&&!window.__soWeb)return viaProxy(s,raw);
+  return raw;
+}
 function playStream(i){
   var s=streams[i];if(!s)return;killDash();qIdx=i;spin(true);ppSt=null;
   if(NVOK&&!isDashS(s)&&nvStart(s))return;
@@ -2075,9 +2085,9 @@ function playStream(i){
   if(s.local){V.removeAttribute('src');V.src=s.url;var p0=V.play();if(p0&&p0.catch)p0.catch(function(){});return}
   var u=s.url,isD=/dash/i.test(s.format||'')||/\.mpd(\?|$)/i.test(u);
   if(isD){
-    var go=function(){try{dash=dashjs.MediaPlayer().create();if(dash.addRequestInterceptor)dash.addRequestInterceptor(function(r){if(r.url.indexOf(location.origin)===0||r.url.indexOf('/proxy?')===0)return Promise.resolve(r);r.url=viaProxy(s,r.url);return Promise.resolve(r)});dash.initialize(HV,(NAT&&!window.__soWeb)?u:viaProxy(s,u),true);dash.on('error',function(){nextFallback(i)})}catch(e){nextFallback(i)}};
+    var go=function(){try{dash=dashjs.MediaPlayer().create();if(dash.addRequestInterceptor)dash.addRequestInterceptor(function(r){if(r.url.indexOf(location.origin)===0||r.url.indexOf('/proxy?')===0)return Promise.resolve(r);r.url=viaProxy(s,r.url);return Promise.resolve(r)});dash.initialize(HV,streamUrl(s,u),true);dash.on('error',function(){if(!proxyTried[i]){proxyTried[i]=1;playStream(i);return}nextFallback(i)})}catch(e){nextFallback(i)}};
     if(window.dashjs)go();else{var sc=document.createElement('script');sc.src='https://cdn.jsdelivr.net/npm/dashjs@4.7.4/dist/dash.all.min.js';sc.onload=go;sc.onerror=function(){nextFallback(i)};document.head.appendChild(sc)}
-  }else{V.removeAttribute('src');V.src=viaProxy(s);var p=V.play();if(p&&p.catch)p.catch(function(){})}
+  }else{V.removeAttribute('src');V.src=streamUrl(s);var p=V.play();if(p&&p.catch)p.catch(function(){})}
 }
 function nextFallback(i,t){var n=i+1;if(n<streams.length){pm('Trying another source…');playStream(n);resumeAt(t)}else{spin(false);pm('Cannot play this stream. Try another quality.',true)}}
 var errTry=0,lastT=0,retryAt=0;
@@ -2087,6 +2097,7 @@ V.addEventListener('error',function(){var s=streams[qIdx];if(s&&s.local){localFa
   var t=wantT>1?wantT:lastT;
   if(t>1&&errTry<2){errTry++;retryAt=t;pm('Reconnecting…');playStream(i);resumeAt(t);return}
   if(wantT>0){errTry=0;wantT=0;spin(false);pm('Cannot seek there. Try again, or pick another quality.',true);return}
+  if(!proxyTried[i]){proxyTried[i]=1;pm('Trying another route…');playStream(i);return}
   errTry=0;nextFallback(i,t)});
 V.addEventListener('playing',function(){pm('');spin(false);soApplyAudio()});V.addEventListener('canplay',function(){spin(false);soApplyAudio()});
 V.addEventListener('waiting',function(){spin(true)});V.addEventListener('seeking',function(){spin(true)});V.addEventListener('seeked',function(){wantT=0;spin(false)});

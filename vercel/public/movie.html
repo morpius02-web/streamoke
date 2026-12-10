@@ -5,6 +5,10 @@
    so the pages stay in pure-browser mode and use the same-origin API proxy. */
 (function(){
   if(window.Android)return;
+  /* Tells the app it is running in a browser even though an Android.http
+     stand-in exists: media must go through the same-origin /proxy instead of the
+     placeholder URL the native player would have handled. */
+  window.__soWeb=1;
   var map={movie:'movie.html',iptv:'iptv.html',stream:'index.html'};
   window.Android={
     open:function(w){location.href=map[w]||(String(w)+'.html')},
@@ -13,7 +17,8 @@
     music:function(){location.href='music.html'},
     /* Playback resolution needs raw requests with custom headers, which the
        browser cannot send cross-origin. Relay them through the same-origin
-       proxy and hand the result back through the native callback. */
+       /nat endpoint, which replays the signed request server-side and returns
+       both the body and the x-user token header. */
     http:function(id,url,payload){
       var raw=String(payload||''),sep=raw.indexOf('\u0002');
       var hpart=(sep>=0?raw.slice(0,sep):raw).replace(/^\u0001/,'');
@@ -28,10 +33,15 @@
         blob=btoa(unescape(encodeURIComponent(JSON.stringify(h))))
           .replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
       }catch(e){}
-      var q='/proxy?u='+encodeURIComponent(url)+(blob?'&h='+blob:'');
-      fetch(q).then(function(r){
-        return r.text().then(function(t){try{window.__fx(id,r.status,t)}catch(e){}});
-      }).catch(function(){try{window.__fx(id,0,'')}catch(e){}});
+      var q='/nat?u='+encodeURIComponent(url)+(blob?'&h='+blob:'');
+      var opt={method:body?'POST':'GET',cache:'no-store'};
+      if(body){
+        opt.body=body;
+        opt.headers={'content-type':h['content-type']||h['Content-Type']||'application/json'};
+      }
+      fetch(q,opt).then(function(r){return r.json()}).then(function(j){
+        try{window.__fx(id,(j&&j.status)||0,(j&&j.text)||'',(j&&j.xuser)||'')}catch(e){}
+      }).catch(function(){try{window.__fx(id,0,'','')}catch(e){}});
     }
   };
 })();
@@ -2055,7 +2065,7 @@ function fillQ(){var loc=streams[0]&&streams[0].local;
   $('bQ').style.display=(!loc&&n>1)?'':'none';$('bNat').style.display='none'}
 function b64u(o){var j=JSON.stringify(o);return btoa(unescape(encodeURIComponent(j))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')}
 function viaProxy(s,url){var h={};var src=s&&s.headers||{};for(var k in src)h[k]=src[k];if(s&&s.cookie)h.Cookie=s.cookie;
-  if(NAT){var hl=[];for(var k2 in h)hl.push(k2+':'+h[k2]);return 'https://mvp.invalid/v?u='+encodeURIComponent(url||s.url)+'&h='+encodeURIComponent('\u0001'+hl.join('\n')+'\u0002')}
+  if(NAT&&!window.__soWeb){var hl=[];for(var k2 in h)hl.push(k2+':'+h[k2]);return 'https://mvp.invalid/v?u='+encodeURIComponent(url||s.url)+'&h='+encodeURIComponent('\u0001'+hl.join('\n')+'\u0002')}
   return API+'/proxy?u='+encodeURIComponent(url||s.url)+(Object.keys(h).length?'&h='+b64u(h):'')}
 function killDash(){if(dash){try{dash.reset()}catch(e){}dash=null}}
 function playStream(i){
@@ -2065,7 +2075,7 @@ function playStream(i){
   if(s.local){V.removeAttribute('src');V.src=s.url;var p0=V.play();if(p0&&p0.catch)p0.catch(function(){});return}
   var u=s.url,isD=/dash/i.test(s.format||'')||/\.mpd(\?|$)/i.test(u);
   if(isD){
-    var go=function(){try{dash=dashjs.MediaPlayer().create();if(dash.addRequestInterceptor)dash.addRequestInterceptor(function(r){if(r.url.indexOf(location.origin)===0||r.url.indexOf('/proxy?')===0)return Promise.resolve(r);r.url=viaProxy(s,r.url);return Promise.resolve(r)});dash.initialize(HV,NAT?u:viaProxy(s,u),true);dash.on('error',function(){nextFallback(i)})}catch(e){nextFallback(i)}};
+    var go=function(){try{dash=dashjs.MediaPlayer().create();if(dash.addRequestInterceptor)dash.addRequestInterceptor(function(r){if(r.url.indexOf(location.origin)===0||r.url.indexOf('/proxy?')===0)return Promise.resolve(r);r.url=viaProxy(s,r.url);return Promise.resolve(r)});dash.initialize(HV,(NAT&&!window.__soWeb)?u:viaProxy(s,u),true);dash.on('error',function(){nextFallback(i)})}catch(e){nextFallback(i)}};
     if(window.dashjs)go();else{var sc=document.createElement('script');sc.src='https://cdn.jsdelivr.net/npm/dashjs@4.7.4/dist/dash.all.min.js';sc.onload=go;sc.onerror=function(){nextFallback(i)};document.head.appendChild(sc)}
   }else{V.removeAttribute('src');V.src=viaProxy(s);var p=V.play();if(p&&p.catch)p.catch(function(){})}
 }

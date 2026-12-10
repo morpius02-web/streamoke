@@ -9,6 +9,7 @@ import urllib.request
 
 from fastapi import FastAPI, Request
 from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Response, StreamingResponse
+from starlette.concurrency import run_in_threadpool
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 PUBLIC = os.path.join(ROOT, "public")
@@ -331,6 +332,72 @@ def aud_search(request: Request):
             "art": art.get("480x480") or art.get("150x150") or "",
         })
     return JSONResponse({"results": out}, headers=CORS)
+
+
+@app.api_route("/nat", methods=["GET", "POST", "OPTIONS"])
+async def nat(request: Request):
+    """JSON API relay for Movie Oke.
+
+    The Movie Oke client was written against an Android bridge that returned both
+    the response body *and* response headers (the auth token arrives in the
+    ``x-user`` header). A browser fetch cannot read those cross-origin, so this
+    endpoint replays the signed request server-side and hands back an envelope.
+    Always answers 200 so the client can branch on ``status`` itself.
+    """
+    if request.method == "OPTIONS":
+        return Response(status_code=204, headers=CORS)
+    target = request.query_params.get("u", "")
+    if not target:
+        return JSONResponse({"status": 0, "text": "", "xuser": "", "error": "missing u"}, headers=CORS)
+    # The client sometimes relays a bare path (its own /api/stream routes). Resolve
+    # those against this deployment so they hit our own handlers instead of failing
+    # inside urllib with "unknown url type".
+    if target.startswith("//"):
+        target = request.url.scheme + ":" + target
+    elif target.startswith("/"):
+        target = str(request.base_url).rstrip("/") + target
+    headers = {}
+    blob = request.query_params.get("h", "")
+    if blob:
+        try:
+            padded = blob + "=" * (-len(blob) % 4)
+            decoded = json.loads(base64.urlsafe_b64decode(padded).decode("utf-8"))
+            if isinstance(decoded, dict):
+                headers = {str(k): str(v) for k, v in decoded.items() if v is not None}
+        except Exception:
+            pass
+    if not headers.get("User-Agent"):
+        headers["User-Agent"] = MEDIA_UA
+    payload = None
+    if request.method == "POST":
+        try:
+            payload = await request.body()
+        except Exception:
+            payload = None
+        if payload is None:
+            payload = b""
+    # urllib blocks, and the relayed URL is frequently one of our own routes, so it
+    # must run off the event loop or the request deadlocks against itself.
+    try:
+        code, text, xuser = await run_in_threadpool(_nat_fetch, target, headers, payload)
+        return JSONResponse({"status": code, "text": text, "xuser": xuser}, headers=CORS)
+    except Exception as e:
+        return JSONResponse({"status": 0, "text": "", "xuser": "", "error": str(e)}, headers=CORS)
+
+
+def _nat_fetch(target, headers, payload):
+    req = urllib.request.Request(target, data=payload, headers=headers,
+                                 method="POST" if payload is not None else "GET")
+    try:
+        resp = urllib.request.urlopen(req, timeout=45)
+    except urllib.error.HTTPError as e:
+        resp = e
+    raw = resp.read()
+    text = raw.decode("utf-8", "replace")
+    code = getattr(resp, "status", None) or getattr(resp, "code", 0) or 0
+    xuser = (resp.headers.get("x-user") or resp.headers.get("x-user-token")
+             or resp.headers.get("x-token") or "")
+    return code, text, xuser
 
 
 @app.get("/proxy")

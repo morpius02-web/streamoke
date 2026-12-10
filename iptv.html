@@ -862,6 +862,41 @@ textarea:focus,textarea:focus-visible,[role=button]:focus,[role=button]:focus-vi
 
 
 
+
+<style id="so-episode-select">
+/* Stream Oke: selected/focused episode must be obvious on a TV from across the room. */
+#freeQ .ep.on,#mDet .epg .ep.on,#mDl .epg .ep.sel,#dEps .ep.sel,.epg .ep.on,.epg .ep.sel{
+  background:linear-gradient(135deg,#8b5cf6,#3b82f6)!important;
+  color:#fff!important;
+  border:2px solid #7dd3fc!important;
+  box-shadow:0 0 0 .18rem #4c1d95,0 .5rem 1.3rem #000!important;
+  transform:scale(1.07)!important;
+  opacity:1!important;
+  font-weight:900!important;
+}
+#freeQ .ep.on small,#mDet .epg .ep.on small,#dEps .ep.sel small{color:#fff!important}
+#freeQ .ep:focus,#mDet .epg .ep:focus,#mDl .epg .ep:focus,#dEps .ep:focus{
+  outline:0!important;
+  box-shadow:0 0 0 .16rem #7dd3fc,0 0 0 .32rem #4c1d95!important;
+}
+</style>
+
+<style id="so-hero-fix">
+/* A failed station now says why instead of going black: the mirrored message is centred
+   and tinted, so it cannot be mistaken for a stream that is still buffering. */
+#ov.bad{left:50%;top:50%;bottom:auto;transform:translate(-50%,-50%);max-width:80%;text-align:center;
+  padding:1rem 1.4rem;border-radius:.9rem;background:#1b0710e6;border:1px solid #f43f5e66;
+  color:#fecdd3;font-weight:700;font-size:1rem;line-height:1.45}
+#ov.ok{left:50%;top:50%;bottom:auto;transform:translate(-50%,-50%);max-width:80%;text-align:center}
+/* Stream Oke: the cinematic ::after gradient must sit UNDER the hero content,
+   otherwise the Watch button is painted over and looks missing. */
+.hero{isolation:isolate}
+.hero .in{position:relative;z-index:3}
+.hero .acts{position:relative;z-index:4}
+.hero .acts .btn{position:relative;z-index:5;pointer-events:auto}
+.hero::after{z-index:1!important;pointer-events:none!important}
+.hero .bg{z-index:0!important}
+</style>
 </head><body>
 <div id="top">
   <div class="logo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 2.5v19a1 1 0 0 0 1.5.86l17-9.5a1 1 0 0 0 0-1.72l-17-9.5A1 1 0 0 0 3 2.5z"/></svg><h1>IPTV <span>OKE</span></h1></div>
@@ -992,7 +1027,13 @@ if(!sel.length)sel=['ph'];
 try{$('bCty').innerHTML=GLOBE+'Countries: '+esc(sel.length===1?(CN[sel[0]]||sel[0]):sel.length+' selected')}catch(e){}
 var draft=[],all=[],view=[],shown=0,cur=-1,cache={},token=0,full=false,ovT=0;
 var PAGE=150;
-function msg(t,c){var m=$('msg');m.textContent=t||'';m.className='msg'+(c?' '+c:'')}
+function msg(t,c){var m=$('msg');m.textContent=t||'';m.className='msg'+(c?' '+c:'');
+  /* The status line lives in the header, which is hidden while a station is open, so a
+     channel that failed to start used to read as a plain black screen with no explanation.
+     Mirror the same text into the player overlay while it is showing. */
+  var p=$('pl');
+  if(p&&p.className.indexOf('on')>=0){var o=$('ov');
+    if(o){o.textContent=t||'';o.className='ov on'+(c?' '+c:'');clearTimeout(ovT)}}}
 function parse(txt){var out=[],L=txt.split(/\r?\n/),m=null;
   for(var i=0;i<L.length;i++){var s=L[i].trim();if(!s)continue;
     if(s.indexOf('#EXTINF')===0){var n=s.lastIndexOf(',');var at=function(k){var r=new RegExp(k+'="([^"]*)"').exec(s);return r?r[1]:''};
@@ -1454,7 +1495,7 @@ function startSrc(){
       if(t&&/(<\?xml|<MPD|#EXTM3U)/i.test(t)){go()}else{si++;startSrc()}},
     function(){if(tok!==srcTok)return;si++;startSrc()});
 }
-var HLS_SRC=['https://cdn.jsdelivr.net/npm/hls.js@1.5.17/dist/hls.min.js','https://unpkg.com/hls.js@1.5.17/dist/hls.min.js','https://cdnjs.cloudflare.com/ajax/libs/hls.js/1.5.17/hls.min.js'];
+var HLS_SRC=['hls.light.min.js','https://cdn.jsdelivr.net/npm/hls.js@1.5.17/dist/hls.min.js','https://unpkg.com/hls.js@1.5.17/dist/hls.min.js','https://cdnjs.cloudflare.com/ajax/libs/hls.js/1.5.17/hls.min.js'];
 function useHls(u){function go(){if(window.Hls&&Hls.isSupported()){hls=new Hls();hls.loadSource(u);hls.attachMedia(V);
   /* MSE hands the element a blob source, which is same-origin, so the loudness stage is
      allowed to take it over. Attached at MANIFEST_PARSED, never before: until then there
@@ -1522,7 +1563,7 @@ function vFresh(){
   vBind();
 }
 vBind();
-function ov(t){var o=$('ov');o.textContent=t;o.classList.add('on');clearTimeout(ovT);ovT=setTimeout(function(){o.classList.remove('on')},3000)}
+function ov(t){var o=$('ov');o.textContent=t;o.className='ov on';clearTimeout(ovT);ovT=setTimeout(function(){o.classList.remove('on')},3000)}
 // modal
 function paint(){var q=$('cq').value.trim().toLowerCase(),h='';CT.forEach(function(c){if(q&&c[1].toLowerCase().indexOf(q)<0&&c[0].indexOf(q)<0)return;
   h+='<button type="button" class="cc'+(draft.indexOf(c[0])>=0?' sel':'')+'" data-c="'+c[0]+'">'+flag(c[0])+' '+esc(c[1])+(draft.indexOf(c[0])>=0?CHECK:'')+'</button>'});

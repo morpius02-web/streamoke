@@ -1459,6 +1459,24 @@ textarea:focus,textarea:focus-visible,[role=button]:focus,[role=button]:focus-vi
 
 
 
+
+<style id="so-episode-select">
+/* Stream Oke: selected/focused episode must be obvious on a TV from across the room. */
+#freeQ .ep.on,#mDet .epg .ep.on,#mDl .epg .ep.sel,#dEps .ep.sel,.epg .ep.on,.epg .ep.sel{
+  background:linear-gradient(135deg,#8b5cf6,#3b82f6)!important;
+  color:#fff!important;
+  border:2px solid #7dd3fc!important;
+  box-shadow:0 0 0 .18rem #4c1d95,0 .5rem 1.3rem #000!important;
+  transform:scale(1.07)!important;
+  opacity:1!important;
+  font-weight:900!important;
+}
+#freeQ .ep.on small,#mDet .epg .ep.on small,#dEps .ep.sel small{color:#fff!important}
+#freeQ .ep:focus,#mDet .epg .ep:focus,#mDl .epg .ep:focus,#dEps .ep:focus{
+  outline:0!important;
+  box-shadow:0 0 0 .16rem #7dd3fc,0 0 0 .32rem #4c1d95!important;
+}
+</style>
 </head><body>
 
 <header>
@@ -2240,6 +2258,8 @@ $('freeQ').addEventListener('click',function(e){
   Array.prototype.forEach.call($('freeQ').children,function(x){x.classList.remove('on')});
   b.classList.add('on');
   freeEp=+b.getAttribute('data-ep')||1;
+  /* Keep the D-pad focus ring on the episode the viewer just picked. */
+  try{b.focus({preventScroll:true})}catch(e){try{b.focus()}catch(e2){}}
 });
 
 /* Play -> the AniStation-backed player below. */
@@ -3535,7 +3555,15 @@ function playAv(id,t,ep,media,tyWanted){
     /* Some titles ship only the other audio — retry once before giving up. */
     avSources(id,ep,alt).then(function(d){use(d,alt)},function(){
       if(tok!==avTok)return;
-      avMsg('No stream: '+((e1&&e1.message)||'error'),false);
+      /* SO FALLBACK: AniStation's upstream API now returns 401 UNAUTHORIZED for
+         every title. Hand the title + episode to Movie Oke, whose backend is live
+         and carries the same anime with working streams. */
+      avMsg('Opening in Movie Oke\u2026',true);
+      var soT=String(t||avCur.title||''),soE=+ep||1;
+      setTimeout(function(){
+        try{if(window.Android&&Android.avPlay){Android.avPlay(soT,soE);return}}catch(e){}
+        try{location.href='movie.html?ani='+encodeURIComponent(soT)+'&ep='+soE}catch(e){}
+      },450);
     });
   });
 }

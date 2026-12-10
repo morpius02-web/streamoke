@@ -31,7 +31,7 @@ addEventListener('keyup',function(e){
 },true);
 </script>
 
-<script>window.__ANIA=null;try{window.__ANIA=JSON.parse((window.Android&&window.Android.aniArgs&&window.Android.aniArgs())||"null")}catch(e){}window.__ANI=!!(window.__ANIA&&window.__ANIA.t);</script><meta charset="utf-8">
+<script>window.__ANIA=null;try{window.__ANIA=JSON.parse((window.Android&&window.Android.aniArgs&&window.Android.aniArgs())||"null")}catch(e){}try{var _sq=new URLSearchParams(location.search);if(_sq.get("ani"))window.__ANIA={t:_sq.get("ani"),e:+(_sq.get("ep")||1)}}catch(e){}window.__ANI=!!(window.__ANIA&&window.__ANIA.t);</script><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="referrer" content="no-referrer">
 <title>Movie Oke</title>
@@ -1152,6 +1152,24 @@ textarea:focus,textarea:focus-visible,[role=button]:focus,[role=button]:focus-vi
 
 
 
+
+<style id="so-episode-select">
+/* Stream Oke: selected/focused episode must be obvious on a TV from across the room. */
+#freeQ .ep.on,#mDet .epg .ep.on,#mDl .epg .ep.sel,#dEps .ep.sel,.epg .ep.on,.epg .ep.sel{
+  background:linear-gradient(135deg,#8b5cf6,#3b82f6)!important;
+  color:#fff!important;
+  border:2px solid #7dd3fc!important;
+  box-shadow:0 0 0 .18rem #4c1d95,0 .5rem 1.3rem #000!important;
+  transform:scale(1.07)!important;
+  opacity:1!important;
+  font-weight:900!important;
+}
+#freeQ .ep.on small,#mDet .epg .ep.on small,#dEps .ep.sel small{color:#fff!important}
+#freeQ .ep:focus,#mDet .epg .ep:focus,#mDl .epg .ep:focus,#dEps .ep:focus{
+  outline:0!important;
+  box-shadow:0 0 0 .16rem #7dd3fc,0 0 0 .32rem #4c1d95!important;
+}
+</style>
 </head><body>
 <header><h1><svg class="lg" viewBox="0 0 32 32" aria-hidden="true"><defs><linearGradient id="lgg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#c4b5fd"/><stop offset="1" stop-color="#7c3aed"/></linearGradient></defs><path d="M6 4l22 12L6 28z" fill="url(#lgg)"/><path d="M6 4l11 6-11 6z" fill="#fff" opacity=".85"/></svg><b>MOVIE</b><span>OKE</span></h1><button class="btn ico" id="bSearch" type="button" aria-label="Search"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.5 14h-.79l-.28-.27A6.47 6.47 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg></button><label class="srch" id="srchBox"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.5 14h-.79l-.28-.27A6.47 6.47 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg><input id="q" type="search" placeholder="Search movies and series" autocomplete="off" enterkeyhint="search"></label><div class="tabs"><button class="btn on" id="tHome" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 6l2.29 2.29-4.88 4.88-4-4L2 16.59 3.41 18l6-6 4 4 6.3-6.29L22 12V6z"/></svg><span>Home</span></button>
 <button class="btn" id="tMov" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 4l2 4h-3l-2-4h-2l2 4h-3l-2-4H8l2 4H7L5 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V4h-4z"/></svg><span>Movies</span></button>
@@ -1409,7 +1427,7 @@ function eSearch(q,page,per){per=Math.min(per||20,20);
     return{query:q,page:page,results:raw.map(mapS)}},function(e1){return hSearch(q,page,per).catch(function(e0){throw new Error('['+e1.message+'] ['+e0.message+']')})})}
 function eDetail(id){return mreq('GET','/wefeed-mobile-bff/subject-api/get?subjectId='+encodeURIComponent(id)).then(function(r){var d=r.data||{},du=d.detailUrl||'',dp=du.indexOf('/')>=0?du.split('/').pop():du;
   return{subject_id:String(d.subjectId),title:d.title,subject_type:d.subjectType,type:d.subjectType===1?'Movie':'Series',description:d.description,release_date:d.releaseDate,duration:d.duration,imdb_rating:d.imdbRatingValue,genre:d.genre,country:d.countryName,language:d.language,cover:cov(d),detail_path:dp,
-    dubs:(d.dubs||[]).filter(function(x){return x&&typeof x==='object'}).map(function(x){return{subject_id:String(x.subjectId),lang_name:x.lanName,language:x.language}})}})}
+    dubs:(d.dubs||[]).filter(function(x){return x&&typeof x==='object'}).map(function(x){return{subject_id:String(x.subjectId!=null?x.subjectId:(x.subject_id!=null?x.subject_id:'')),lang_name:(x.lanName||x.lang_name||x.language||''),language:x.language}}).filter(function(x){return x.subject_id&&x.subject_id!=='undefined'})}})}
 function eEpisodes(id){return mreq('GET','/wefeed-mobile-bff/subject-api/season-info?subjectId='+encodeURIComponent(id)).then(function(r){var ss_=((r.data||{}).seasons)||[];
   return{subject_id:id,seasons:ss_.map(function(s){return{season:s.se==null?1:s.se,episode_count:s.maxEp==null?1:s.maxEp,resolutions:s.resolutions||[]}})}})}
 function jparse(t){try{return JSON.parse(t)}catch(e){return null}}
@@ -1797,7 +1815,7 @@ function renderEpGrid(){var box=$('dEpBox');if(!box)return;var on=$('dSe').style
   g.innerHTML=h;
   if(fk){var nb=g.querySelector('[data-ep="'+fk+'"]');if(nb)nb.focus()}
   var sb=g.querySelector('.sel');if(sb&&!fk){try{g.scrollTop=Math.max(0,sb.offsetTop-g.offsetTop-g.clientHeight/2+sb.offsetHeight/2)}catch(e){}}}
-$('dEps').addEventListener('click',function(e){var b=e.target.closest('.ep');if(!b)return;$('sEp').value=b.getAttribute('data-ep');updPlayLbl();prefetchPlay()});
+$('dEps').addEventListener('click',function(e){var b=e.target.closest('.ep');if(!b)return;$('sEp').value=b.getAttribute('data-ep');updPlayLbl();prefetchPlay();try{b.focus({preventScroll:true})}catch(e){}});
 function fitDesc(){var w=$('dScw'),p=$('dP'),d=$('dDet');if(!w)return;w.classList.remove('cut');p.style.cssText='';
   if(d.classList.contains('open')){$('bMore').textContent='Show less';return}
   $('bMore').textContent='Show more';
@@ -1833,7 +1851,7 @@ function openDet(x){
     $('dM').textContent=[(d.release_date||'').slice(0,4),d.type,d.duration?Math.round(d.duration/60)+' min':'',d.imdb_rating?'★ '+d.imdb_rating:'',d.genre,d.country].filter(Boolean).join(' · ');
     $('dP').textContent=d.description||'';fitDesc();
     var isTv=d.subject_type===2||d.type==='Series'||x.type==='Series';x.type=isTv?'Series':'Movie';updDlBtn();updPlayLbl();if(!isTv)prefetchPlay();
-    if(d.dubs&&d.dubs.length>1){var h='<option value="'+esc(x.id)+'">Original</option>';d.dubs.forEach(function(u){if(u.subject_id!==x.id)h+='<option value="'+esc(u.subject_id)+'">'+esc(u.lang_name||u.language)+'</option>'});$('sDub').innerHTML=h;$('dDub').style.display='flex'}
+    if(d.dubs&&d.dubs.length){var h='<option value="'+esc(x.id)+'">Original</option>',soL=[];d.dubs.forEach(function(u){var uid=String(u.subject_id!=null?u.subject_id:(u.subjectId!=null?u.subjectId:'')),lbl=u.lang_name||u.lanName||u.language||'';if(!uid||uid===String(x.id)||/^original/i.test(lbl))return;soL.push({id:uid,lbl:lbl})});/* Tagalog / Filipino dubs first - they were the ones people looked for and they used to sit buried at the bottom of the list. */soL.sort(function(a,b){var pa=/tagalog|filipino|pinoy/i.test(a.lbl)?0:1,pb=/tagalog|filipino|pinoy/i.test(b.lbl)?0:1;return pa-pb||String(a.lbl).localeCompare(String(b.lbl))});soL.forEach(function(o){h+='<option value="'+esc(o.id)+'">'+esc(o.lbl)+'</option>'});if(soL.length){$('sDub').innerHTML=h;$('dDub').style.display='flex'}}
     if(isTv)return getEps(x.id).then(function(e){
       seasons=(e.seasons||[]).filter(function(s){return s.season>0}); if(!seasons.length)seasons=(e.seasons||[]);
       $('sSe').innerHTML=seasons.map(function(s){return'<option value="'+s.season+'">Season '+s.season+'</option>'}).join('');fillEp();$('dSe').style.display='flex';restoreLast(x);updPlayLbl();prefetchPlay()});

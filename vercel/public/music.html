@@ -175,7 +175,7 @@ var IC_PLAY='<svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>',IC_PAUSE=
 function art(x){var s=esc(x.art||'');return s?'<img src="'+s+'" referrerpolicy="no-referrer" alt="">':'<img alt="" style="background:linear-gradient(135deg,#b98cff,#5ee7d0)">'}
 function isLiked(id){return S.liked.some(function(y){return y.id===id})}
 function icon(kind){var p={like:'M12 21s-8-4.9-8-10.5A4.5 4.5 0 0 1 12 7a4.5 4.5 0 0 1 8 3.5C20 16.1 12 21 12 21z',down:'M12 3v11m0 0 4-4m-4 4-4-4M5 19h14'};return '<svg viewBox="0 0 24 24"><path d="'+p[kind]+'"/></svg>'}
-function songRow(x,i){return '<div class="song" data-i="'+i+'" tabindex="0"><span class="play">'+IC_PLAY+'</span>'+art(x)+'<span class="tx"><b>'+esc(x.title)+'</b><small>'+esc(x.artist)+(x.full?'':' · loading')+'</small></span><span class="rowacts"><button class="iconbtn like '+(isLiked(x.id)?'on':'')+'" data-like="'+i+'" title="Save to library">'+icon('like')+'</button><button class="iconbtn" data-dl="'+i+'" title="Download full song">'+icon('down')+'</button></span></div>'}
+function songRow(x,i){return '<div class="song" data-i="'+i+'" tabindex="0"><span class="play">'+IC_PLAY+'</span>'+art(x)+'<span class="tx"><b>'+esc(x.title)+'</b><small>'+esc(x.artist)+'</small></span><span class="rowacts"><button class="iconbtn like '+(isLiked(x.id)?'on':'')+'" data-like="'+i+'" title="Save to library">'+icon('like')+'</button><button class="iconbtn" data-dl="'+i+'" title="Download full song">'+icon('down')+'</button></span></div>'}
 
 var MIXES=[
  {t:'OPM Favourites',s:'Filipino hits all day',g:'OPM hits',g1:'linear-gradient(135deg,#f43f5e,#f59e0b)'},

@@ -1,0 +1,317 @@
+"""Stream Oke Vercel backend: FastAPI app for music, HLS relay, and Movie Oke relay."""
+import base64
+import json
+import os
+import re
+import urllib.error
+import urllib.parse
+import urllib.request
+
+from fastapi import FastAPI, Request
+from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Response, StreamingResponse
+
+ROOT = os.path.dirname(os.path.abspath(__file__))
+PUBLIC = os.path.join(ROOT, "public")
+UPSTREAM = "https://wbapp-0hvf1672tfnoyqevloztwf.apps.workbuddy.host"
+SHARE_CODE = "X4TVVLNXXC"
+API_RE = re.compile(r"^/(?:home|filter|movies|tv-series|cats|search|detail/|episodes/|api/)")
+
+HLS_HOSTS = {
+    "gma": "http://136.158.97.2:6610/",
+    "a2z": "http://136.239.173.2:6610/",
+    "alltv2": "http://136.239.158.10:6610/",
+}
+HLS_UA = ("Mozilla/5.0 (Linux; Android 13; SM-S918B) AppleWebKit/537.36 "
+          "(KHTML, like Gecko) Version/4.0 Chrome/110.0.0.0 Mobile Safari/537.36")
+MEDIA_UA = ("Mozilla/5.0 (Linux; Android 13; SM-S918B) AppleWebKit/537.36 "
+            "(KHTML, like Gecko) Version/4.0 Chrome/110.0.0.0 Mobile Safari/537.36")
+YT_UA = "com.google.android.youtube/20.10.38 (Linux; U; Android 13)"
+YT_CTX = {"client": {"clientName": "ANDROID", "clientVersion": "20.10.38", "hl": "en", "gl": "PH"}}
+
+app = FastAPI()
+CORS = {"Access-Control-Allow-Origin": "*", "Cache-Control": "no-store"}
+
+
+def safe_range(value):
+    if not value:
+        return None
+    m = re.match(r"bytes=(\d+)-(\d*)$", value.strip())
+    if m and not m.group(2):
+        start = int(m.group(1))
+        return "bytes=%d-%d" % (start, start + 1048575)
+    return value
+
+
+def yt_post(path, payload):
+    body = json.dumps(payload).encode("utf-8")
+    req = urllib.request.Request(
+        "https://www.youtube.com/youtubei/v1/" + path + "?prettyPrint=false",
+        data=body,
+        headers={"Content-Type": "text/plain;charset=UTF-8",
+                 "User-Agent": YT_UA,
+                 "Origin": "https://www.youtube.com"},
+        method="POST",
+    )
+    with urllib.request.urlopen(req, timeout=30) as r:
+        return json.loads(r.read().decode("utf-8", "replace"))
+
+
+def stream_body(resp, headers):
+    try:
+        while True:
+            chunk = resp.read(65536)
+            if not chunk:
+                break
+            yield chunk
+    finally:
+        try:
+            resp.close()
+        except Exception:
+            pass
+
+
+@app.get("/yt/search")
+def yt_search(request: Request):
+    q = request.query_params.get("q", "")
+    try:
+        d = yt_post("search", {"context": YT_CTX, "query": q})
+    except Exception as e:
+        return JSONResponse({"error": str(e)}, status_code=502, headers=CORS)
+    out, seen = [], set()
+
+    def walk(n):
+        if isinstance(n, list):
+            for x in n:
+                walk(x)
+            return
+        if not isinstance(n, dict):
+            return
+        v = n.get("videoRenderer") or n.get("compactVideoRenderer")
+        if v and isinstance(v, dict):
+            vid = v.get("videoId")
+            if vid and vid not in seen:
+                seen.add(vid)
+                title = ("".join(r.get("text", "") for r in (v.get("title", {}).get("runs") or []))
+                         or v.get("title", {}).get("simpleText", ""))
+
+                def byline(key):
+                    node = v.get(key) or {}
+                    if node.get("simpleText"):
+                        return node["simpleText"]
+                    return "".join(str(r.get("text", "")) for r in (node.get("runs") or []))
+
+                artist = ""
+                for key in ("shortBylineText", "longBylineText", "ownerText"):
+                    artist = byline(key)
+                    if artist:
+                        break
+                if not artist:
+                    artist = "YouTube"
+                dur = v.get("lengthText", {}).get("simpleText", "")
+                thumbs = v.get("thumbnail", {}).get("thumbnails") or []
+                out.append({"id": vid, "title": title, "artist": artist,
+                            "duration": dur, "art": thumbs[-1]["url"] if thumbs else ""})
+        for val in n.values():
+            if isinstance(val, (dict, list)):
+                walk(val)
+
+    walk(d.get("contents"))
+    for key in ("onResponseReceivedActions", "continuationItems"):
+        walk(d.get(key))
+    return JSONResponse({"results": out[:40]}, headers=CORS)
+
+
+@app.get("/yt/stream")
+def yt_stream(request: Request):
+    vid = request.query_params.get("id", "")
+    try:
+        d = yt_post("player", {"context": YT_CTX, "videoId": vid})
+    except Exception as e:
+        return JSONResponse({"error": str(e)}, status_code=502, headers=CORS)
+    status = d.get("playabilityStatus", {})
+    if status.get("status") != "OK":
+        return JSONResponse({"error": status.get("reason", "unplayable")}, status_code=442, headers=CORS)
+    sd = d.get("streamingData") or {}
+    fmts = sd.get("adaptiveFormats", []) + sd.get("formats", [])
+    aud = [f for f in fmts if str(f.get("mimeType", "")).startswith("audio/") and f.get("url")]
+    if not aud:
+        return JSONResponse({"error": "no audio stream"}, status_code=442, headers=CORS)
+
+    def score(f):
+        m = str(f.get("mimeType", ""))
+        return (2 if "opus" in m else 1, int(f.get("bitrate") or f.get("averageBitrate") or 0))
+
+    aud.sort(key=score, reverse=True)
+    f = aud[0]
+    vd = d.get("videoDetails", {})
+    artist = vd.get("author", "") or "YouTube"
+    return JSONResponse({
+        "url": f["url"],
+        "type": f.get("mimeType", "audio/mp4"),
+        "bitrate": f.get("bitrate"),
+        "duration": int(vd.get("lengthSeconds") or 0),
+        "title": vd.get("title", ""),
+        "artist": artist,
+        "art": (vd.get("thumbnail", {}).get("thumbnails") or [{}])[-1].get("url", ""),
+    }, headers=CORS)
+
+
+@app.get("/proxy")
+def proxy(request: Request):
+    target = request.query_params.get("u", "")
+    if not target:
+        return JSONResponse({"error": "missing u"}, status_code=400, headers=CORS)
+    headers = {}
+    blob = request.query_params.get("h", "")
+    if blob:
+        try:
+            padded = blob + "=" * (-len(blob) % 4)
+            decoded = json.loads(base64.urlsafe_b64decode(padded).decode("utf-8"))
+            if isinstance(decoded, dict):
+                headers = {str(k): str(v) for k, v in decoded.items() if v is not None}
+        except Exception:
+            pass
+    if not headers.get("User-Agent"):
+        headers["User-Agent"] = MEDIA_UA
+    rng = safe_range(request.headers.get("Range"))
+    if rng:
+        headers["Range"] = rng
+    try:
+        req = urllib.request.Request(target, headers=headers)
+        try:
+            resp = urllib.request.urlopen(req, timeout=90)
+        except urllib.error.HTTPError as e:
+            resp = e
+        ctype = resp.headers.get("Content-Type", "application/octet-stream")
+        hdrs = dict(CORS)
+        for k in ("Content-Range", "Accept-Ranges", "Content-Length"):
+            if resp.headers.get(k):
+                hdrs[k] = resp.headers[k]
+        return StreamingResponse(stream_body(resp, hdrs), status_code=resp.status,
+                                  media_type=ctype, headers=hdrs)
+    except Exception as e:
+        return JSONResponse({"error": str(e)}, status_code=502, headers=CORS)
+
+
+@app.api_route("/hls/{rest:path}", methods=["GET", "HEAD"])
+def hls(rest: str, request: Request):
+    parts = urllib.parse.urlsplit(rest)
+    seg = parts.path.split("/")
+    key = seg[0] if seg else ""
+    tail = "/".join(seg[1:])
+    query = request.url.query or parts.query
+    if query:
+        tail += "?" + query
+    headers = {"User-Agent": HLS_UA, "Accept": "*/*"}
+    direct = False
+    base = HLS_HOSTS.get(key)
+    if key == "generic" and tail:
+        try:
+            raw = tail.split("/")[0]
+            padded = raw + "=" * (-len(raw) % 4)
+            target = base64.urlsafe_b64decode(padded.encode("ascii")).decode("utf-8")
+        except Exception:
+            target = ""
+        headers["User-Agent"] = MEDIA_UA
+        direct = True
+    elif base:
+        target = base + tail
+    else:
+        return JSONResponse({"error": "unknown channel"}, status_code=404, headers=CORS)
+    if not target.startswith(("http://", "https://")):
+        return JSONResponse({"error": "invalid target"}, status_code=400, headers=CORS)
+    rng = safe_range(request.headers.get("Range"))
+    if rng:
+        headers["Range"] = rng
+    try:
+        req = urllib.request.Request(target, headers=headers)
+        try:
+            resp = urllib.request.urlopen(req, timeout=90)
+        except urllib.error.HTTPError as e:
+            resp = e
+        if resp.status in (301, 302, 303, 307, 308):
+            loc = resp.headers.get("Location") or ""
+            if direct or not loc.startswith(("http://", "https://")):
+                joined = urllib.parse.urljoin(target, loc)
+                b = base64.urlsafe_b64encode(joined.encode("utf-8")).decode("ascii").rstrip("=")
+                rewrite = "/hls/generic/" + b + "/index.m3u8"
+            else:
+                lp = urllib.parse.urlsplit(loc)
+                rewrite = "/hls/" + key + "/" + lp.path.lstrip("/") + (("?" + lp.query) if lp.query else "")
+            try:
+                resp.close()
+            except Exception:
+                pass
+            return RedirectResponse(url=rewrite, status_code=resp.status, headers=CORS)
+        ctype = resp.headers.get("Content-Type", "application/vnd.apple.mpegurl")
+        path_l = urllib.parse.urlsplit(target).path.lower()
+        is_m3u8 = ".m3u8" in path_l or "mpegurl" in ctype.lower()
+        if is_m3u8:
+            body = resp.read()
+            text = body.decode("utf-8", "replace")
+            lines = []
+            for line in text.splitlines():
+                s = line.strip()
+                if not s:
+                    continue
+                if s.startswith("#"):
+                    if s.startswith("#EXT-X-KEY:") and "URI=" in s:
+                        def keyuri(m):
+                            v = m.group(1)
+                            if v.startswith(("http://", "https://")):
+                                b = base64.urlsafe_b64encode(v.encode("utf-8")).decode("ascii").rstrip("=")
+                                return 'URI="/hls/generic/' + b + '/key"'
+                            return 'URI="' + urllib.parse.urljoin(target, v) + '"'
+                        s = re.sub(r'URI="([^"]+)"', keyuri, s)
+                    lines.append(s)
+                    continue
+                absu = urllib.parse.urljoin(target, s)
+                if direct:
+                    b = base64.urlsafe_b64encode(absu.encode("utf-8")).decode("ascii").rstrip("=")
+                    suffix = "index.m3u8" if absu.split("?")[0].lower().endswith(".m3u8") else "seg"
+                    lines.append("/hls/generic/" + b + "/" + suffix)
+                else:
+                    u = urllib.parse.urlsplit(absu)
+                    lines.append("/hls/" + key + "/" + u.path.lstrip("/") + (("?" + u.query) if u.query else ""))
+            try:
+                resp.close()
+            except Exception:
+                pass
+            body = ("\n".join(lines) + "\n").encode("utf-8")
+            hdrs = dict(CORS)
+            hdrs["Content-Length"] = str(len(body))
+            return Response(content=body, media_type="application/vnd.apple.mpegurl", headers=hdrs)
+        hdrs = dict(CORS)
+        for k in ("Content-Range", "Accept-Ranges"):
+            if resp.headers.get(k):
+                hdrs[k] = resp.headers[k]
+        return StreamingResponse(stream_body(resp, hdrs), status_code=resp.status,
+                                  media_type=ctype, headers=hdrs)
+    except Exception as e:
+        return JSONResponse({"error": str(e)}, status_code=502, headers=CORS)
+
+
+@app.api_route("/{full_path:path}", methods=["GET", "HEAD"])
+def fallback(full_path: str, request: Request):
+    rel = full_path or "index.html"
+    norm = os.path.normpath(rel).replace("\\", "/").lstrip("/")
+    if not norm.startswith(".."):
+        candidate = os.path.join(PUBLIC, norm)
+        if os.path.isfile(candidate):
+            return FileResponse(candidate)
+    path = "/" + full_path
+    if not API_RE.match(path):
+        return JSONResponse({"error": "not found"}, status_code=404, headers=CORS)
+    url = UPSTREAM + path
+    if request.url.query:
+        url += "?" + request.url.query
+    headers = {"X-Share-Code": SHARE_CODE,
+               "Accept": "application/json",
+               "User-Agent": "Mozilla/5.0"}
+    try:
+        req = urllib.request.Request(url, headers=headers)
+        with urllib.request.urlopen(req, timeout=30) as resp:
+            body = resp.read()
+        return Response(content=body, media_type="application/json", headers=CORS)
+    except Exception as e:
+        return JSONResponse({"error": str(e)}, status_code=502, headers=CORS)

@@ -1,0 +1,887 @@
+<!doctype html>
+<html lang="en"><head>
+<script async src="https://cdn.jsdelivr.net/npm/@tencent-ai/workbuddy-analytics@latest/lib/analytics.global.js"></script>
+<script id="so-web-bridge">
+/* Web fallback for the Android JavaScript bridge. No Android.http is defined,
+   so the pages stay in pure-browser mode and use the same-origin API proxy. */
+(function(){
+  if(window.Android)return;
+  var map={movie:'movie.html',iptv:'iptv.html',stream:'index.html',music:'music.html'};
+  window.Android={
+    open:function(w){location.href=map[w]||(String(w)+'.html')},
+    close:function(){if(history.length>1)history.back();else location.href='index.html'},
+    exit:function(){location.href='index.html'},
+    music:function(){location.href='music.html'}
+  };
+})();
+</script>
+
+<script id="lso-tv-keys">
+/* TV D-pad normaliser: Android TV reports arrows as 19..22 and OK as 66/23, while
+   most pages were written against 'ArrowUp'.. and Enter. Shadow e.key in the capture
+   phase so every later handler sees one vocabulary. keyCode is left untouched, so
+   handlers that deliberately branch on the raw TV codes still work. */
+addEventListener('keydown',function(e){
+  var m={19:'ArrowUp',20:'ArrowDown',21:'ArrowLeft',22:'ArrowRight',23:'Enter',66:'Enter',160:'Enter'};
+  var v=m[e.keyCode];if(!v)return;if(e.keyCode===66||e.keyCode===23||e.keyCode===160){var k0=e.key;if((typeof k0==='string'&&k0.length===1)||/^Key[A-Z]$/.test(e.code||''))return;if(e.keyCode===66){var t0=e.target;if(t0&&(t0.tagName==='INPUT'||t0.tagName==='TEXTAREA'||t0.isContentEditable)&&k0!=='Enter')return;}}
+  try{Object.defineProperty(e,'key',{value:v,configurable:true});}catch(err){}
+},true);
+addEventListener('keyup',function(e){
+  var m={19:'ArrowUp',20:'ArrowDown',21:'ArrowLeft',22:'ArrowRight',23:'Enter',66:'Enter',160:'Enter'};
+  var v=m[e.keyCode];if(!v)return;if(e.keyCode===66||e.keyCode===23||e.keyCode===160){var k0=e.key;if((typeof k0==='string'&&k0.length===1)||/^Key[A-Z]$/.test(e.code||''))return;if(e.keyCode===66){var t0=e.target;if(t0&&(t0.tagName==='INPUT'||t0.tagName==='TEXTAREA'||t0.isContentEditable)&&k0!=='Enter')return;}}
+  try{Object.defineProperty(e,'key',{value:v,configurable:true});}catch(err){}
+},true);
+</script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Stream Oke</title>
+<style>
+:root{color-scheme:dark}
+html,body{touch-action:manipulation}
+:root{--bg:#05030c;--panel:#0b0716;--line:#c4b5fd33;--ink:#f5f3ff;--dim:#b9c4e8;--purple:#8b5cf6;--blue:#3b82f6}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html{font-size:clamp(13px,1.9vh,21px)}
+html,body{height:100%;margin:0;overflow:hidden;background:var(--bg);color:var(--ink)}
+body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;display:flex;flex-direction:column}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;text-align:left;outline:none}
+svg{display:block;fill:currentColor}
+
+.so-head{flex:none;display:flex;align-items:center;gap:.75rem;z-index:3;
+  padding:max(.7rem,env(safe-area-inset-top)) max(1.4rem,env(safe-area-inset-right)) .5rem max(1.4rem,env(safe-area-inset-left));
+  background:linear-gradient(180deg,#05030c 0%,#05030c00 100%)}
+.so-back{width:2.8rem;height:2.8rem;border-radius:50%;border:1px solid var(--line);display:grid;place-items:center;flex:none;background:#ffffff08}
+.so-back svg{width:55%;height:55%}
+.so-back:hover,.so-back:focus{background:#a855f733;border-color:var(--purple)}
+.so-brand{display:flex;align-items:baseline;gap:.32rem;font-size:1.15rem;font-weight:800;letter-spacing:-.02em}
+.so-brand .r{color:var(--purple)}
+.so-brand .t{color:var(--ink)}
+.so-brand .o{font-weight:500;color:var(--dim);font-size:.8em;letter-spacing:.02em}
+.so-end{margin-left:auto;font-size:.72rem;color:var(--dim);letter-spacing:.04em}
+
+/* stage: a tall hero over a feature card and two companion cards */
+.so-stage{flex:1;min-height:0;position:relative;display:grid;grid-template-rows:minmax(0,.82fr) minmax(0,1.18fr);gap:.65rem;
+  padding:0 max(1.4rem,env(safe-area-inset-right)) max(1rem,env(safe-area-inset-bottom)) max(1.4rem,env(safe-area-inset-left));overflow:hidden}
+.so-stage::before{content:"";position:absolute;inset:0;z-index:-2;
+  background:radial-gradient(90% 70% at 82% 2%,#3b1d7a 0%,#1b0d3d 34%,transparent 68%),
+             radial-gradient(70% 60% at 6% 34%,#082f5f 0%,transparent 64%),
+             linear-gradient(180deg,#0a0618 0%,#05030c 72%)}
+.so-stage::after{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;
+  background:repeating-linear-gradient(118deg,#ffffff08 0 1px,transparent 1px 30px);
+  -webkit-mask-image:linear-gradient(180deg,#000 0%,transparent 72%);mask-image:linear-gradient(180deg,#000 0%,transparent 72%)}
+
+.so-hero{position:relative;min-height:0;display:flex;flex-direction:column;justify-content:center;padding:.2rem 0}
+.so-hero h1{margin:0;font-size:clamp(2.8rem,8vw,5.4rem);font-weight:800;letter-spacing:-.055em;line-height:.9;max-width:12ch}
+.so-hero p{margin:.75rem 0 0;max-width:34ch;color:var(--dim);font-size:.95rem;line-height:1.5}
+.so-hero .mark{position:absolute;right:0;top:50%;transform:translateY(-50%);width:clamp(7rem,23vw,14rem);height:clamp(7rem,23vw,14rem);opacity:.9;pointer-events:none}
+
+.so-rail{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;gap:.65rem;min-height:0;width:100%}
+.so-card{position:relative;min-height:0;overflow:hidden;border-radius:1rem;border:1px solid var(--line);background:var(--panel);
+  transition:transform .2s cubic-bezier(.2,.8,.2,1),border-color .2s,box-shadow .2s}
+.so-card.feature{grid-column:1/-1}
+.so-card .art{position:absolute;inset:0;display:block;overflow:hidden}
+.so-card .art svg{width:100%;height:100%}
+.so-card .wash{position:absolute;inset:0;background:linear-gradient(0deg,#05030cf5 0%,#05030cbf 38%,#05030c22 100%)}
+.so-card .tag{position:absolute;top:.8rem;left:.9rem;padding:.3rem .6rem;border-radius:999px;background:#05030cd9;border:1px solid var(--line);
+  font-size:.72rem;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--ink)}
+.so-card .meta{position:absolute;left:1rem;right:1rem;bottom:.9rem;display:flex;flex-direction:column;gap:.15rem}
+.so-card .meta b{font-size:1.2rem;font-weight:750;letter-spacing:-.02em;color:var(--ink)}
+.so-card .meta small{font-size:.74rem;color:var(--dim);line-height:1.35}
+.so-card.feature .meta b{font-size:1.55rem}
+.so-card.feature .meta small{font-size:.8rem}
+.so-card:hover,.so-card:focus{border-color:var(--accent);transform:translateY(-.18rem);box-shadow:0 1rem 2.4rem #000a}
+.so-card:focus-visible{box-shadow:0 0 0 .15rem #7dd3fc,0 0 0 .32rem #4c1d95,0 1rem 2.4rem #000a}
+
+@media (orientation:portrait),(max-width:760px){
+  html{font-size:clamp(11px,3.2vw,18px)}
+  .so-head{padding:max(.45rem,env(safe-area-inset-top)) 1rem .3rem}
+  .so-back{width:2.3rem;height:2.3rem}
+  .so-brand{font-size:1rem}
+  .so-end{display:none}
+  .so-stage{padding:0 1rem max(.8rem,env(safe-area-inset-bottom));gap:.55rem}
+  .so-hero h1{font-size:clamp(2.4rem,11vw,3.4rem)}
+  .so-hero p{font-size:.82rem;max-width:30ch;margin-top:.55rem}
+  .so-hero .mark{width:7.5rem;height:7.5rem;right:-1rem;opacity:.55}
+  .so-rail{gap:.55rem}
+  .so-card .meta{left:.85rem;right:.85rem;bottom:.75rem}
+  .so-card .meta b{font-size:1.05rem}
+  .so-card.feature .meta b{font-size:1.35rem}
+}
+@media (orientation:landscape){
+  html{font-size:clamp(10px,2.1vh,17px)}
+  .so-head{padding:max(.3rem,env(safe-area-inset-top)) max(.9rem,env(safe-area-inset-right)) .2rem max(.9rem,env(safe-area-inset-left));gap:.5rem}
+  .so-back{width:1.9rem;height:1.9rem}
+  .so-brand{font-size:.9rem}
+  .so-end{display:none}
+  .so-support{padding:.3rem .6rem;font-size:.62rem}
+  .so-stage{grid-template-columns:31% 69%;grid-template-rows:1fr;align-items:stretch;gap:.55rem;
+    padding:0 max(.9rem,env(safe-area-inset-right)) max(.55rem,env(safe-area-inset-bottom)) max(.9rem,env(safe-area-inset-left))}
+  .so-hero{padding:0;justify-content:center}
+  .so-hero h1{font-size:clamp(1.8rem,5vw,3rem);max-width:11ch;line-height:.92}
+  .so-hero p{font-size:.68rem;max-width:24ch;margin-top:.3rem;line-height:1.4}
+  .so-hero .mark{width:clamp(3.5rem,12vh,6rem);height:clamp(3.5rem,12vh,6rem);right:.2rem;top:22%;opacity:.5}
+  .so-rail{grid-template-columns:1fr 1fr;grid-template-rows:54% 46%;gap:.5rem}
+  .so-card.feature{grid-column:1/-1}
+  .so-card{border-radius:.65rem}
+  .so-card .tag{top:.45rem;left:.5rem;padding:.2rem .45rem;font-size:.56rem}
+  .so-card .meta{left:.6rem;right:.6rem;bottom:.5rem;gap:.05rem}
+  .so-card .meta b,.so-card.feature .meta b{font-size:.85rem}
+  .so-card.feature .meta b{font-size:1rem}
+  .so-card .meta small,.so-card.feature .meta small{font-size:.58rem}
+}
+@media (prefers-reduced-motion:reduce){.so-card{transition:none}}
+
+
+.so-dl{display:inline-flex;align-items:center;gap:.45rem;margin-top:.9rem;padding:.55rem .95rem;border-radius:999px;border:1px solid var(--line);background:#ffffff0d;color:var(--ink);font-size:.78rem;font-weight:700;text-decoration:none;transition:border-color .18s,background .18s,transform .18s}
+.so-dl svg{width:1rem;height:1rem;color:var(--blue)}
+.so-dl:hover,.so-dl:focus{border-color:var(--blue);background:#3b82f622;transform:translateY(-1px)}
+.so-dl:focus-visible{outline:0;box-shadow:0 0 0 .15rem #7dd3fc,0 0 0 .32rem #4c1d95}
+
+.so-end{margin-left:.5rem}
+.so-support{display:inline-flex;align-items:center;gap:.4rem;padding:.44rem .8rem;border-radius:999px;border:1px solid var(--line);background:#ffffff0d;color:var(--ink);font-size:.72rem;font-weight:700;flex:none}
+.so-support svg{width:.95rem;height:.95rem;color:var(--purple)}
+.so-support:hover,.so-support:focus{border-color:var(--purple);background:#8b5cf622}
+.so-support:focus-visible{outline:0;box-shadow:0 0 0 .15rem #7dd3fc,0 0 0 .32rem #4c1d95}
+</style><style id="lso-focus">
+/* unified D-pad focus: white ring + purple inner glow (same as native screens) */
+button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible,[role=button]:focus-visible,[tabindex]:not([tabindex="-1"]):focus-visible{outline:none!important;box-shadow:0 0 0 2px rgba(168,85,247,.9)!important}
+</style>
+<style id="lso-dialog-style">
+/* ============================================================
+   LetSingOke — unified dialog system
+   Visual language taken from the Stream Oke "Support me" popup:
+   dark violet card, lilac hairline, gradient pill actions,
+   white D-pad focus ring. Shared by every web screen.
+   ============================================================ */
+:root{
+  --lso-dlg-bg:#16102a;
+  --lso-dlg-line:#c4b5fd;
+  --lso-dlg-ink:#ffffff;
+  --lso-dlg-dim:#b8aedb;
+  --lso-dlg-violet:#7c3aed;
+  --lso-dlg-violet-deep:#4c1d95;
+}
+
+.lso-dlg{
+  position:fixed;top:0;right:0;bottom:0;left:0;inset:0;z-index:2147483000;
+  display:none;align-items:center;justify-content:center;
+  padding:1.2rem;background:#05020cd9;
+  color:var(--lso-dlg-ink);
+  font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  -webkit-tap-highlight-color:transparent;
+}
+.lso-dlg.on{display:flex;animation:lsoDlgFade .16s ease-out}
+@keyframes lsoDlgFade{from{opacity:0}to{opacity:1}}
+
+.lso-dlg-card{
+  position:relative;
+  width:34rem;max-width:94vw;width:min(94vw,34rem);max-height:92vh;overflow:auto;
+  padding:1.6rem 1.5rem 1.35rem;
+  display:flex;flex-direction:column;align-items:center;gap:.8rem;
+  text-align:center;
+  background:linear-gradient(160deg,#1d1538 0%,#16102a 55%,#120c24 100%);
+  border:1px solid var(--lso-dlg-line);
+  border-radius:1.4rem;
+  box-shadow:0 1.6rem 4rem #000b,0 0 0 .35rem #7c3aed22;
+  animation:lsoDlgPop .18s cubic-bezier(.2,.9,.3,1.2);
+}
+@keyframes lsoDlgPop{from{transform:translateY(14px) scale(.97);opacity:0}to{transform:none;opacity:1}}
+
+.lso-dlg-badge{
+  width:3.4rem;height:3.4rem;border-radius:1rem;flex:none;
+  display:grid;place-items:center;font-size:1.55rem;line-height:1;
+  background:linear-gradient(135deg,#7c3aed,#4c1d95);
+  box-shadow:0 .5rem 1.4rem #0008;
+}
+.lso-dlg-title{margin:0;font-size:1.45rem;font-weight:800;letter-spacing:-.01em;line-height:1.25;color:#fff}
+.lso-dlg-body{margin:0;color:var(--lso-dlg-dim);font-size:.98rem;line-height:1.5;max-width:100%}
+.lso-dlg-body b,.lso-dlg-body strong{color:#fff}
+.lso-dlg-body p{margin:0 0 .55rem}
+.lso-dlg-body p:last-child{margin-bottom:0}
+.lso-dlg-media{max-height:44vh;max-width:100%;border-radius:1rem;background:#fff;display:block;margin:0 auto}
+/* A short window (phone held upright, or a small screen) cannot fit the card and
+   its artwork at once, so the artwork gives up height first and Close stays on
+   screen instead of below the fold. */
+@media (max-height:760px){
+  .lso-dlg{padding:.7rem}
+  .lso-dlg-card{padding:1rem 1.1rem .9rem;gap:.55rem;max-height:96vh}
+  .lso-dlg-media{max-height:26vh}
+  .lso-dlg-badge{width:2.7rem;height:2.7rem;font-size:1.25rem}
+  .lso-dlg-title{font-size:1.2rem}
+  .lso-dlg-body{font-size:.92rem;line-height:1.42}
+}
+.lso-dlg-actions{display:flex;flex-wrap:wrap;gap:.6rem;justify-content:center;width:100%;margin-top:.25rem}
+
+.lso-dlg-btn{  min-width:7rem;padding:.7rem 1.5rem;border-radius:999px;
+  font:inherit;font-weight:700;font-size:.95rem;line-height:1.2;
+  /* the host page sets button{text-align:left}; re-assert the pill so the
+     label sits dead centre on every screen */
+  display:inline-flex!important;align-items:center!important;justify-content:center!important;
+  text-align:center!important;text-indent:0!important;
+  color:#e9e3ff;background:#241a47;border:2px solid #4b3a86;
+  cursor:pointer;transition:transform .12s,border-color .12s,box-shadow .12s;}
+.lso-dlg-btn.primary{
+  color:#fff;border-color:transparent;
+  background:linear-gradient(135deg,#7c3aed,#c4b5fd);
+  box-shadow:0 .4rem 1.2rem #7c3aed55;
+}
+.lso-dlg-btn.danger{
+  color:#fff;border-color:transparent;
+  background:linear-gradient(135deg,#8b5cf6,#3b82f6);
+  box-shadow:0 .4rem 1.2rem #8b5cf655;
+}
+.lso-dlg-btn:hover,.lso-dlg-btn:focus{border-color:rgba(168,85,247,.85);transform:translateY(-1px)}
+.lso-dlg-btn:focus-visible{
+  outline:3px solid rgba(168,85,247,.85);outline-offset:-3px;
+  box-shadow:inset 0 0 0 4px rgba(124,58,237,.7);
+}
+
+/* ---- Legacy modal cards are pulled into the same design system ----
+   The player pages already ship several .modal > .card dialogs. Rather
+   than rewriting each one, a class is added at runtime so every dialog
+   in the app shares the Support-me card, buttons and focus ring. */
+.lso-unify.lso-card{
+  background:linear-gradient(160deg,#1d1538 0%,#16102a 55%,#120c24 100%)!important;
+  border:1px solid #c4b5fd!important;
+  border-radius:1.4rem!important;
+  box-shadow:0 1.6rem 4rem #000b,0 0 0 .35rem #7c3aed22!important;
+  color:#fff!important;
+}
+.lso-unify.lso-card h2,.lso-unify.lso-card h3{color:#fff!important;font-weight:800}
+.lso-unify.lso-card p{color:#b8aedb}
+.lso-unify.lso-card p b,.lso-unify.lso-card p strong{color:#fff}
+.lso-unify.lso-card .btn.pri,
+.lso-unify.lso-card .btn.primary,
+.lso-unify.lso-card .ok,
+.lso-unify.lso-card button.pri,
+.lso-unify.lso-card button.ok{
+  background:linear-gradient(135deg,#7c3aed,#c4b5fd)!important;
+  color:#fff!important;border:2px solid transparent!important;
+  border-radius:999px!important;
+  box-shadow:0 .35rem 1rem #7c3aed55;
+}
+.lso-unify.lso-card .btn.pri:focus,
+.lso-unify.lso-card .btn.primary:focus,
+.lso-unify.lso-card .ok:focus,
+.lso-unify.lso-card button.pri:focus,
+.lso-unify.lso-card button.ok:focus{
+  border-color:rgba(168,85,247,.85)!important;
+  box-shadow:inset 0 0 0 4px rgba(124,58,237,.7)!important;
+}
+
+@media (prefers-reduced-motion:reduce){
+  .lso-dlg.on,.lso-dlg-card{animation:none}
+  .lso-dlg-btn{transition:none}
+}
+
+</style>
+<script id="lso-dialog-script">
+/* ============================================================
+   LetSingOke — unified dialog system
+   One component for every web screen: alerts, confirms, notices
+   and the "Support me" popup. Matches the Stream Oke popup card.
+   API:  LsoDialog.show(opts) -> Promise<value>
+         LsoDialog.alert(text, title, okLabel) -> Promise
+         LsoDialog.confirm(text, title, opts) -> Promise<boolean>
+         LsoDialog.active() / LsoDialog.close()
+   ============================================================ */
+(function (w, d) {
+  'use strict';
+  if (w.LsoDialog) return;
+
+  var root = null, card = null, cur = null, prevFocus = null, api = {};
+
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+
+  function focusNode(n) {
+    if (!n) return;
+    try { n.focus({ preventScroll: true }); }
+    catch (e) { try { n.focus(); } catch (e2) {} }
+  }
+
+  function buttons() { return card ? card.querySelectorAll('.lso-dlg-btn') : []; }
+
+  function ensure() {
+    if (root) return;
+    root = d.createElement('div');
+    root.className = 'lso-dlg';
+    root.setAttribute('role', 'presentation');
+    card = d.createElement('div');
+    card.className = 'lso-dlg-card';
+    card.setAttribute('role', 'dialog');
+    card.setAttribute('aria-modal', 'true');
+    card.setAttribute('aria-labelledby', 'lsoDlgTitle');
+    root.appendChild(card);
+    (d.body || d.documentElement).appendChild(root);
+
+    root.addEventListener('mousedown', function (e) {
+      if (e.target === root && cur && cur.dismissible !== false) close(null);
+    });
+    card.addEventListener('click', function (e) {
+      if (!cur) return;
+      var t = e.target, b = null;
+      while (t && t !== card) {
+        if (t.className && String(t.className).indexOf('lso-dlg-btn') >= 0) { b = t; break; }
+        t = t.parentNode;
+      }
+      if (!b) return;
+      var defs = cur.defs, def = defs[+b.getAttribute('data-lso-i')];
+      var val = def && def.value !== undefined ? def.value : true;
+      var cb = def && typeof def.onClick === 'function' ? def.onClick : null;
+      close(val);
+      if (cb) try { cb(val); } catch (err) {}
+    });
+    d.addEventListener('keydown', onKey, true);
+
+    /* A D-pad moves focus programmatically, which does not count as keyboard
+       interaction for :focus-visible on every WebView. Paint the ring on plain
+       :focus so the selected button is obvious the moment the dialog opens. */
+    try {
+      var st = d.createElement('style');
+      st.textContent = '.lso-dlg-btn:focus{outline:3px solid rgba(168,85,247,.85);outline-offset:-3px}';
+      (d.head || d.documentElement).appendChild(st);
+    } catch (e) {}
+  }
+
+  function onKey(e) {
+    if (!cur || !root || !root.classList.contains('on')) return;
+    var k = e.key || e.keyCode, back;
+    /* Android TV sends the D-pad as 19..22 and OK as 66; a browser sends arrow
+       names and 13. Fold the TV set into the names the rest of this handler uses,
+       or a remote could see a dialog but never move inside it. */
+    if (e.keyCode === 19) k = 'ArrowUp';
+    else if (e.keyCode === 20) k = 'ArrowDown';
+    else if (e.keyCode === 21) k = 'ArrowLeft';
+    else if (e.keyCode === 22) k = 'ArrowRight';
+    back = (k === 'Escape' || k === 'Backspace' || k === 'BrowserBack' ||
+            k === 'GoBack' || k === 27 || k === 8 || k === 461 || e.keyCode === 4);
+    if (back) {
+      e.preventDefault(); e.stopPropagation();
+      if (cur.dismissible !== false) close(cur.cancelValue);
+      return;
+    }
+    if (k === 'ArrowLeft' || k === 'ArrowRight' || k === 'ArrowUp' || k === 'ArrowDown' ||
+        k === 37 || k === 38 || k === 39 || k === 40) {
+      var bs = buttons(), i = -1, j;
+      for (j = 0; j < bs.length; j++) if (bs[j] === d.activeElement) { i = j; break; }
+      if (i < 0) i = 0;
+      else i = (i + (k === 'ArrowRight' || k === 'ArrowDown' || k === 39 || k === 40 ? 1 : -1) + bs.length) % bs.length;
+      e.preventDefault(); e.stopPropagation();
+      if (bs[i]) focusNode(bs[i]);
+      return;
+    }
+    if (k === 'Tab' || k === 9) {
+      var bl = buttons();
+      if (!bl.length) return;
+      var first = bl[0], last = bl[bl.length - 1];
+      if (e.shiftKey && d.activeElement === first) { e.preventDefault(); focusNode(last); }
+      else if (!e.shiftKey && d.activeElement === last) { e.preventDefault(); focusNode(first); }
+      return;
+    }
+    /* OK / Enter / Space. The host page cannot be relied on for this: Stream Oke
+       calls preventDefault() on every key while a dialog is open, which also kills
+       the browser's default "Enter activates the focused button" action, so the
+       Close button could be focused but never pressed. Activate it here instead. */
+    if (k === 'Enter' || k === ' ' || k === 'Spacebar' || k === 13 || k === 32 || e.keyCode === 66 || e.keyCode === 23) {
+      var bs2 = buttons(), hit = null, m;
+      for (m = 0; m < bs2.length; m++) if (bs2[m] === d.activeElement) { hit = bs2[m]; break; }
+      /* Nothing inside the dialog has focus yet: fall back to the only button, or
+         to the primary one when there are several. */
+      if (!hit && bs2.length) {
+        hit = bs2[0];
+        for (m = 0; m < cur.defs.length; m++) if (cur.defs[m] && cur.defs[m].primary) { hit = bs2[m]; break; }
+      }
+      if (!hit) return;
+      e.preventDefault(); e.stopPropagation();
+      if (e.repeat) return;
+      try { hit.click(); } catch (err) {}
+      return;
+    }
+  }
+
+  function close(val) {
+    var c = cur;
+    if (!c) return;
+    cur = null;
+    try { root.classList.remove('on'); } catch (e) {}
+    card.innerHTML = '';
+    var pf = prevFocus; prevFocus = null;
+    if (pf) focusNode(pf);
+    if (c.onClose) try { c.onClose(val); } catch (e) {}
+    if (c.resolve) c.resolve(val);
+  }
+
+  function show(o) {
+    o = o || {};
+    return new Promise(function (resolve) {
+      ensure();
+      if (cur) { try { cur.resolve(null); } catch (e) {} cur = null; }
+      prevFocus = d.activeElement;
+
+      var defs = o.buttons && o.buttons.length ? o.buttons :
+        [{ label: o.okLabel || 'Close', value: true, primary: true }];
+      cur = {
+        defs: defs,
+        resolve: resolve,
+        onClose: o.onClose || null,
+        dismissible: o.dismissible !== false,
+        cancelValue: o.cancelValue !== undefined ? o.cancelValue : null
+      };
+
+      var h = '';
+      if (o.icon) h += '<div class="lso-dlg-badge">' + esc(o.icon) + '</div>';
+      h += '<h2 class="lso-dlg-title" id="lsoDlgTitle">' + esc(o.title || 'LetSingOke') + '</h2>';
+      if (o.html) h += '<div class="lso-dlg-body">' + o.html + '</div>';
+      else if (o.text) h += '<div class="lso-dlg-body">' + esc(o.text).replace(/\n/g, '<br>') + '</div>';
+      if (o.image) h += '<img class="lso-dlg-media" src="' + esc(o.image) + '" alt="">';
+      h += '<div class="lso-dlg-actions">';
+      defs.forEach(function (b, i) {
+        if (!b) return;
+        h += '<button type="button" class="lso-dlg-btn' +
+             (b.primary ? ' primary' : '') + (b.danger ? ' danger' : '') +
+             '" data-lso-i="' + i + '">' + esc(b.label || 'OK') + '</button>';
+      });
+      h += '</div>';
+      card.innerHTML = h;
+      root.classList.add('on');
+      hookBack();
+
+      setTimeout(function () {
+        if (!cur) return;
+        var bs = buttons(), idx = -1, i;
+        for (i = 0; i < defs.length; i++) if (defs[i] && defs[i].primary) { idx = i; break; }
+        focusNode(bs[idx >= 0 ? idx : 0]);
+      }, 0);
+    });
+  }
+
+  function alertBox(text, title, okLabel) {
+    return show({
+      title: title || 'LetSingOke', text: text, cancelValue: true,
+      buttons: [{ label: okLabel || 'OK', value: true, primary: true }]
+    });
+  }
+
+  function confirmBox(text, title, opts) {
+    opts = opts || {};
+    return show({
+      icon: opts.icon, title: title || 'Please confirm',
+      html: opts.html || null, text: opts.html ? null : text,
+      cancelValue: false,
+      buttons: [
+        { label: opts.cancelLabel || 'Cancel', value: false },
+        { label: opts.okLabel || 'OK', value: true, primary: !opts.danger, danger: !!opts.danger }
+      ]
+    }).then(function (v) { return v === true; });
+  }
+
+  /* Native Android back is delivered through window.*Back() bridges rather than
+     a keydown. Wrap them so an open unified dialog always consumes back first. */
+  function hookBack() {
+    var names = ['stBack', 'ipBack', 'aniBack', 'goBack', 'onBack', 'shBack', 'moBack',
+                 'avBack', 'dlBack', 'plBack', 'mvBack', 'backHandler', 'handleBack'];
+    var k;
+    try {
+      for (k in w) {
+        if (!/back/i.test(k) || names.indexOf(k) >= 0) continue;
+        try { if (typeof w[k] === 'function') names.push(k); } catch (e) {}
+      }
+    } catch (e) {}
+    names.forEach(function (n) {
+      var orig;
+      try { orig = w[n]; } catch (e) { return; }
+      if (typeof orig !== 'function' || orig.__lsoDlg) return;
+      var wrapped = function () {
+        if (api.active()) { api.close(); return true; }
+        return orig.apply(this, arguments);
+      };
+      wrapped.__lsoDlg = true;
+      try { w[n] = wrapped; } catch (e) {}
+    });
+  }
+
+  /* Pull the pre-existing .modal > .card dialogs into the same design system. */
+  function unify() {
+    try {
+      var ms = d.querySelectorAll('.modal'), i, j, c;
+      for (i = 0; i < ms.length; i++) {
+        for (j = 0; j < ms[i].children.length; j++) {
+          c = ms[i].children[j];
+          if (c.classList && (c.classList.contains('card') || c.classList.contains('sc'))) {
+            c.classList.add('lso-unify', 'lso-card');
+          }
+        }
+      }
+    } catch (e) {}
+  }
+
+  api.show = show;
+  api.alert = alertBox;
+  api.confirm = confirmBox;
+  api.close = close;
+  api.active = function () { return !!cur; };
+  api.unify = unify;
+  api.hookBack = hookBack;
+  w.LsoDialog = api;
+  w.lsoDialog = api;
+  w.LsoConfirm = confirmBox;
+
+  /* alert() has no synchronous return contract, so it is safe to redirect.
+     confirm() is deliberately NOT overridden (it must return immediately). */
+  var nativeAlert = w.alert;
+  w.alert = function (m) {
+    try { return api.alert(String(m), 'LetSingOke'); }
+    catch (e) { if (nativeAlert) return nativeAlert.call(w, m); }
+  };
+
+  function ready(fn) {
+    if (d.readyState === 'loading') d.addEventListener('DOMContentLoaded', fn);
+    else fn();
+  }
+  ready(function () { unify(); hookBack(); });
+  w.setTimeout(function () { unify(); hookBack(); }, 900);
+  w.setTimeout(function () { hookBack(); }, 2500);
+})(window, document);
+
+</script>
+
+<style id="lso-tv-safe">
+/* ---- LetSingOke TV-safe layer -------------------------------------
+   Keeps every page inside the screen: no sideways bleed, no row taller
+   than the viewport, and a focus ring that is actually visible from the
+   couch. Injected into every local page so phones and Android TV behave
+   the same way. */
+html,body{max-width:100%;overflow-x:hidden}
+body{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+*,*::before,*::after{min-width:0}
+img,video,canvas{max-width:100%}
+/* Android TV cuts ~5% off each edge (overscan). Keep content inside it. */
+@media (min-width:1100px){
+  body{padding-left:1.4vw;padding-right:1.4vw}
+}
+@media (min-height:0px){
+  main{min-height:0}
+}
+/* A row that is taller than the screen must scroll, never clip. */
+main,.scroll{overscroll-behavior:contain}
+/* D-pad focus has to be obvious on a big screen. */
+:focus-visible{outline:3px solid rgba(168,85,247,.85);outline-offset:-3px}
+button:focus,select:focus,input:focus{outline:3px solid rgba(168,85,247,.85);outline-offset:-3px}
+/* Short screens (a 1080p TV reports ~540 css px): trim the chrome a bit. */
+@media (max-height:620px){
+  header{padding-top:.15rem;padding-bottom:.15rem}
+  .lead h2{font-size:1.35rem}
+  .lead p{font-size:.85rem}
+}
+</style>
+<style id="perf-lowend">
+/* ---- low-end performance pass -------------------------------------------
+   Measured on the target tablet (MT6735P): 99% janky frames, 21 ms median.
+   `backdrop-filter: blur()` costs a full-screen offscreen pass per frame and is
+   purely decorative here, so it is replaced by the flat scrim that already sits
+   underneath it. Same look, no blur pass. */
+*,*::before,*::after{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+/* A blur() glow re-rasterises its whole element on every repaint. Keep the colour
+   shift, drop the blur: only these decorative glows are affected. */
+.glow,.halo,.blur,.bgblur,.orb{filter:none!important}
+/* Long shadow lists on scrolling rows force a repaint per frame; the panels already
+   have borders, so the shadow can go without changing the design. */
+.card .nm,.row .chip{box-shadow:none!important}
+
+/* lso-ui: radius-friendly focus ring - no white, no oversized outline */
+:focus{outline:none!important}
+:focus-visible{box-shadow:0 0 0 2px rgba(168,85,247,.9)}
+button:focus,button:focus-visible,input:focus,input:focus-visible,select:focus,textarea:focus,
+[tabindex]:focus,[tabindex]:focus-visible,.row:focus,.row:focus-visible,.v:focus,.v:focus-visible,
+.pill:focus,.rb:focus,.sh:focus,.chip:focus,.k:focus,.btn:focus,.ib:focus,.yrow:focus,.pc:focus{
+  outline:none!important;box-shadow:0 0 0 2px rgba(168,85,247,.85)}
+.row:focus,.row:focus-visible{box-shadow:inset 0 0 0 2px rgba(168,85,247,.85)}
+</style>
+
+<style id="so-purple-blue-skin">
+/* ============================================================
+   Stream Oke — purple / blue / black cinema palette.
+   Loaded last; !important overrides keep older red/violet
+   dialog and focus styles from winning.
+   ============================================================ */
+:root{
+  --so-bg:#05030c; --so-panel:#0b0716; --so-raised:#171232;
+  --so-line:#c4b5fd33; --so-ink:#f5f3ff; --so-muted:#b9c4e8;
+  --so-purple:#8b5cf6; --so-purple-hi:#a855f7;
+  --so-blue:#3b82f6; --so-blue-hi:#60a5fa; --so-focus:#7dd3fc;
+  --lso-dlg-bg:#0b0716; --lso-dlg-line:#c4b5fd; --lso-dlg-ink:#f5f3ff;
+  --lso-dlg-dim:#b9c4e8; --lso-dlg-violet:#8b5cf6; --lso-dlg-violet-deep:#4c1d95;
+}
+html,body{background:var(--so-bg)!important;color:var(--so-ink)!important}
+body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif!important}
+
+/* header / cinema bar */
+header{background:linear-gradient(180deg,#05030c 0%,#05030ce6 62%,transparent 100%)!important;border-bottom:0!important}
+header h1 b{color:var(--so-purple-hi)!important;letter-spacing:.02em}
+header h1 span{color:var(--so-ink)!important}
+
+/* tabs, pills and primary actions */
+.tabs .btn,.tabs .btn.on,header .tabs .btn{
+  border-radius:999px!important;background:var(--so-raised)!important;
+  color:var(--so-ink)!important;border:1px solid var(--so-line)!important}
+.tabs .btn.on{
+  background:linear-gradient(135deg,var(--so-purple),var(--so-blue))!important;
+  color:#ffffff!important;border-color:transparent!important}
+.btn.pri,.btn.primary,.lso-dlg-btn.primary,.modal .card button.pri,
+.modal .card button.primary,.modal .card button.ok,.lso-unify.lso-card .btn.pri,
+.lso-unify.lso-card .btn.primary,.lso-unify.lso-card .ok,
+.lso-unify.lso-card button.pri,.lso-unify.lso-card button.ok{
+  background:linear-gradient(135deg,var(--so-purple),var(--so-blue))!important;
+  color:#ffffff!important;border:1px solid transparent!important;
+  box-shadow:0 .4rem 1.2rem #6d28d955!important}
+.btn.pri:hover,.btn.pri:focus{
+  background:linear-gradient(135deg,var(--so-purple-hi),var(--so-blue-hi))!important;
+  border-color:transparent!important}
+
+/* posters and tiles */
+.pc .im,.tile .bx{border-radius:.55rem!important;border:0!important;box-shadow:0 .7rem 1.6rem #000b!important}
+.pc b,.tile .nm b{font-weight:650!important;letter-spacing:-.01em!important;color:var(--so-ink)!important}
+.pc small{color:var(--so-muted)!important}
+.pc:focus .im,.pc:hover .im,.tile:focus .bx,.tile:hover .bx{
+  outline:0!important;border:0!important;
+  box-shadow:0 0 0 .16rem var(--so-focus),0 .8rem 2rem #000!important;transform:scale(1.055)!important}
+.pc:focus,.tile:focus{outline:0!important;transform:none!important;z-index:9!important}
+
+/* hero and rails */
+.hero,.hero .hl,.hero .hbg{border-radius:0!important}
+.hero::after{content:"";position:absolute;inset:0;pointer-events:none;
+  background:linear-gradient(90deg,#05030c 4%,transparent 72%),linear-gradient(0deg,#05030c 2%,transparent 48%)}
+.hero h2{font-weight:800!important;letter-spacing:-.035em!important;color:var(--so-ink)!important}
+.rail h3,.rh h3{font-weight:700!important;letter-spacing:-.015em!important;color:var(--so-ink)!important}
+main{scrollbar-width:none}main::-webkit-scrollbar{display:none}
+
+/* dialogs: violet-blue cinema sheets */
+.modal,.lso-dlg{background:#05030ce8!important;border:0!important}
+.modal .card,.lso-dlg-card,.lso-unify.lso-card{
+  background:linear-gradient(160deg,#0b0716 0%,#0d0a20 55%,#080516 100%)!important;
+  border:1px solid var(--so-line)!important;
+  border-radius:1.1rem!important;box-shadow:0 1.8rem 5rem #000!important;
+  padding:1.2rem 1.35rem!important;color:var(--so-ink)!important}
+.lso-dlg-card::before,.modal .card::before,.lso-unify.lso-card::before{display:none!important}
+.lso-dlg-badge{
+  background:linear-gradient(135deg,var(--so-purple),var(--so-blue))!important;
+  color:#ffffff!important;border-radius:.4rem!important;box-shadow:0 .5rem 1.4rem #0008!important}
+.lso-dlg-title,.modal .card h2,.lso-unify.lso-card h2,.lso-unify.lso-card h3{
+  font-weight:800!important;letter-spacing:-.02em!important;color:var(--so-ink)!important}
+.lso-dlg-body,.modal .card p,.lso-unify.lso-card p{color:var(--so-muted)!important}
+.lso-dlg-body b,.lso-dlg-body strong,.modal .card p b,.modal .card p strong{color:var(--so-ink)!important}
+.lso-dlg-btn,.modal .card button,.lso-unify.lso-card button{
+  border-radius:999px!important;font-weight:700!important;
+  background:var(--so-raised)!important;color:var(--so-ink)!important;
+  border:1px solid var(--so-line)!important;box-shadow:none!important}
+.lso-dlg-btn:not(.primary){background:var(--so-raised)!important;border:1px solid var(--so-line)!important;color:var(--so-ink)!important}
+.lso-dlg-btn.primary{
+  background:linear-gradient(135deg,var(--so-purple),var(--so-blue))!important;
+  border-color:transparent!important;color:#ffffff!important}
+.lso-dlg-btn.danger{
+  background:linear-gradient(135deg,var(--so-purple-hi),var(--so-blue-hi))!important;
+  border-color:transparent!important;color:#ffffff!important}
+.modal.on .card{animation:soSheet .22s cubic-bezier(.2,.8,.2,1) both}
+@keyframes soSheet{from{opacity:0;transform:translateY(1rem) scale(.98)}to{opacity:1;transform:none}}
+
+/* cyan-blue focus ring with a deep-violet outer halo — obvious on TV */
+button:focus,button:focus-visible,a:focus,a:focus-visible,
+select:focus,select:focus-visible,input:focus,input:focus-visible,
+textarea:focus,textarea:focus-visible,[role=button]:focus,[role=button]:focus-visible,
+[tabindex]:not([tabindex="-1"]):focus,[tabindex]:not([tabindex="-1"]):focus-visible,
+.pc:focus,.tile:focus,.row:focus,.v:focus,.pill:focus,.rb:focus,.sh:focus,
+.chip:focus,.k:focus,.btn:focus,.ib:focus,.yrow:focus,.modal .card button:focus{
+  outline:0!important;
+  box-shadow:0 0 0 .15rem var(--so-focus),0 0 0 .32rem #4c1d95!important}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+
+
+
+</head><body>
+<header class="so-head">
+  <button class="so-back" id="bBack" type="button" aria-label="Back"><svg viewBox="0 0 24 24"><path d="M20 11H7.8l5.6-5.6L12 4l-8 8 8 8 1.4-1.4L7.8 13H20z"/></svg></button>
+  <div class="so-brand"><span class="r">STREAM</span><span class="t">OKE</span><span class="o">watch anything</span></div>
+  <span class="so-end">Phone · Tablet · TV</span>
+  </header>
+<div class="so-stage">
+  <section class="so-hero">
+    <h1>Pick a screen.</h1>
+    <p>Live TV, movies and anime. One place, three ways in.</p>
+    <a class="so-dl" href="StreamOke.apk" download>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v10.17l3.59-3.58L17 11l-5 5-5-5 1.41-1.41L11 13.17V3zM5 18h14v2H5z"/></svg>
+      <span>Download APK</span>
+    </a>
+
+    <svg class="mark" viewBox="0 0 200 200" aria-hidden="true">
+      <circle cx="100" cy="100" r="78" fill="none" stroke="#8b5cf6" stroke-width="2" opacity=".55"/>
+      <circle cx="100" cy="100" r="60" fill="none" stroke="#3b82f6" stroke-width="3" stroke-dasharray="120 42" transform="rotate(-28 100 100)" opacity=".8"/>
+      <circle cx="100" cy="100" r="40" fill="none" stroke="#c4b5fd" stroke-width="1.5" opacity=".45"/>
+      <path d="M84 68 L136 100 L84 132 Z" fill="#f5f3ff" opacity=".92"/>
+    </svg>
+  </section>
+
+  <main class="so-rail">
+    <button class="so-card feature" id="bIptv" type="button" style="--accent:#3b82f6">
+      <span class="art"><svg viewBox="0 0 800 400" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+        <rect width="800" height="400" fill="#071a35"/>
+        <g stroke="#3b82f6" stroke-width="3" fill="none" opacity=".42">
+          <path d="M-20 330 Q180 190 380 300 T820 250"/>
+          <path d="M-20 360 Q200 230 400 340 T820 290"/>
+          <path d="M-20 300 Q160 160 360 270 T820 210"/>
+        </g>
+        <rect x="72" y="78" width="656" height="238" rx="20" fill="#0b0716" stroke="#60a5fa" stroke-width="4"/>
+        <rect x="102" y="108" width="246" height="178" rx="10" fill="#0e2a55" stroke="#3b82f6" stroke-width="2"/>
+        <g fill="#60a5fa" opacity=".85">
+          <rect x="124" y="132" width="88" height="10" rx="5"/>
+          <rect x="124" y="158" width="188" height="6" rx="3" opacity=".55"/>
+          <rect x="124" y="176" width="148" height="6" rx="3" opacity=".55"/>
+          <rect x="124" y="194" width="202" height="6" rx="3" opacity=".55"/>
+        </g>
+        <g fill="#8b5cf6">
+          <rect x="386" y="112" width="150" height="64" rx="10" opacity=".75"/>
+          <rect x="552" y="112" width="144" height="64" rx="10" opacity=".4"/>
+          <rect x="386" y="192" width="310" height="94" rx="10" opacity=".28"/>
+        </g>
+        <circle cx="638" cy="99" r="7" fill="#8b5cf6"/>
+        <text x="655" y="106" font-size="24" font-family="Inter, sans-serif" font-weight="700" fill="#f5f3ff" letter-spacing="3">LIVE</text>
+      </svg></span>
+      <span class="wash"></span>
+      <span class="tag">Live now</span>
+      <span class="meta"><b>IPTV Oke</b><small>Channels, always on</small></span>
+    </button>
+
+    <button class="so-card" id="bMovie" type="button" style="--accent:#8b5cf6">
+      <span class="art"><svg viewBox="0 0 400 400" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+        <rect width="400" height="400" fill="#180b33"/>
+        <g fill="#c4b5fd" opacity=".25">
+          <rect x="0" y="16" width="28" height="30" rx="5"/><rect x="0" y="76" width="28" height="30" rx="5"/>
+          <rect x="0" y="136" width="28" height="30" rx="5"/><rect x="0" y="196" width="28" height="30" rx="5"/>
+          <rect x="0" y="256" width="28" height="30" rx="5"/><rect x="0" y="316" width="28" height="30" rx="5"/>
+          <rect x="372" y="16" width="28" height="30" rx="5"/><rect x="372" y="76" width="28" height="30" rx="5"/>
+          <rect x="372" y="136" width="28" height="30" rx="5"/><rect x="372" y="196" width="28" height="30" rx="5"/>
+          <rect x="372" y="256" width="28" height="30" rx="5"/><rect x="372" y="316" width="28" height="30" rx="5"/>
+        </g>
+        <g transform="translate(74 92)">
+          <rect x="0" y="46" width="250" height="164" rx="14" fill="#0b0716" stroke="#8b5cf6" stroke-width="5"/>
+          <path d="M0 46 L250 46 L214 4 L36 4 Z" fill="#8b5cf6"/>
+          <path d="M58 4 L84 46 M118 4 L144 46 M178 4 L204 46" stroke="#f5f3ff" stroke-width="12" opacity=".75"/>
+          <path d="M101 96 L101 176 L168 136 Z" fill="#c4b5fd"/>
+        </g>
+      </svg></span>
+      <span class="wash"></span>
+      <span class="tag">On demand</span>
+      <span class="meta"><b>Movie Oke</b><small>Films and series</small></span>
+    </button>
+
+    <button class="so-card" id="bMusic" type="button" style="--accent:#22d3ee">
+      <span class="art"><svg viewBox="0 0 400 400" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+        <rect width="400" height="400" fill="#061c2b"/>
+        <g fill="none" stroke="#22d3ee" stroke-width="5" opacity=".45">
+          <path d="M0 300h400M0 250h400M0 200h400M0 150h400"/>
+        </g>
+        <g fill="#67e8f9">
+          <rect x="70" y="205" width="30" height="95" rx="12"/>
+          <rect x="118" y="160" width="30" height="140" rx="12"/>
+          <rect x="166" y="105" width="30" height="195" rx="12"/>
+          <rect x="214" y="180" width="30" height="120" rx="12"/>
+          <rect x="262" y="135" width="30" height="165" rx="12"/>
+          <rect x="310" y="220" width="30" height="80" rx="12"/>
+        </g>
+        <path d="M258 72v92a30 30 0 1 1-22-29V96l92-20v88a30 30 0 1 1-22-29V46z" fill="#f0fdfa" opacity=".95"/>
+      </svg></span>
+      <span class="wash"></span>
+      <span class="tag">Music</span>
+      <span class="meta"><b>Music Oke</b><small>ReChord player</small></span>
+    </button>
+  </main>
+</div>
+<script>
+(function(){
+function $(i){return document.getElementById(i)}
+function go(w){try{Android.open(w)}catch(e){}}
+function close(){try{Android.close()}catch(e){}}
+$('bIptv').onclick=function(){go('iptv')};
+$('bMovie').onclick=function(){go('movie')};
+$('bMusic').onclick=function(){try{Android.music()}catch(e){location.href='https://github.com/dabestakoh/ReChord/releases/latest'}};
+$('bBack').onclick=close;
+function closeS(){LsoDialog.close()}
+window.stBack=function(){if(LsoDialog.active()){closeS();return true}return false};
+$('bIptv').focus();
+var tiles=[$('bIptv'),$('bMovie'),$('bMusic')];
+document.addEventListener('keydown',function(e){
+  var k=e.key,a=document.activeElement,i=tiles.indexOf(a);
+  if(LsoDialog.active()){e.preventDefault();return}
+  if(k==='Escape'||k==='Backspace'){close();e.preventDefault();return}
+  if(k==='ArrowLeft'||k==='ArrowUp'){
+    if(i>0)tiles[i-1].focus();else $('bBack').focus();
+    e.preventDefault();return}
+  if(k==='ArrowRight'||k==='ArrowDown'){
+    if(a===$('bBack')||i<0)tiles[0].focus();else if(i<tiles.length-1)tiles[i+1].focus();
+    e.preventDefault()}
+});
+})();
+</script>
+<script id="so-dpad">
+/* D-pad spatial navigation: guarantees every visible focusable item is reachable
+   with arrow keys / TV remote, including dynamically rendered posters. */
+(function(){
+  var SEL='button:not([disabled]),a[href],input:not([disabled]),select:not([disabled]),[tabindex]:not([tabindex="-1"])';
+  function vis(el){
+    if(!el||el.offsetParent===null&&getComputedStyle(el).position!=='fixed')return false;
+    var r=el.getBoundingClientRect();
+    return r.width>2&&r.height>2&&getComputedStyle(el).visibility!=='visible'?false:(r.width>2&&r.height>2);
+  }
+  function items(){
+    var all=document.querySelectorAll(SEL),out=[];
+    for(var i=0;i<all.length;i++){var el=all[i];if(vis(el))out.push(el)}
+    return out;
+  }
+  function rect(el){return el.getBoundingClientRect()}
+  function openDialog(){return !!document.querySelector('.modal.on,.lso-dlg.on')}
+  function move(dir){
+    if(openDialog())return;
+    var list=items(),cur=document.activeElement,c=rect(cur),best=null,bs=1e9;
+    for(var i=0;i<list.length;i++){
+      var el=list[i];if(el===cur)continue;
+      var r=rect(el),cx=(r.left+r.right)/2,cy=(r.top+r.bottom)/2,
+          ccx=(c.left+c.right)/2,ccy=(c.top+c.bottom)/2,
+          dx=cx-ccx,dy=cy-ccy,score;
+      if(dir==='right'){if(dx<=4)continue;score=dx+Math.abs(dy)*2.6}
+      else if(dir==='left'){if(dx>=-4)continue;score=-dx+Math.abs(dy)*2.6}
+      else if(dir==='down'){if(dy<=4)continue;score=dy+Math.abs(dx)*2.6}
+      else{if(dy>=-4)continue;score=-dy+Math.abs(dx)*2.6}
+      if(score<bs){bs=score;best=el}
+    }
+    if(best){try{best.focus({preventScroll:true})}catch(e){best.focus()}
+      try{best.scrollIntoView({block:'nearest',inline:'nearest'})}catch(e){} }
+  }
+  document.addEventListener('keydown',function(e){
+    var k=e.key,d=null;
+    if(k==='ArrowRight'||e.keyCode===22)d='right';
+    else if(k==='ArrowLeft'||e.keyCode===21)d='left';
+    else if(k==='ArrowDown'||e.keyCode===20)d='down';
+    else if(k==='ArrowUp'||e.keyCode===19)d='up';
+    if(!d)return;
+    if(openDialog()&&e.keyCode>=19&&e.keyCode<=22)return;
+    var t=e.target;
+    if(t&&(t.tagName==='INPUT'||t.tagName==='TEXTAREA'))return;
+    move(d);e.preventDefault();e.stopPropagation();
+  },true);
+  /* make dynamically rendered posters focusable and ensure a starting focus */
+  function seed(){
+    var list=items();
+    if(!document.activeElement||document.activeElement===document.body){
+      var first=document.querySelector('.tabs .btn.on')||document.querySelector('header button')||list[0];
+      if(first)try{first.focus()}catch(e){}
+    }
+  }
+  seed();setTimeout(seed,700);setTimeout(seed,2200);
+  new MutationObserver(function(){seed()}).observe(document.body,{childList:true,subtree:true});
+})();
+</script>
+
+</body></html>

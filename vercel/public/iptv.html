@@ -1,0 +1,1768 @@
+<!doctype html>
+<html lang="en"><head>
+<script id="so-web-bridge">
+/* Web fallback for the Android JavaScript bridge. No Android.http is defined,
+   so the pages stay in pure-browser mode and use the same-origin API proxy. */
+(function(){
+  if(window.Android)return;
+  var map={movie:'movie.html',iptv:'iptv.html',stream:'index.html'};
+  window.Android={
+    open:function(w){location.href=map[w]||(String(w)+'.html')},
+    close:function(){if(history.length>1)history.back();else location.href='index.html'},
+    exit:function(){location.href='index.html'},
+    music:function(){location.href='https://github.com/dabestakoh/ReChord/releases/latest'}
+  };
+})();
+</script>
+
+<script id="lso-tv-keys">
+/* TV D-pad normaliser: Android TV reports arrows as 19..22 and OK as 66/23, while
+   most pages were written against 'ArrowUp'.. and Enter. Shadow e.key in the capture
+   phase so every later handler sees one vocabulary. keyCode is left untouched, so
+   handlers that deliberately branch on the raw TV codes still work. */
+addEventListener('keydown',function(e){
+  var m={19:'ArrowUp',20:'ArrowDown',21:'ArrowLeft',22:'ArrowRight',23:'Enter',66:'Enter',160:'Enter'};
+  var v=m[e.keyCode];if(!v)return;if(e.keyCode===66||e.keyCode===23||e.keyCode===160){var k0=e.key;if((typeof k0==='string'&&k0.length===1)||/^Key[A-Z]$/.test(e.code||''))return;if(e.keyCode===66){var t0=e.target;if(t0&&(t0.tagName==='INPUT'||t0.tagName==='TEXTAREA'||t0.isContentEditable)&&k0!=='Enter')return;}}
+  try{Object.defineProperty(e,'key',{value:v,configurable:true});}catch(err){}
+},true);
+addEventListener('keyup',function(e){
+  var m={19:'ArrowUp',20:'ArrowDown',21:'ArrowLeft',22:'ArrowRight',23:'Enter',66:'Enter',160:'Enter'};
+  var v=m[e.keyCode];if(!v)return;if(e.keyCode===66||e.keyCode===23||e.keyCode===160){var k0=e.key;if((typeof k0==='string'&&k0.length===1)||/^Key[A-Z]$/.test(e.code||''))return;if(e.keyCode===66){var t0=e.target;if(t0&&(t0.tagName==='INPUT'||t0.tagName==='TEXTAREA'||t0.isContentEditable)&&k0!=='Enter')return;}}
+  try{Object.defineProperty(e,'key',{value:v,configurable:true});}catch(err){}
+},true);
+</script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>IPTV Oke</title>
+<style>
+:root{color-scheme:dark}
+html,body{touch-action:manipulation}
+:root{
+  --bg:#07040e;--ink:#fff;--dim:#a89fc6;--line:#2a2344;
+  --panel:#120d22;--panel2:#1b1430;
+  --accent:#7c3aed;--accent2:#c4b5fd;--ok:#86efac;--bad:#ff8aa5;
+  --pad:3.4vw;          /* TV safe margin - clears overscan on any set */
+  --cw:15.5vw;          /* one channel tile */
+  --gap:1.1vw;
+  /* Root type is a pure fraction of the panel, with only a tiny guard at the
+     bottom. The old clamp() maxima (11-22px) froze once the CSS viewport went
+     past ~1080 px, so on a 4K panel the same 22px drew text at half the
+     relative size it had on a 1080p one. 2.55vh holds one physical size. */
+  --r:2.55vh;
+}
+*{box-sizing:border-box}
+html{font-size:clamp(11px,var(--r),72px)}
+body{margin:0;height:100vh;overflow:hidden;display:flex;flex-direction:column;
+  color:var(--ink);background:var(--bg);
+  font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+svg{display:block;fill:currentColor}
+button,input,select{font:inherit;color:inherit;outline:none}
+img{display:block}
+.sp{flex:1}
+
+/* ---------------- top bar ---------------- */
+#top{flex:none;display:flex;align-items:center;gap:.9rem;padding:.85rem var(--pad);
+  background:linear-gradient(#07040e 62%,#07040ee6 86%,transparent);z-index:6;position:relative}
+.logo{display:flex;align-items:center;gap:.5rem;flex:none}
+.logo svg{width:1.7rem;height:1.7rem;color:var(--accent2)}
+.logo h1{margin:0;font-size:1.3rem;font-weight:900;letter-spacing:.12em;white-space:nowrap}
+.logo h1 span{color:var(--accent2)}
+.cnt{color:var(--dim);font-size:.9rem;white-space:nowrap;flex:none}
+.btn{padding:.5rem .95rem;font-weight:700;font-size:.9rem;border:2px solid transparent;
+  border-radius:.5rem;background:#ffffff12;cursor:pointer;text-align:left;white-space:nowrap;
+  transition:background .15s,border-color .15s,transform .15s}
+.btn:hover,.btn:focus{background:#ffffff22;border-color:rgba(168,85,247,.85)}
+.btn.pri{background:var(--accent);color:#fff}
+.btn.pri:hover,.btn.pri:focus{background:#8b5cf6;border-color:rgba(168,85,247,.85)}
+.btn.ico{width:2.6rem;height:2.6rem;padding:0;display:grid;place-items:center;border-radius:50%}
+.btn.ico svg{width:56%;height:56%}
+.btn.heart{background:linear-gradient(135deg,#7c3aed,#4c1d95);color:#fff}
+input,select{background:#ffffff12;border:2px solid var(--line);border-radius:.5rem;
+  padding:.4rem .9rem;min-width:0;font-size:.9rem;height:2.6rem}
+input:focus,select:focus{border-color:rgba(168,85,247,.85);background:#ffffff1f}
+input::placeholder{color:#8d84ab}
+select{font-weight:700;min-width:10rem;max-width:14rem}
+select option{background:#120d22}
+/* The bar has to hold logo + search + category + countries + support + reload on
+   one line at 1080p. Every item is fixed-width and the spare space goes to the
+   spacer, so nothing gets squeezed into a clipped stub. */
+#q{flex:0 0 clamp(8rem,16vw,20rem);width:auto}
+#msg{position:absolute;left:50%;top:100%;transform:translateX(-50%);z-index:7;
+  background:#000c;border-radius:.5rem;padding:.3rem 1rem;font-weight:700;font-size:.9rem;
+  color:var(--accent2);pointer-events:none;white-space:nowrap}
+#msg:empty{display:none}
+#msg.bad{color:var(--bad)}#msg.ok{color:var(--ok)}
+
+/* ---------------- feed ---------------- */
+#feed{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;scroll-behavior:smooth;
+  overscroll-behavior:contain;padding-bottom:4rem}
+#feed::-webkit-scrollbar{display:none}
+
+/* billboard */
+.hero{position:relative;height:52vh;min-height:17rem;display:flex;align-items:flex-end;
+  padding:0 var(--pad) 2.6rem;margin-bottom:1.2rem;isolation:isolate;
+  background:radial-gradient(125% 135% at 14% 0,#3d2b7a 0,#150e2c 42%,#08050f 78%)}
+.hero .bg{position:absolute;top:0;right:0;bottom:0;left:0;inset:0;z-index:-1;overflow:hidden}
+.hero .bg i{position:absolute;inset:-6%;background-size:cover;background-position:center;
+  filter:blur(46px) saturate(1.9) brightness(.95);transform:scale(1.2);opacity:.85}
+.hero .bg::after{content:"";position:absolute;inset:0;
+  background:linear-gradient(90deg,#08050f 4%,#08050fcc 42%,transparent 78%),
+             linear-gradient(0deg,#08050f 1%,transparent 60%)}
+.hero .in{max-width:56%;min-width:0}
+.hero .kb{display:flex;align-items:center;gap:.6rem;font-size:.9rem;font-weight:800;
+  letter-spacing:.16em;color:var(--accent2);text-transform:uppercase}
+.hero h2{margin:.5rem 0 .6rem;font-size:3.3rem;line-height:1.05;font-weight:900;
+  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.hero p{margin:0 0 1.4rem;color:var(--dim);font-size:1.1rem;line-height:1.4;
+  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.hero .acts{display:flex;gap:.8rem;flex-wrap:wrap}
+/* a channel whose logo URL is dead still has to look like a channel */
+.ini{position:absolute;top:0;right:0;bottom:0;left:0;inset:0;place-items:center;
+  font-weight:900;letter-spacing:.08em;color:#a78bfa;
+  background:linear-gradient(150deg,#2a1e52,#0e0a1c 85%)}
+.tile .ini{font-size:2rem}
+
+/* rails */
+.rail{margin:0 0 2rem}
+.rh{display:flex;align-items:center;gap:1rem;padding:0 var(--pad) .7rem}
+.rh h3{margin:0;font-size:1.4rem;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rh .btn{padding:.35rem .9rem;font-size:.88rem;background:#ffffff0f;flex:none}
+.sc{display:flex;gap:var(--gap);overflow-x:auto;overflow-y:hidden;
+  padding:.85rem var(--pad) 1.1rem;scrollbar-width:none;overscroll-behavior-x:contain;
+  scroll-behavior:smooth}
+.sc::-webkit-scrollbar{display:none}
+.sc>*{flex:none}
+
+/* one channel tile */
+.tile{width:var(--cw);padding:0;border:0;background:transparent;text-align:left;
+  position:relative;border-radius:.8rem;transition:transform .16s ease}
+.tile .bx{position:relative;display:block;aspect-ratio:16/9;border-radius:.8rem;overflow:hidden;
+  background:linear-gradient(150deg,#241a47,#0e0a1c 82%);
+  box-shadow:0 .55rem 1.6rem #000a;border:2px solid #ffffff14}
+.tile img{position:absolute;top:0;right:0;bottom:0;left:0;inset:0;width:100%;height:100%;
+  object-fit:contain;padding:11%;transition:transform .3s ease}
+.tile .nm{position:absolute;left:0;right:0;bottom:0;padding:2rem .75rem .5rem;
+  background:linear-gradient(transparent,#000e 62%);font-weight:700;font-size:.92rem;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tile .tag{position:absolute;left:.5rem;top:.5rem;font-size:.72rem;font-weight:800;
+  background:#000b;border-radius:.35rem;padding:.08rem .42rem;color:var(--accent2)}
+.tile:focus,.tile:hover{transform:scale(1.075);z-index:3}
+.tile:focus .bx,.tile:hover .bx{border-color:rgba(168,85,247,.85);box-shadow:0 0 0 .12rem #fff,0 0 2rem #7c3aedb3}
+.tile:focus img{transform:scale(1.06)}
+.tile.on .bx{border-color:var(--accent2);box-shadow:0 0 0 .12rem var(--accent2)}
+
+/* full grid (See all / search / category) */
+.ghead{display:flex;align-items:center;gap:1rem;padding:1rem var(--pad) 1.4rem}
+.ghead h3{margin:0;font-size:1.7rem;font-weight:900;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(var(--cw),1fr));
+  gap:1.7rem var(--gap);padding:0 var(--pad) 2rem}
+.grid .tile{width:auto}
+.empty{padding:6vh var(--pad);text-align:center;color:var(--dim);line-height:1.6;font-size:1.1rem}
+.empty b{display:block;color:#fff;font-size:1.6rem;margin-bottom:.7rem}
+
+/* ---------------- player ---------------- */
+#pl{position:fixed;top:0;right:0;bottom:0;left:0;inset:0;background:#000;z-index:40;display:none}
+#pl.on{display:block}
+#v{width:100%;height:100%;object-fit:contain;background:#000;display:block}
+.pltop{position:absolute;top:0;left:0;right:0;display:flex;align-items:center;gap:1rem;
+  padding:1.2rem var(--pad) 3.4rem;background:linear-gradient(#000e,transparent);
+  transition:opacity .3s}
+.pltop.hide{opacity:0;pointer-events:none}
+.plt{min-width:0}
+.plt b{display:block;font-size:1.5rem;font-weight:800;white-space:nowrap;
+  overflow:hidden;text-overflow:ellipsis}
+.plt small{display:block;color:var(--dim);font-size:.95rem;white-space:nowrap;
+  overflow:hidden;text-overflow:ellipsis}
+#ov{position:absolute;left:var(--pad);bottom:2.2rem;background:#000c;padding:.6rem 1.2rem;
+  border-radius:.5rem;font-weight:800;font-size:1.1rem;opacity:0;transition:opacity .25s;
+  pointer-events:none}
+#ov.on{opacity:1}
+
+/* ---------------- country picker ---------------- */
+.modal{position:fixed;top:0;right:0;bottom:0;left:0;inset:0;background:#05020ce6;
+  display:none;align-items:center;justify-content:center;z-index:50}
+.modal.on{display:flex}
+.card{background:var(--panel2);border:2px solid var(--accent2);border-radius:.9rem;
+  padding:1.4rem 1.6rem;width:min(94vw,56rem);max-height:92vh;display:flex;
+  flex-direction:column;gap:.9rem}
+.card h2{margin:0;font-size:1.5rem;font-weight:900}
+.cl{flex:1;min-height:0;overflow-y:auto;display:grid;
+  grid-template-columns:repeat(auto-fill,minmax(12rem,1fr));gap:.5rem;padding:.2rem}
+.cc{padding:.55rem .9rem;display:flex;gap:.5rem;align-items:center;border-radius:.5rem;
+  background:#16102a;border:2px solid var(--line);font-size:.95rem}
+.cc.sel{border-color:var(--accent2);background:#2e2159}
+/* Flags and the globe are drawn as images, not emoji: the tablet's emoji font
+   carries no flag glyphs, so the globe and flag emoji used to land as an empty box or as the
+   bare letters "PH" next to every country. */
+.fl{width:1.5em;height:1.06em;object-fit:cover;border-radius:.16em;flex:none;display:block;
+  box-shadow:0 0 0 1px #ffffff33;background:#241a47}
+.gl{width:1.15em;height:1.15em;flex:none;vertical-align:-.2em;margin-right:.35em;
+  fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+h2 .gl{margin-right:.45em}
+.ck{width:1.05em;height:1.05em;flex:none;fill:none;stroke:var(--accent2);stroke-width:2.6;
+  stroke-linecap:round;stroke-linejoin:round}
+.row{display:flex;gap:.6rem;align-items:center;flex-wrap:wrap}
+
+/* header wraps to two rows only when it truly cannot fit */
+@media (max-width:900px){
+  #top{flex-wrap:wrap;row-gap:.5rem}
+  .logo{order:1}#q{order:2;flex:1 1 8rem}#sCat{order:3;flex:1 1 8rem}
+  #bCty{order:4}#bSup{order:5}#bRel{order:6}
+  .cnt{display:none}
+  .hero h2{font-size:2.4rem}.hero .in{max-width:100%}.hero .logo2{display:none}
+}
+/* ===================== portrait / square panels =====================
+   Landscape is width-rich and height-poor, so the sheet above ties root type
+   to vh (--r) and a tile to vw (--cw). Portrait inverts both axes: vh becomes
+   enormous and vw tiny, so the same rules drew a 70px headline inside a 60px
+   card, a hero that ate half the screen, and tiles too small to read. Below
+   1:1 the type is tied to the width instead, and a tile is a share of the
+   row rather than a share of the (very short) height. */
+@media (orientation:portrait),(max-aspect-ratio:1/1){
+  :root{
+    --r:clamp(12px,3.85vw,21px);
+    --pad:3.6vw;
+    --gap:2.2vw;
+    --cw:30.5vw;               /* 3 cards per row, the next one peeks in */
+  }
+
+  /* header: three tidy rows instead of one squeezed line */
+  #top{flex-wrap:wrap;row-gap:.45rem;padding:.7rem var(--pad) .55rem;gap:.55rem}
+  .logo{order:1}
+  .logo svg{width:1.4rem;height:1.4rem}
+  .logo h1{font-size:1.15rem;letter-spacing:.08em}
+  .sp{order:2;flex:1 1 auto}
+  #bRel{order:3}
+  #bSup{order:4;padding:.45rem .8rem;font-size:.82rem}
+  #q{order:5;flex:1 0 100%;width:auto;height:2.45rem}
+  #sCat{order:6;flex:1 1 0;min-width:0;max-width:none;width:auto}
+  #bCty{order:7;flex:0 0 auto;padding:.45rem .7rem;font-size:.82rem}
+  .cnt{display:none}
+  .btn.ico{width:2.4rem;height:2.4rem}
+  .btn.ico svg{width:52%;height:52%}
+
+  /* billboard: shorter, copy spans the width, headline sized for a phone */
+  .hero{height:auto;min-height:0;padding:15vw var(--pad) 1rem;margin-bottom:.2rem}
+  .hero .bg i{filter:blur(26px) saturate(1.6) brightness(.95);transform:scale(1.12)}
+  .hero .bg::after{background:linear-gradient(0deg,#08050f 2%,#08050fd9 36%,transparent 74%),
+                             linear-gradient(90deg,#08050f59,transparent 46%)}
+  .hero .in{max-width:100%}
+  .hero .kb{font-size:.76rem;letter-spacing:.12em}
+  .hero h2{margin:.25rem 0 .35rem;font-size:1.6rem;line-height:1.1}
+  .hero p{margin:0 0 .85rem;font-size:.9rem;line-height:1.38}
+  .hero .acts{gap:.5rem}
+  .hero .acts .btn{flex:1 1 auto;justify-content:center;padding:.6rem .8rem;font-size:.84rem}
+
+  /* rails */
+  .rail{margin-bottom:1.25rem}
+  .rh{padding:0 var(--pad) .45rem;gap:.55rem}
+  .rh h3{font-size:1.02rem}
+  .rh .btn{padding:.28rem .65rem;font-size:.74rem}
+  .sc{padding:.4rem var(--pad) .62rem}
+  .tile .nm{font-size:.72rem;padding:1.25rem .5rem .4rem}
+  .tile .tag{font-size:.6rem;left:.35rem;top:.35rem;padding:.05rem .34rem}
+  .tile .ini{font-size:1.3rem}
+
+  /* full grid */
+  .ghead{padding:.55rem var(--pad) .8rem;gap:.55rem}
+  .ghead h3{font-size:1.12rem}
+  .grid{grid-template-columns:repeat(auto-fill,minmax(var(--cw),1fr));
+        gap:1rem var(--gap);padding:0 var(--pad) 1.4rem}
+  .empty{padding:8vh var(--pad);font-size:.92rem}
+  .empty b{font-size:1.2rem}
+
+  /* player overlay */
+  .pltop{padding:.85rem var(--pad) 2.2rem;gap:.55rem}
+  .plt b{font-size:1.02rem}
+  .plt small{font-size:.78rem}
+  .pltop .btn{padding:.42rem .8rem;font-size:.8rem}
+  #ov{font-size:.92rem;bottom:1.3rem;padding:.42rem .85rem}
+
+  /* country picker */
+  .card{padding:1rem 1.05rem;gap:.65rem;width:94vw;max-height:88vh}
+  .card h2{font-size:1.12rem}
+  .card p{font-size:.84rem}
+  .cl{grid-template-columns:repeat(auto-fill,minmax(42vw,1fr));gap:.4rem}
+  .cc{font-size:.82rem;padding:.48rem .6rem;gap:.4rem}
+  .row{gap:.5rem}
+  .row .btn{flex:1 1 auto;justify-content:center;padding:.55rem .8rem;font-size:.84rem}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+
+.cc:focus,.cc:focus-visible{outline:none;border-color:rgba(168,85,247,.85);background:#4a35a0;
+  box-shadow:inset 0 0 0 2px #fff,0 0 .9rem #7c3aedb3}
+.cc.sel:focus{background:#5a40c4}
+.cl{padding:.35rem}
+</style><style id="lso-focus">
+/* unified D-pad focus: white ring + purple inner glow (same as native screens) */
+button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible,[role=button]:focus-visible,[tabindex]:not([tabindex="-1"]):focus-visible{outline:none!important;box-shadow:0 0 0 2px rgba(168,85,247,.9)!important}
+</style>
+<style id="lso-dialog-style">
+/* ============================================================
+   LetSingOke — unified dialog system
+   Visual language taken from the Stream Oke "Support me" popup:
+   dark violet card, lilac hairline, gradient pill actions,
+   white D-pad focus ring. Shared by every web screen.
+   ============================================================ */
+:root{
+  --lso-dlg-bg:#16102a;
+  --lso-dlg-line:#c4b5fd;
+  --lso-dlg-ink:#ffffff;
+  --lso-dlg-dim:#b8aedb;
+  --lso-dlg-violet:#7c3aed;
+  --lso-dlg-violet-deep:#4c1d95;
+}
+
+.lso-dlg{
+  position:fixed;top:0;right:0;bottom:0;left:0;inset:0;z-index:2147483000;
+  display:none;align-items:center;justify-content:center;
+  padding:1.2rem;background:#05020cd9;
+  color:var(--lso-dlg-ink);
+  font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  -webkit-tap-highlight-color:transparent;
+}
+.lso-dlg.on{display:flex;animation:lsoDlgFade .16s ease-out}
+@keyframes lsoDlgFade{from{opacity:0}to{opacity:1}}
+
+.lso-dlg-card{
+  position:relative;
+  width:34rem;max-width:94vw;width:min(94vw,34rem);max-height:92vh;overflow:auto;
+  padding:1.6rem 1.5rem 1.35rem;
+  display:flex;flex-direction:column;align-items:center;gap:.8rem;
+  text-align:center;
+  background:linear-gradient(160deg,#1d1538 0%,#16102a 55%,#120c24 100%);
+  border:1px solid var(--lso-dlg-line);
+  border-radius:1.4rem;
+  box-shadow:0 1.6rem 4rem #000b,0 0 0 .35rem #7c3aed22;
+  animation:lsoDlgPop .18s cubic-bezier(.2,.9,.3,1.2);
+}
+@keyframes lsoDlgPop{from{transform:translateY(14px) scale(.97);opacity:0}to{transform:none;opacity:1}}
+
+.lso-dlg-badge{
+  width:3.4rem;height:3.4rem;border-radius:1rem;flex:none;
+  display:grid;place-items:center;font-size:1.55rem;line-height:1;
+  background:linear-gradient(135deg,#7c3aed,#4c1d95);
+  box-shadow:0 .5rem 1.4rem #0008;
+}
+.lso-dlg-title{margin:0;font-size:1.45rem;font-weight:800;letter-spacing:-.01em;line-height:1.25;color:#fff}
+.lso-dlg-body{margin:0;color:var(--lso-dlg-dim);font-size:.98rem;line-height:1.5;max-width:100%}
+.lso-dlg-body b,.lso-dlg-body strong{color:#fff}
+.lso-dlg-body p{margin:0 0 .55rem}
+.lso-dlg-body p:last-child{margin-bottom:0}
+.lso-dlg-media{max-height:44vh;max-width:100%;border-radius:1rem;background:#fff;display:block;margin:0 auto}
+/* A short window (phone held upright, or a small screen) cannot fit the card and
+   its artwork at once, so the artwork gives up height first and Close stays on
+   screen instead of below the fold. */
+@media (max-height:760px){
+  .lso-dlg{padding:.7rem}
+  .lso-dlg-card{padding:1rem 1.1rem .9rem;gap:.55rem;max-height:96vh}
+  .lso-dlg-media{max-height:26vh}
+  .lso-dlg-badge{width:2.7rem;height:2.7rem;font-size:1.25rem}
+  .lso-dlg-title{font-size:1.2rem}
+  .lso-dlg-body{font-size:.92rem;line-height:1.42}
+}
+.lso-dlg-actions{display:flex;flex-wrap:wrap;gap:.6rem;justify-content:center;width:100%;margin-top:.25rem}
+
+.lso-dlg-btn{  min-width:7rem;padding:.7rem 1.5rem;border-radius:999px;
+  font:inherit;font-weight:700;font-size:.95rem;line-height:1.2;
+  /* the host page sets button{text-align:left}; re-assert the pill so the
+     label sits dead centre on every screen */
+  display:inline-flex!important;align-items:center!important;justify-content:center!important;
+  text-align:center!important;text-indent:0!important;
+  color:#e9e3ff;background:#241a47;border:2px solid #4b3a86;
+  cursor:pointer;transition:transform .12s,border-color .12s,box-shadow .12s;}
+.lso-dlg-btn.primary{
+  color:#fff;border-color:transparent;
+  background:linear-gradient(135deg,#7c3aed,#c4b5fd);
+  box-shadow:0 .4rem 1.2rem #7c3aed55;
+}
+.lso-dlg-btn.danger{
+  color:#fff;border-color:transparent;
+  background:linear-gradient(135deg,#8b5cf6,#3b82f6);
+  box-shadow:0 .4rem 1.2rem #8b5cf655;
+}
+.lso-dlg-btn:hover,.lso-dlg-btn:focus{border-color:rgba(168,85,247,.85);transform:translateY(-1px)}
+.lso-dlg-btn:focus-visible{
+  outline:3px solid rgba(168,85,247,.85);outline-offset:-3px;
+  box-shadow:inset 0 0 0 4px rgba(124,58,237,.7);
+}
+
+/* ---- Legacy modal cards are pulled into the same design system ----
+   The player pages already ship several .modal > .card dialogs. Rather
+   than rewriting each one, a class is added at runtime so every dialog
+   in the app shares the Support-me card, buttons and focus ring. */
+.lso-unify.lso-card{
+  background:linear-gradient(160deg,#1d1538 0%,#16102a 55%,#120c24 100%)!important;
+  border:1px solid #c4b5fd!important;
+  border-radius:1.4rem!important;
+  box-shadow:0 1.6rem 4rem #000b,0 0 0 .35rem #7c3aed22!important;
+  color:#fff!important;
+}
+.lso-unify.lso-card h2,.lso-unify.lso-card h3{color:#fff!important;font-weight:800}
+.lso-unify.lso-card p{color:#b8aedb}
+.lso-unify.lso-card p b,.lso-unify.lso-card p strong{color:#fff}
+.lso-unify.lso-card .btn.pri,
+.lso-unify.lso-card .btn.primary,
+.lso-unify.lso-card .ok,
+.lso-unify.lso-card button.pri,
+.lso-unify.lso-card button.ok{
+  background:linear-gradient(135deg,#7c3aed,#c4b5fd)!important;
+  color:#fff!important;border:2px solid transparent!important;
+  border-radius:999px!important;
+  box-shadow:0 .35rem 1rem #7c3aed55;
+}
+.lso-unify.lso-card .btn.pri:focus,
+.lso-unify.lso-card .btn.primary:focus,
+.lso-unify.lso-card .ok:focus,
+.lso-unify.lso-card button.pri:focus,
+.lso-unify.lso-card button.ok:focus{
+  border-color:rgba(168,85,247,.85)!important;
+  box-shadow:inset 0 0 0 4px rgba(124,58,237,.7)!important;
+}
+
+@media (prefers-reduced-motion:reduce){
+  .lso-dlg.on,.lso-dlg-card{animation:none}
+  .lso-dlg-btn{transition:none}
+}
+
+</style>
+<script id="lso-dialog-script">
+/* ============================================================
+   LetSingOke — unified dialog system
+   One component for every web screen: alerts, confirms, notices
+   and the "Support me" popup. Matches the Stream Oke popup card.
+   API:  LsoDialog.show(opts) -> Promise<value>
+         LsoDialog.alert(text, title, okLabel) -> Promise
+         LsoDialog.confirm(text, title, opts) -> Promise<boolean>
+         LsoDialog.active() / LsoDialog.close()
+   ============================================================ */
+(function (w, d) {
+  'use strict';
+  if (w.LsoDialog) return;
+
+  var root = null, card = null, cur = null, prevFocus = null, api = {};
+
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+
+  function focusNode(n) {
+    if (!n) return;
+    try { n.focus({ preventScroll: true }); }
+    catch (e) { try { n.focus(); } catch (e2) {} }
+  }
+
+  function buttons() { return card ? card.querySelectorAll('.lso-dlg-btn') : []; }
+
+  function ensure() {
+    if (root) return;
+    root = d.createElement('div');
+    root.className = 'lso-dlg';
+    root.setAttribute('role', 'presentation');
+    card = d.createElement('div');
+    card.className = 'lso-dlg-card';
+    card.setAttribute('role', 'dialog');
+    card.setAttribute('aria-modal', 'true');
+    card.setAttribute('aria-labelledby', 'lsoDlgTitle');
+    root.appendChild(card);
+    (d.body || d.documentElement).appendChild(root);
+
+    root.addEventListener('mousedown', function (e) {
+      if (e.target === root && cur && cur.dismissible !== false) close(null);
+    });
+    card.addEventListener('click', function (e) {
+      if (!cur) return;
+      var t = e.target, b = null;
+      while (t && t !== card) {
+        if (t.className && String(t.className).indexOf('lso-dlg-btn') >= 0) { b = t; break; }
+        t = t.parentNode;
+      }
+      if (!b) return;
+      var defs = cur.defs, def = defs[+b.getAttribute('data-lso-i')];
+      var val = def && def.value !== undefined ? def.value : true;
+      var cb = def && typeof def.onClick === 'function' ? def.onClick : null;
+      close(val);
+      if (cb) try { cb(val); } catch (err) {}
+    });
+    d.addEventListener('keydown', onKey, true);
+
+    /* A D-pad moves focus programmatically, which does not count as keyboard
+       interaction for :focus-visible on every WebView. Paint the ring on plain
+       :focus so the selected button is obvious the moment the dialog opens. */
+    try {
+      var st = d.createElement('style');
+      st.textContent = '.lso-dlg-btn:focus{outline:3px solid rgba(168,85,247,.85);outline-offset:-3px}';
+      (d.head || d.documentElement).appendChild(st);
+    } catch (e) {}
+  }
+
+  function onKey(e) {
+    if (!cur || !root || !root.classList.contains('on')) return;
+    var k = e.key || e.keyCode, back;
+    /* Android TV sends the D-pad as 19..22 and OK as 66; a browser sends arrow
+       names and 13. Fold the TV set into the names the rest of this handler uses,
+       or a remote could see a dialog but never move inside it. */
+    if (e.keyCode === 19) k = 'ArrowUp';
+    else if (e.keyCode === 20) k = 'ArrowDown';
+    else if (e.keyCode === 21) k = 'ArrowLeft';
+    else if (e.keyCode === 22) k = 'ArrowRight';
+    back = (k === 'Escape' || k === 'Backspace' || k === 'BrowserBack' ||
+            k === 'GoBack' || k === 27 || k === 8 || k === 461 || e.keyCode === 4);
+    if (back) {
+      e.preventDefault(); e.stopPropagation();
+      if (cur.dismissible !== false) close(cur.cancelValue);
+      return;
+    }
+    if (k === 'ArrowLeft' || k === 'ArrowRight' || k === 'ArrowUp' || k === 'ArrowDown' ||
+        k === 37 || k === 38 || k === 39 || k === 40) {
+      var bs = buttons(), i = -1, j;
+      for (j = 0; j < bs.length; j++) if (bs[j] === d.activeElement) { i = j; break; }
+      if (i < 0) i = 0;
+      else i = (i + (k === 'ArrowRight' || k === 'ArrowDown' || k === 39 || k === 40 ? 1 : -1) + bs.length) % bs.length;
+      e.preventDefault(); e.stopPropagation();
+      if (bs[i]) focusNode(bs[i]);
+      return;
+    }
+    if (k === 'Tab' || k === 9) {
+      var bl = buttons();
+      if (!bl.length) return;
+      var first = bl[0], last = bl[bl.length - 1];
+      if (e.shiftKey && d.activeElement === first) { e.preventDefault(); focusNode(last); }
+      else if (!e.shiftKey && d.activeElement === last) { e.preventDefault(); focusNode(first); }
+      return;
+    }
+    /* OK / Enter / Space. The host page cannot be relied on for this: Stream Oke
+       calls preventDefault() on every key while a dialog is open, which also kills
+       the browser's default "Enter activates the focused button" action, so the
+       Close button could be focused but never pressed. Activate it here instead. */
+    if (k === 'Enter' || k === ' ' || k === 'Spacebar' || k === 13 || k === 32 || e.keyCode === 66 || e.keyCode === 23) {
+      var bs2 = buttons(), hit = null, m;
+      for (m = 0; m < bs2.length; m++) if (bs2[m] === d.activeElement) { hit = bs2[m]; break; }
+      /* Nothing inside the dialog has focus yet: fall back to the only button, or
+         to the primary one when there are several. */
+      if (!hit && bs2.length) {
+        hit = bs2[0];
+        for (m = 0; m < cur.defs.length; m++) if (cur.defs[m] && cur.defs[m].primary) { hit = bs2[m]; break; }
+      }
+      if (!hit) return;
+      e.preventDefault(); e.stopPropagation();
+      if (e.repeat) return;
+      try { hit.click(); } catch (err) {}
+      return;
+    }
+  }
+
+  function close(val) {
+    var c = cur;
+    if (!c) return;
+    cur = null;
+    try { root.classList.remove('on'); } catch (e) {}
+    card.innerHTML = '';
+    var pf = prevFocus; prevFocus = null;
+    if (pf) focusNode(pf);
+    if (c.onClose) try { c.onClose(val); } catch (e) {}
+    if (c.resolve) c.resolve(val);
+  }
+
+  function show(o) {
+    o = o || {};
+    return new Promise(function (resolve) {
+      ensure();
+      if (cur) { try { cur.resolve(null); } catch (e) {} cur = null; }
+      prevFocus = d.activeElement;
+
+      var defs = o.buttons && o.buttons.length ? o.buttons :
+        [{ label: o.okLabel || 'Close', value: true, primary: true }];
+      cur = {
+        defs: defs,
+        resolve: resolve,
+        onClose: o.onClose || null,
+        dismissible: o.dismissible !== false,
+        cancelValue: o.cancelValue !== undefined ? o.cancelValue : null
+      };
+
+      var h = '';
+      if (o.icon) h += '<div class="lso-dlg-badge">' + esc(o.icon) + '</div>';
+      h += '<h2 class="lso-dlg-title" id="lsoDlgTitle">' + esc(o.title || 'LetSingOke') + '</h2>';
+      if (o.html) h += '<div class="lso-dlg-body">' + o.html + '</div>';
+      else if (o.text) h += '<div class="lso-dlg-body">' + esc(o.text).replace(/\n/g, '<br>') + '</div>';
+      if (o.image) h += '<img class="lso-dlg-media" src="' + esc(o.image) + '" alt="">';
+      h += '<div class="lso-dlg-actions">';
+      defs.forEach(function (b, i) {
+        if (!b) return;
+        h += '<button type="button" class="lso-dlg-btn' +
+             (b.primary ? ' primary' : '') + (b.danger ? ' danger' : '') +
+             '" data-lso-i="' + i + '">' + esc(b.label || 'OK') + '</button>';
+      });
+      h += '</div>';
+      card.innerHTML = h;
+      root.classList.add('on');
+      hookBack();
+
+      setTimeout(function () {
+        if (!cur) return;
+        var bs = buttons(), idx = -1, i;
+        for (i = 0; i < defs.length; i++) if (defs[i] && defs[i].primary) { idx = i; break; }
+        focusNode(bs[idx >= 0 ? idx : 0]);
+      }, 0);
+    });
+  }
+
+  function alertBox(text, title, okLabel) {
+    return show({
+      title: title || 'LetSingOke', text: text, cancelValue: true,
+      buttons: [{ label: okLabel || 'OK', value: true, primary: true }]
+    });
+  }
+
+  function confirmBox(text, title, opts) {
+    opts = opts || {};
+    return show({
+      icon: opts.icon, title: title || 'Please confirm',
+      html: opts.html || null, text: opts.html ? null : text,
+      cancelValue: false,
+      buttons: [
+        { label: opts.cancelLabel || 'Cancel', value: false },
+        { label: opts.okLabel || 'OK', value: true, primary: !opts.danger, danger: !!opts.danger }
+      ]
+    }).then(function (v) { return v === true; });
+  }
+
+  /* Native Android back is delivered through window.*Back() bridges rather than
+     a keydown. Wrap them so an open unified dialog always consumes back first. */
+  function hookBack() {
+    var names = ['stBack', 'ipBack', 'aniBack', 'goBack', 'onBack', 'shBack', 'moBack',
+                 'avBack', 'dlBack', 'plBack', 'mvBack', 'backHandler', 'handleBack'];
+    var k;
+    try {
+      for (k in w) {
+        if (!/back/i.test(k) || names.indexOf(k) >= 0) continue;
+        try { if (typeof w[k] === 'function') names.push(k); } catch (e) {}
+      }
+    } catch (e) {}
+    names.forEach(function (n) {
+      var orig;
+      try { orig = w[n]; } catch (e) { return; }
+      if (typeof orig !== 'function' || orig.__lsoDlg) return;
+      var wrapped = function () {
+        if (api.active()) { api.close(); return true; }
+        return orig.apply(this, arguments);
+      };
+      wrapped.__lsoDlg = true;
+      try { w[n] = wrapped; } catch (e) {}
+    });
+  }
+
+  /* Pull the pre-existing .modal > .card dialogs into the same design system. */
+  function unify() {
+    try {
+      var ms = d.querySelectorAll('.modal'), i, j, c;
+      for (i = 0; i < ms.length; i++) {
+        for (j = 0; j < ms[i].children.length; j++) {
+          c = ms[i].children[j];
+          if (c.classList && (c.classList.contains('card') || c.classList.contains('sc'))) {
+            c.classList.add('lso-unify', 'lso-card');
+          }
+        }
+      }
+    } catch (e) {}
+  }
+
+  api.show = show;
+  api.alert = alertBox;
+  api.confirm = confirmBox;
+  api.close = close;
+  api.active = function () { return !!cur; };
+  api.unify = unify;
+  api.hookBack = hookBack;
+  w.LsoDialog = api;
+  w.lsoDialog = api;
+  w.LsoConfirm = confirmBox;
+
+  /* alert() has no synchronous return contract, so it is safe to redirect.
+     confirm() is deliberately NOT overridden (it must return immediately). */
+  var nativeAlert = w.alert;
+  w.alert = function (m) {
+    try { return api.alert(String(m), 'LetSingOke'); }
+    catch (e) { if (nativeAlert) return nativeAlert.call(w, m); }
+  };
+
+  function ready(fn) {
+    if (d.readyState === 'loading') d.addEventListener('DOMContentLoaded', fn);
+    else fn();
+  }
+  ready(function () { unify(); hookBack(); });
+  w.setTimeout(function () { unify(); hookBack(); }, 900);
+  w.setTimeout(function () { hookBack(); }, 2500);
+})(window, document);
+
+</script>
+
+<style id="lso-tv-safe">
+/* ---- LetSingOke TV-safe layer -------------------------------------
+   Keeps every page inside the screen: no sideways bleed, no row taller
+   than the viewport, and a focus ring that is actually visible from the
+   couch. Injected into every local page so phones and Android TV behave
+   the same way. */
+html,body{max-width:100%;overflow-x:hidden}
+body{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+*,*::before,*::after{min-width:0}
+img,video,canvas{max-width:100%}
+/* Android TV cuts ~5% off each edge (overscan). Keep content inside it. */
+@media (min-width:1100px){
+  body{padding-left:1.4vw;padding-right:1.4vw}
+}
+@media (min-height:0px){
+  main{min-height:0}
+}
+/* A row that is taller than the screen must scroll, never clip. */
+main,.scroll{overscroll-behavior:contain}
+/* D-pad focus has to be obvious on a big screen. */
+:focus-visible{outline:3px solid rgba(168,85,247,.85);outline-offset:-3px}
+button:focus,select:focus,input:focus{outline:3px solid rgba(168,85,247,.85);outline-offset:-3px}
+/* Short screens (a 1080p TV reports ~540 css px): trim the chrome a bit. */
+@media (max-height:620px){
+  header{padding-top:.15rem;padding-bottom:.15rem}
+  .lead h2{font-size:1.35rem}
+  .lead p{font-size:.85rem}
+}
+</style>
+<style id="perf-lowend">
+/* ---- low-end performance pass -------------------------------------------
+   Measured on the target tablet (MT6735P): 99% janky frames, 21 ms median.
+   `backdrop-filter: blur()` costs a full-screen offscreen pass per frame and is
+   purely decorative here, so it is replaced by the flat scrim that already sits
+   underneath it. Same look, no blur pass. */
+*,*::before,*::after{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+/* A blur() glow re-rasterises its whole element on every repaint. Keep the colour
+   shift, drop the blur: only these decorative glows are affected. */
+.glow,.halo,.blur,.bgblur,.orb{filter:none!important}
+/* Long shadow lists on scrolling rows force a repaint per frame; the panels already
+   have borders, so the shadow can go without changing the design. */
+.card .nm,.row .chip{box-shadow:none!important}
+</style>
+<style id="lso-portrait-compact">
+@media (orientation:portrait){
+  html{font-size:clamp(10px,min(2.6vw,2vh),14px)!important}
+  :root{--pad:3vw!important;--gap:1.6vw!important;--cw:min(28vw,132px)!important}
+  header{padding:.55rem var(--pad)!important;gap:.45rem!important}
+  header h1{font-size:1.05rem!important}
+  .hero{min-height:0!important;padding-block:5vw!important}
+  .hero h2{font-size:1.35rem!important}
+  .hero p{font-size:.82rem!important}
+  .rh h3{font-size:.95rem!important}
+  .rail{margin-bottom:.9rem!important}
+  .btn,.tabs .btn{font-size:.8rem!important}
+  .det .btn{height:2.4rem!important;font-size:.82rem!important}
+  .tabs{height:3.4rem!important}
+  .card{padding:.7rem!important}
+}
+</style>
+
+<style id="so-purple-blue-skin">
+/* ============================================================
+   Stream Oke — purple / blue / black cinema palette.
+   Loaded last; !important overrides keep older red/violet
+   dialog and focus styles from winning.
+   ============================================================ */
+:root{
+  --so-bg:#05030c; --so-panel:#0b0716; --so-raised:#171232;
+  --so-line:#c4b5fd33; --so-ink:#f5f3ff; --so-muted:#b9c4e8;
+  --so-purple:#8b5cf6; --so-purple-hi:#a855f7;
+  --so-blue:#3b82f6; --so-blue-hi:#60a5fa; --so-focus:#7dd3fc;
+  --lso-dlg-bg:#0b0716; --lso-dlg-line:#c4b5fd; --lso-dlg-ink:#f5f3ff;
+  --lso-dlg-dim:#b9c4e8; --lso-dlg-violet:#8b5cf6; --lso-dlg-violet-deep:#4c1d95;
+}
+html,body{background:var(--so-bg)!important;color:var(--so-ink)!important}
+body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif!important}
+
+/* header / cinema bar */
+header{background:linear-gradient(180deg,#05030c 0%,#05030ce6 62%,transparent 100%)!important;border-bottom:0!important}
+header h1 b{color:var(--so-purple-hi)!important;letter-spacing:.02em}
+header h1 span{color:var(--so-ink)!important}
+
+/* tabs, pills and primary actions */
+.tabs .btn,.tabs .btn.on,header .tabs .btn{
+  border-radius:999px!important;background:var(--so-raised)!important;
+  color:var(--so-ink)!important;border:1px solid var(--so-line)!important}
+.tabs .btn.on{
+  background:linear-gradient(135deg,var(--so-purple),var(--so-blue))!important;
+  color:#ffffff!important;border-color:transparent!important}
+.btn.pri,.btn.primary,.lso-dlg-btn.primary,.modal .card button.pri,
+.modal .card button.primary,.modal .card button.ok,.lso-unify.lso-card .btn.pri,
+.lso-unify.lso-card .btn.primary,.lso-unify.lso-card .ok,
+.lso-unify.lso-card button.pri,.lso-unify.lso-card button.ok{
+  background:linear-gradient(135deg,var(--so-purple),var(--so-blue))!important;
+  color:#ffffff!important;border:1px solid transparent!important;
+  box-shadow:0 .4rem 1.2rem #6d28d955!important}
+.btn.pri:hover,.btn.pri:focus{
+  background:linear-gradient(135deg,var(--so-purple-hi),var(--so-blue-hi))!important;
+  border-color:transparent!important}
+
+/* posters and tiles */
+.pc .im,.tile .bx{border-radius:.55rem!important;border:0!important;box-shadow:0 .7rem 1.6rem #000b!important}
+.pc b,.tile .nm b{font-weight:650!important;letter-spacing:-.01em!important;color:var(--so-ink)!important}
+.pc small{color:var(--so-muted)!important}
+.pc:focus .im,.pc:hover .im,.tile:focus .bx,.tile:hover .bx{
+  outline:0!important;border:0!important;
+  box-shadow:0 0 0 .16rem var(--so-focus),0 .8rem 2rem #000!important;transform:scale(1.055)!important}
+.pc:focus,.tile:focus{outline:0!important;transform:none!important;z-index:9!important}
+
+/* hero and rails */
+.hero,.hero .hl,.hero .hbg{border-radius:0!important}
+.hero::after{content:"";position:absolute;inset:0;pointer-events:none;
+  background:linear-gradient(90deg,#05030c 4%,transparent 72%),linear-gradient(0deg,#05030c 2%,transparent 48%)}
+.hero h2{font-weight:800!important;letter-spacing:-.035em!important;color:var(--so-ink)!important}
+.rail h3,.rh h3{font-weight:700!important;letter-spacing:-.015em!important;color:var(--so-ink)!important}
+main{scrollbar-width:none}main::-webkit-scrollbar{display:none}
+
+/* dialogs: violet-blue cinema sheets */
+.modal,.lso-dlg{background:#05030ce8!important;border:0!important}
+.modal .card,.lso-dlg-card,.lso-unify.lso-card{
+  background:linear-gradient(160deg,#0b0716 0%,#0d0a20 55%,#080516 100%)!important;
+  border:1px solid var(--so-line)!important;
+  border-radius:1.1rem!important;box-shadow:0 1.8rem 5rem #000!important;
+  padding:1.2rem 1.35rem!important;color:var(--so-ink)!important}
+.lso-dlg-card::before,.modal .card::before,.lso-unify.lso-card::before{display:none!important}
+.lso-dlg-badge{
+  background:linear-gradient(135deg,var(--so-purple),var(--so-blue))!important;
+  color:#ffffff!important;border-radius:.4rem!important;box-shadow:0 .5rem 1.4rem #0008!important}
+.lso-dlg-title,.modal .card h2,.lso-unify.lso-card h2,.lso-unify.lso-card h3{
+  font-weight:800!important;letter-spacing:-.02em!important;color:var(--so-ink)!important}
+.lso-dlg-body,.modal .card p,.lso-unify.lso-card p{color:var(--so-muted)!important}
+.lso-dlg-body b,.lso-dlg-body strong,.modal .card p b,.modal .card p strong{color:var(--so-ink)!important}
+.lso-dlg-btn,.modal .card button,.lso-unify.lso-card button{
+  border-radius:999px!important;font-weight:700!important;
+  background:var(--so-raised)!important;color:var(--so-ink)!important;
+  border:1px solid var(--so-line)!important;box-shadow:none!important}
+.lso-dlg-btn:not(.primary){background:var(--so-raised)!important;border:1px solid var(--so-line)!important;color:var(--so-ink)!important}
+.lso-dlg-btn.primary{
+  background:linear-gradient(135deg,var(--so-purple),var(--so-blue))!important;
+  border-color:transparent!important;color:#ffffff!important}
+.lso-dlg-btn.danger{
+  background:linear-gradient(135deg,var(--so-purple-hi),var(--so-blue-hi))!important;
+  border-color:transparent!important;color:#ffffff!important}
+.modal.on .card{animation:soSheet .22s cubic-bezier(.2,.8,.2,1) both}
+@keyframes soSheet{from{opacity:0;transform:translateY(1rem) scale(.98)}to{opacity:1;transform:none}}
+
+/* cyan-blue focus ring with a deep-violet outer halo — obvious on TV */
+button:focus,button:focus-visible,a:focus,a:focus-visible,
+select:focus,select:focus-visible,input:focus,input:focus-visible,
+textarea:focus,textarea:focus-visible,[role=button]:focus,[role=button]:focus-visible,
+[tabindex]:not([tabindex="-1"]):focus,[tabindex]:not([tabindex="-1"]):focus-visible,
+.pc:focus,.tile:focus,.row:focus,.v:focus,.pill:focus,.rb:focus,.sh:focus,
+.chip:focus,.k:focus,.btn:focus,.ib:focus,.yrow:focus,.modal .card button:focus{
+  outline:0!important;
+  box-shadow:0 0 0 .15rem var(--so-focus),0 0 0 .32rem #4c1d95!important}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+
+
+
+
+<style id="so-episode-select">
+/* Stream Oke: selected/focused episode must be obvious on a TV from across the room. */
+#freeQ .ep.on,#mDet .epg .ep.on,#mDl .epg .ep.sel,#dEps .ep.sel,.epg .ep.on,.epg .ep.sel{
+  background:linear-gradient(135deg,#8b5cf6,#3b82f6)!important;
+  color:#fff!important;
+  border:2px solid #7dd3fc!important;
+  box-shadow:0 0 0 .18rem #4c1d95,0 .5rem 1.3rem #000!important;
+  transform:scale(1.07)!important;
+  opacity:1!important;
+  font-weight:900!important;
+}
+#freeQ .ep.on small,#mDet .epg .ep.on small,#dEps .ep.sel small{color:#fff!important}
+#freeQ .ep:focus,#mDet .epg .ep:focus,#mDl .epg .ep:focus,#dEps .ep:focus{
+  outline:0!important;
+  box-shadow:0 0 0 .16rem #7dd3fc,0 0 0 .32rem #4c1d95!important;
+}
+</style>
+
+<style id="so-hero-fix">
+/* A failed station now says why instead of going black: the mirrored message is centred
+   and tinted, so it cannot be mistaken for a stream that is still buffering. */
+#ov.bad{left:50%;top:50%;bottom:auto;transform:translate(-50%,-50%);max-width:80%;text-align:center;
+  padding:1rem 1.4rem;border-radius:.9rem;background:#1b0710e6;border:1px solid #f43f5e66;
+  color:#fecdd3;font-weight:700;font-size:1rem;line-height:1.45}
+#ov.ok{left:50%;top:50%;bottom:auto;transform:translate(-50%,-50%);max-width:80%;text-align:center}
+/* Stream Oke: the cinematic ::after gradient must sit UNDER the hero content,
+   otherwise the Watch button is painted over and looks missing. */
+.hero{isolation:isolate}
+.hero .in{position:relative;z-index:3}
+.hero .acts{position:relative;z-index:4}
+.hero .acts .btn{position:relative;z-index:5;pointer-events:auto}
+.hero::after{z-index:1!important;pointer-events:none!important}
+.hero .bg{z-index:0!important}
+</style>
+</head><body>
+<div id="top">
+  <div class="logo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 2.5v19a1 1 0 0 0 1.5.86l17-9.5a1 1 0 0 0 0-1.72l-17-9.5A1 1 0 0 0 3 2.5z"/></svg><h1>IPTV <span>OKE</span></h1></div>
+  <span class="cnt" id="cnt"></span>
+  <span class="sp"></span>
+  <button class="btn ico" id="bSearch" type="button" aria-label="Search"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.5 14h-.79l-.28-.27A6.47 6.47 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg></button><label class="srch" id="srchBox"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.5 14h-.79l-.28-.27A6.47 6.47 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg><input id="q" type="search" placeholder="Search channel…" autocomplete="off" enterkeyhint="search"></label>
+  <select id="sCat" aria-label="Category"><option value="">All categories</option></select>
+  <button class="btn" id="bCty" type="button"><svg class="gl" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.7 2.7 2.7 15.3 0 18M12 3c-2.7 2.7-2.7 15.3 0 18"/></svg>Philippines</button>
+  <button class="btn ico" id="bRel" type="button" title="Reload" aria-label="Reload"><svg viewBox="0 0 24 24"><path d="M17.65 6.35A7.96 7.96 0 0 0 12 4a8 8 0 1 0 7.73 10h-2.08A6 6 0 1 1 12 6c1.66 0 3.14.69 4.22 1.78L13 11h7V4z"/></svg></button>
+  <div id="msg"></div>
+</div>
+<div id="feed"></div>
+<div id="pl"><video id="v" autoplay playsinline></video>
+  <div class="pltop" id="pltop"><button class="btn ico" id="pExit" type="button" aria-label="Back"><svg viewBox="0 0 24 24"><path d="M20 11H7.8l5.6-5.6L12 4l-8 8 8 8 1.4-1.4L7.8 13H20z"/></svg></button>
+    <div class="plt"><b id="pnn">—</b><small id="pns"></small></div><span class="sp"></span>
+    <button class="btn" id="pFs" type="button">Full screen</button></div>
+  <div id="ov"></div></div>
+<div class="modal" id="mod"><div class="card"><h2><svg class="gl" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.7 2.7 2.7 15.3 0 18M12 3c-2.7 2.7-2.7 15.3 0 18"/></svg>Choose countries</h2>
+<p style="margin:0;color:var(--dim)">Pick one or more countries. Leave empty to show channels from everywhere. Your choice is remembered.</p>
+<input id="cq" type="search" placeholder="Search country…" autocomplete="off">
+<div class="cl" id="cl"></div>
+<div class="row"><button class="btn" id="cAll" type="button">Clear (All)</button><span class="sp"></span><button class="btn pri" id="cOk" type="button">Apply</button></div></div></div>
+
+<script>
+(function(){
+var $=function(i){return document.getElementById(i)};
+var BASES=['https://iptv-org.github.io/iptv/','https://cdn.jsdelivr.net/gh/iptv-org/iptv@gh-pages/','https://raw.githubusercontent.com/iptv-org/iptv/gh-pages/'];
+var CT=[["af","Afghanistan"],["al","Albania"],["dz","Algeria"],["ad","Andorra"],["ao","Angola"],["ar","Argentina"],["am","Armenia"],["aw","Aruba"],["au","Australia"],["at","Austria"],["az","Azerbaijan"],["bs","Bahamas"],["bh","Bahrain"],["bd","Bangladesh"],["by","Belarus"],["be","Belgium"],["bz","Belize"],["bj","Benin"],["bt","Bhutan"],["bo","Bolivia"],["ba","Bosnia and Herzegovina"],["br","Brazil"],["bn","Brunei"],["bg","Bulgaria"],["bf","Burkina Faso"],["kh","Cambodia"],["cm","Cameroon"],["ca","Canada"],["cv","Cape Verde"],["td","Chad"],["cl","Chile"],["cn","China"],["co","Colombia"],["cg","Congo"],["cd","DR Congo"],["cr","Costa Rica"],["ci","Côte d'Ivoire"],["hr","Croatia"],["cu","Cuba"],["cw","Curaçao"],["cy","Cyprus"],["cz","Czech Republic"],["dk","Denmark"],["do","Dominican Republic"],["ec","Ecuador"],["eg","Egypt"],["sv","El Salvador"],["ee","Estonia"],["et","Ethiopia"],["fo","Faroe Islands"],["fi","Finland"],["fr","France"],["ge","Georgia"],["de","Germany"],["gh","Ghana"],["gi","Gibraltar"],["gr","Greece"],["gl","Greenland"],["gt","Guatemala"],["gn","Guinea"],["gy","Guyana"],["ht","Haiti"],["hn","Honduras"],["hk","Hong Kong"],["hu","Hungary"],["is","Iceland"],["in","India"],["id","Indonesia"],["ir","Iran"],["iq","Iraq"],["ie","Ireland"],["il","Israel"],["it","Italy"],["jm","Jamaica"],["jp","Japan"],["jo","Jordan"],["kz","Kazakhstan"],["ke","Kenya"],["xk","Kosovo"],["kw","Kuwait"],["kg","Kyrgyzstan"],["la","Laos"],["lv","Latvia"],["lb","Lebanon"],["ly","Libya"],["li","Liechtenstein"],["lt","Lithuania"],["lu","Luxembourg"],["mo","Macao"],["mk","North Macedonia"],["mg","Madagascar"],["my","Malaysia"],["mv","Maldives"],["ml","Mali"],["mt","Malta"],["mq","Martinique"],["mr","Mauritania"],["mu","Mauritius"],["mx","Mexico"],["md","Moldova"],["mc","Monaco"],["mn","Mongolia"],["me","Montenegro"],["ma","Morocco"],["mz","Mozambique"],["mm","Myanmar"],["np","Nepal"],["nl","Netherlands"],["nz","New Zealand"],["ni","Nicaragua"],["ne","Niger"],["ng","Nigeria"],["kp","North Korea"],["no","Norway"],["om","Oman"],["pk","Pakistan"],["ps","Palestine"],["pa","Panama"],["py","Paraguay"],["pe","Peru"],["ph","Philippines"],["pl","Poland"],["pt","Portugal"],["pr","Puerto Rico"],["qa","Qatar"],["ro","Romania"],["ru","Russia"],["rw","Rwanda"],["sm","San Marino"],["sa","Saudi Arabia"],["sn","Senegal"],["rs","Serbia"],["sg","Singapore"],["sk","Slovakia"],["si","Slovenia"],["so","Somalia"],["za","South Africa"],["kr","South Korea"],["es","Spain"],["lk","Sri Lanka"],["sd","Sudan"],["sr","Suriname"],["se","Sweden"],["ch","Switzerland"],["sy","Syria"],["tw","Taiwan"],["tj","Tajikistan"],["tz","Tanzania"],["th","Thailand"],["tg","Togo"],["tt","Trinidad and Tobago"],["tn","Tunisia"],["tr","Turkey"],["tm","Turkmenistan"],["ug","Uganda"],["ua","Ukraine"],["ae","United Arab Emirates"],["uk","United Kingdom"],["us","United States"],["uy","Uruguay"],["uz","Uzbekistan"],["ve","Venezuela"],["vn","Vietnam"],["ye","Yemen"],["zm","Zambia"],["zw","Zimbabwe"],["int","International"]];
+var CN={};CT.forEach(function(c){CN[c[0]]=c[1]});
+/* ---- Built-in Philippine channels ----
+   GMA TV and A2Z now use their CORS-enabled HLS endpoints (index.m3u8); Cine Mo! / Cinemo is
+   HLS. They live here, inline, instead of in a downloaded playlist, so the PH list still
+   has the main free-TV stations when iptv-org is unreachable, and so a refreshed AuthInfo
+   token can be dropped in one place. Names are checked against the downloaded PH list
+   before they are added, so a station that iptv-org also lists never appears twice.
+
+   Playback goes through the user's own My Live TV relay first (server.py, /live/<key>),
+   because that is the copy whose tokens they keep refreshed. `key` is the channel key in
+   my_channels.json - it is only used to build the relay URL, never shown. `url` stays as
+   the direct upstream so the channel still plays when the relay is not running. */
+var SO_HLS_PROXY='/hls/';
+/* Same-origin UA-rewriting proxy, used by the hosted build so GMA/A2Z/ALLTV2
+   also play in desktop browsers, which the ZTE boxes otherwise answer with 403. */
+var PH_EXTRA=[
+ {name:'GMA TV',id:'5',grp:'General',cc:'ph',logo:'https://i.imgur.com/cGvKkQy.png',key:'gma',keep:1,px:'gma',
+  url:'http://136.158.97.2:6610/001/2/ch00000090990000001093/index.m3u8?AuthInfo=v87HD9rEhwHiAdYyrP20Tg5pgSMSITY%2FHYvvCWJRp%2BoLvT86fM74ocVChyFS93HUytokK1MIobcue1ImXa0ZEA%3D%3D&version=v1.0&BreakPoint=0&virtualDomain=001.live_hls.zte.com&programid=ch00000000000000001214&contentid=ch00000000000000001214&videoid=ch00000090990000001093&recommendtype=0&userid=1084724632836&boid=001&stbid=02%3A00%3A00%3A00%3A00%3A00&terminalflag=1&profilecode=&usersessionid=FGE3OISG4KGXXX&NeedJITP=1&JITPMediaType=HLS&JITPDRMType=NO'},
+ {name:'A2Z',id:'6',grp:'General',cc:'ph',logo:'https://i.imgur.com/1zsdloF.png',key:'a2z',keep:1,px:'a2z',srv:'AZ2',
+  url:'http://136.239.173.2:6610/001/2/ch00000090990000001087/index.m3u8?AuthInfo=v87HD9rEhwHiAdYyrP20Tg5pgSMSITY%2FHYvvCWJRp%2BqHRrK8UUahwItHhKpXgPXKytokK1MIobcue1ImXa0ZEA%3D%3D&version=v1.0&BreakPoint=0&virtualDomain=001.live_hls.zte.com&programid=ch00000000000000001176&contentid=ch00000000000000001176&videoid=ch00000090990000001087&recommendtype=0&userid=1287297673984&boid=001&stbid=02%3A00%3A00%3A00%3A00%3A00&terminalflag=1&profilecode=&usersessionid=U4DB4Z0H2EXXXX&NeedJITP=1&JITPMediaType=HLS&JITPDRMType=NO'},
+ {name:'Cine Mo! / Cinemo',id:'8',grp:'General',cc:'ph',logo:'https://i.imgur.com/KUwrSOH.png',key:'cinemo',srv:'Cine Mo!',
+  url:'https://d1bail49udbz1k.cloudfront.net/out/v1/78e282e04f0944f3ad0aa1db7a1be645/index.m3u8'},
+ {name:'NBA Philippines',id:'ph-nba',grp:'General',cc:'ph',key:'nbaph',srv:'NBA TV',
+  url:'http://23.237.104.106:8080/USA_NBA/index.m3u8'},
+
+ /* MediaQuest / Cignal station (ALLTV2).
+    ALLTV2 is a ZTE IPTV DASH stream that is not encrypted at all (JITPDRMType=NO), so it
+    plays directly. Its URL is long because the AuthInfo and programid are per-session
+    tokens - if it ever stops, that token has expired and a fresh one has to replace the
+    query string; the rest of the URL stays the same. It still keeps its relay `key`
+    (my_channels.json + server.py /live/<key>) as the backup source, which is tried only
+    after the direct link fails. Its logo is a bundled asset, so the tile draws even with
+    no connection.
+    TV5 and NBA TV Philippines were dropped on request. Both were DASH-only and
+    Common-Encryption, and the live API still lists them, so HIDE below filters them out
+    of the server feed too - otherwise they would be appended straight back. */
+ {name:'ALLTV2',id:'ph-alltv2',grp:'General',cc:'ph',key:'alltv2',px:'alltv2',logo:'logos/alltv2.png',
+  url:'http://136.239.158.10:6610/001/2/ch00000090990000001179/index.m3u8?AuthInfo=v87HD9rEhwHiAdYyrP20Tg5pgSMSITY%2FHYvvCWJRp%2Bow35sHUcBhGBpxqddBGYEnytokK1MIobcue1ImXa0ZEA%3D%3D&version=v1.0&BreakPoint=0&virtualDomain=001.live_hls.zte.com&programid=ch00000000000000001415&contentid=ch00000000000000001415&videoid=ch00000090990000001179&recommendtype=0&userid=1205050496206&boid=001&stbid=02%3A00%3A00%3A00%3A00%3A00&terminalflag=1&profilecode=&usersessionid=02WMA0HI2O3AXX&NeedJITP=1&JITPMediaType=HLS&JITPDRMType=NO'}
+];
+/* ---- Live channel server ----
+   The stations above are pinned to upstream links whose AuthInfo token is issued per
+   session. Once that token expires the channel goes black and only a fresh token brings
+   it back, which is exactly what happened to the Philippine row: the list still drew,
+   the tile still opened, and every one of them stalled on a 403. KaraokePro's live TV
+   API hands out the same channel table its own client reads, tokens included, so the PH
+   row is now refreshed from there on every open and the pinned URLs above are only the
+   fallback for when the phone cannot reach the server at all.
+
+   `srv` on a built-in names the server channel that replaces it, for the cases where the
+   two sides spell the station differently (A2Z / AZ2, NBA TV Philippines / NBA TV). A
+   server channel with no built-in twin is appended to the row as it comes. */
+var LIVE_API='https://karaoke-pro.cs-sms.online/api/app/livetv';
+/* Stations this app must not show. The API keeps offering them, so they are dropped by
+   name on the way in - TV5 and NBA TV Philippines were removed on request. */
+var HIDE=['tv5','nbatvphilippines'];
+var SRV=[];
+function norm(s){return String(s||'').toLowerCase().replace(/[^a-z0-9]+/g,'')}
+function hidden(n){return HIDE.indexOf(norm(n))>=0}
+function fetchLive(){
+  if(!window.fetch)return Promise.resolve([]);
+  return fetch(LIVE_API,{headers:{'Accept':'application/json'}}).then(function(r){
+    if(!r.ok)throw new Error('HTTP '+r.status);
+    return r.json();
+  }).then(function(j){
+    var out=[];
+    ((j&&j.channels)||[]).forEach(function(c){
+      if(!c||!c.stream_url||c.is_active===false)return;
+      if(hidden(c.name))return;
+      out.push({name:c.name,id:'srv-'+c.id,grp:c.category||'General',cc:'ph',
+        logo:c.logo_url||'',url:c.stream_url,srv:1});
+    });
+    return out;
+  },function(){return []});
+}
+/* Server wins on the stream URL; the built-in keeps its own label, its relay key and its
+   ClearKey pair. `drm` is carried over only while the URL is still the pinned one: the
+   server's NBA TV feed is plain HLS, and handing a ClearKey map to an unencrypted stream
+   makes the player wait for a key that never comes. */
+function mergeLive(){
+  var by={},head=[];
+  SRV.forEach(function(s){by[norm(s.name)]=s});
+  PH_EXTRA.forEach(function(x){
+    var k=norm(x.srv||x.name),s=by[k];
+    if(!s){head.push(x);return}
+    delete by[k];
+    head.push({name:x.name,id:x.id,grp:x.grp,cc:'ph',logo:s.logo||x.logo,key:x.key,
+      url:x.keep?x.url:s.url,px:x.px,drm:s.url===x.url?x.drm:null});
+  });
+  Object.keys(by).forEach(function(k){if(!hidden(k))head.push(by[k])});
+  return head;
+}
+/* Country marks are images. flagcdn serves a 40 px PNG per ISO code; when the
+   device is offline the image is hidden and the country name still reads. */
+var GLOBE='<svg class="gl" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.7 2.7 2.7 15.3 0 18M12 3c-2.7 2.7-2.7 15.3 0 18"/></svg>';
+var CHECK='<svg class="ck" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12.5l5 5 11-11"/></svg>';
+function flag(c){if(c==='int')return GLOBE;var k=c==='uk'?'gb':c;if(k.length!==2)return GLOBE;
+  return '<img class="fl" alt="" loading="lazy" src="https://flagcdn.com/w80/'+k+'.png" onerror="this.style.visibility=\'hidden\'">'}
+function ls(k,d){try{var v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}}
+function ss(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
+var sel=ls('ip_cty',[]);
+/* Philippines is the startup view. IPTV Oke is opened for local stations far more often
+   than for the world list, so landing on "All" meant scrolling past a thousand channels.
+   A real pick is still remembered; only an empty or missing choice falls back to PH. */
+if(!sel.length)sel=['ph'];
+/* Paint the country label before the list arrives, so it never reads "All" for a second. */
+try{$('bCty').innerHTML=GLOBE+'Countries: '+esc(sel.length===1?(CN[sel[0]]||sel[0]):sel.length+' selected')}catch(e){}
+var draft=[],all=[],view=[],shown=0,cur=-1,cache={},token=0,full=false,ovT=0;
+var PAGE=150;
+function msg(t,c){var m=$('msg');m.textContent=t||'';m.className='msg'+(c?' '+c:'');
+  /* The status line lives in the header, which is hidden while a station is open, so a
+     channel that failed to start used to read as a plain black screen with no explanation.
+     Mirror the same text into the player overlay while it is showing. */
+  var p=$('pl');
+  if(p&&p.className.indexOf('on')>=0){var o=$('ov');
+    if(o){o.textContent=t||'';o.className='ov on'+(c?' '+c:'');clearTimeout(ovT)}}}
+function parse(txt){var out=[],L=txt.split(/\r?\n/),m=null;
+  for(var i=0;i<L.length;i++){var s=L[i].trim();if(!s)continue;
+    if(s.indexOf('#EXTINF')===0){var n=s.lastIndexOf(',');var at=function(k){var r=new RegExp(k+'="([^"]*)"').exec(s);return r?r[1]:''};
+      m={name:n>=0?s.slice(n+1).trim():'Channel',logo:at('tvg-logo'),grp:at('group-title'),id:at('tvg-id')};}
+    else if(s.charAt(0)!=='#'&&m){m.url=s;var d=/\.([a-z]{2,3})(@|$)/.exec(m.id);m.cc=d?d[1]:'';out.push(m);m=null}}
+  return out}
+var TMO=[15000,10000,10000],lastErr='';
+function fetchTxt(u,ms){if(!window.fetch)return null;
+  return new Promise(function(ok,no){var d=0,ctl=window.AbortController?new AbortController():null;
+    var t=setTimeout(function(){if(d)return;d=1;if(ctl)try{ctl.abort()}catch(e){};no(new Error('timeout'))},ms);
+    function fin(e,s){if(d)return;d=1;clearTimeout(t);if(e)no(e);else ok(s)}
+    try{fetch(u,ctl?{signal:ctl.signal}:{}).then(function(r){if(!r.ok){fin(new Error('HTTP '+r.status));return}r.text().then(function(x){fin(null,x)},function(e){fin(e)})},function(e){fin(e)})}catch(e){fin(e)}})}
+function xhrTxt(u,ms){return new Promise(function(ok,no){var d=0,x=new XMLHttpRequest();
+  var t=setTimeout(function(){if(d)return;d=1;try{x.abort()}catch(e){};no(new Error('timeout'))},ms);
+  function fin(e,s){if(d)return;d=1;clearTimeout(t);if(e)no(e);else ok(s)}
+  try{x.open('GET',u,true);x.timeout=ms}catch(e){fin(e);return}
+  x.onload=function(){(x.status>=200&&x.status<300)?fin(null,x.responseText):fin(new Error('HTTP '+x.status))};
+  x.onerror=function(){fin(new Error('network error'))};
+  x.ontimeout=function(){fin(new Error('timeout'))};
+  try{x.send()}catch(e){fin(e)}})}
+function getTxt(u,ms){var p=fetchTxt(u,ms);return p||xhrTxt(u,ms)}
+function get(rel){if(cache[rel])return Promise.resolve(cache[rel]);var i=0;
+  function next(){if(i>=BASES.length)return Promise.reject(new Error(lastErr||'unreachable'));
+    var u=BASES[i++]+rel;
+    return getTxt(u,TMO[i-1]||TMO[0]).then(function(txt){var p=parse(txt);
+        if(!p.length){lastErr='empty list';return next()}
+        cache[rel]=p;return p},
+      function(e){lastErr=(e&&e.message)?e.message:String(e);return next()})}
+  return next()}
+function load(){var my=++token;msg('Loading channels…');$('feed').innerHTML='';lastErr='';
+  var rels=sel.length?sel.map(function(c){return 'countries/'+c+'.m3u'}):['index.m3u'];
+  var jobs=rels.map(function(rel,i){return get(rel).then(function(a){if(sel.length)a.forEach(function(x){if(!x.cc)x.cc=sel[i]});return a},function(){return []})});
+  /* The channel server is fetched alongside the playlist, never before it: a phone with no
+     route to the server must still show the downloaded list, so a failed fetch resolves to
+     an empty array instead of rejecting the whole Promise.all. */
+  jobs.push(fetchLive().then(function(s){SRV=s;return []},function(){SRV=[];return []}));
+  Promise.all(jobs).then(function(rs){
+    if(my!==token)return;var seen={};all=[];rs.forEach(function(a){a.forEach(function(x){if(!seen[x.url]){seen[x.url]=1;all.push(x)}})});
+    /* The built-in PH stations join the Philippines view (and the All view, since PH is
+       part of it) without ever duplicating a name the downloaded list already has.
+       They go in front of the list, not after it: they are the stations you actually
+       watch, so they should be the first thing under the remote's thumb, not item 18. */
+    if(!sel.length||sel.indexOf('ph')>=0){
+      var have={};all.forEach(function(x){have[String(x.name).toLowerCase()]=1});
+      var head=[];
+      mergeLive().forEach(function(x){var k=x.name.toLowerCase();if(!have[k]){have[k]=1;head.push(x)}});
+      if(head.length)all=head.concat(all);
+    }
+    if(!all.length){var why=esc(lastErr||'unknown error');
+      msg('Channel list could not be downloaded ('+why+'). Press Reload to retry.','bad');
+      $('feed').innerHTML='<div style="padding:1.6rem 1.1rem;text-align:center;color:#b8aedb;line-height:1.55;font-size:.95rem">'
+        +'<b style="color:#fff;font-size:1.15rem;display:block;margin-bottom:.5rem">Channels could not be loaded</b>'
+        +'Reason: <b style="color:#ff8aa5">'+why+'</b><br>'
+        +'Your internet is probably fine — this device could not reach the channel list server.<br>'
+        +'Try <b>Reload</b> (top right), switch Wi-Fi/mobile data, or use a VPN if the server is blocked.</div>';}else msg('');
+    cats();buildRails();apply()})}
+
+/* =====================================================================
+   View layer - Netflix-shaped: a billboard over horizontal rails.
+   `view` stays a flat array of channels and every tile carries its index
+   into it, so play()/step() (zapping with Up/Down) work exactly as they
+   did when this screen was a two-column list.
+   ===================================================================== */
+function esc(t){return String(t).replace(/[&<>"]/g,function(c){
+  return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+
+/* Two or three letters from the channel name, for when its logo 404s.
+   Without this a dead logo URL left an empty black box - the whole row then
+   read as a line of text with no cards in it, which is exactly the failure
+   this screen showed on the TV. */
+function ini(name){
+  var w=String(name||'?').replace(/[^A-Za-z0-9 ]/g,' ').split(/\s+/).filter(Boolean);
+  if(!w.length)return '?';
+  if(w.length===1)return w[0].slice(0,2).toUpperCase();
+  return (w[0][0]+w[1][0]).toUpperCase();
+}
+/* inline error handler: hide the broken <img>, reveal the monogram behind it */
+var IMGFAIL="this.style.display='none';var n=this.parentNode.querySelector('.ini');if(n)n.style.display='grid'";
+
+var MODE='home',view=[],rails=[],GRID=null,HERO=null,full=false,ovT=0,cur=-1;
+var RAIL_CAP=24,RAIL_MAX=9,GRID_PAGE=48;
+var PRE=['News','Sports','Movies','Kids','Music','Documentary','Entertainment',
+         'General','Series','Comedy','Culture','Family','Education'];
+
+function lastPlayed(){var u=ls('ip_last','');if(!u)return -1;
+  for(var i=0;i<all.length;i++)if(all[i].url===u)return i;return -1}
+
+/* One rail per group, biggest first after the preferred ones. Each rail is
+   capped: a single flat row of 8,000 channels would put 8,000 buttons in the
+   DOM and the D-pad walker reads a rect for every one of them on every key
+   press. Everything past the cap is reachable through "See all". */
+/* GMA first: the home hero and the front of every rail it appears in. */
+function gmaCh(){
+  var i;for(i=0;i<all.length;i++)if(all[i].key==='gma')return all[i];
+  for(i=0;i<all.length;i++)if(/^GMA(\s|$)/i.test(String(all[i].name||'')))return all[i];
+  return null;
+}
+function buildRails(){
+  var byG={},order=[];
+  all.forEach(function(x){
+    String(x.grp||'').split(';').forEach(function(g){g=g.trim();if(!g)return;
+      if(!byG[g]){byG[g]=[];order.push(g)}byG[g].push(x)})});
+  order.sort(function(a,b){
+    var ia=PRE.indexOf(a),ib=PRE.indexOf(b);
+    if(ia<0&&ib<0)return byG[b].length-byG[a].length;
+    if(ia<0)return 1;if(ib<0)return -1;return ia-ib});
+  rails=[];
+  var li=lastPlayed();
+  if(li>=0)rails.push({t:'Continue watching',all:[all[li]],cap:1});
+  for(var i=0;i<order.length&&rails.length<RAIL_MAX+1;i++){
+    var g=order[i];if(byG[g].length<3)continue;
+    rails.push({t:g,all:byG[g],cap:RAIL_CAP});
+  }
+  rails.push({t:'All channels',all:all,cap:RAIL_CAP});
+  var g=gmaCh();
+  if(g)rails.forEach(function(r){
+    var k=r.all.indexOf(g);
+    if(k>0){r.all=r.all.slice();r.all.splice(k,1);r.all.unshift(g)}
+  });
+}
+
+function tileHTML(x,i){
+  /* flag() is trusted markup from a fixed country code; only the channel text is escaped. */
+  var cc=(x.cc&&CN[x.cc])?flag(x.cc):'';
+  return '<button class="tile" type="button" data-i="'+i+'" aria-label="'+esc(x.name)+'">'
+    +'<span class="bx">'
+    +'<span class="ini" style="'+(x.logo?'display:none':'display:grid')+'">'+esc(ini(x.name))+'</span>'
+    +(x.logo?'<img loading="lazy" src="'+esc(x.logo)+'" alt="" onerror="'+IMGFAIL+'">':'')
+    +'<span class="tag">'+(cc||'\u2022')+'</span>'
+    +'<span class="nm">'+esc(x.name)+'</span></span></button>';
+}
+
+function heroHTML(x){
+  var hasCC=!!(x.cc&&CN[x.cc]);
+  var fl=hasCC?flag(x.cc):'';
+  var meta=(hasCC?fl+' '+esc(CN[x.cc]):'')+(x.grp?' \u00b7 '+esc(String(x.grp).replace(/;/g,', ')):'');
+  return '<section class="hero"><div class="bg"><i style="background-image:url(&quot;'
+    +esc(x.logo||'')+'&quot;)"></i></div>'
+    +'<div class="in"><div class="kb">\u25b6 Featured channel</div>'
+    +'<h2>'+esc(x.name)+'</h2><p>'+(meta||'Live television')+'</p>'
+    +'<div class="acts"><button class="btn pri" id="bWatch" type="button">\u25b6 Watch now</button>'
+    +'<button class="btn" id="bCty2" type="button">\ud83c\udf0d Countries</button></div></div>'
+    +'</section>';
+}
+
+function renderHome(){
+  MODE='home';GRID=null;cur=-1;
+  view=[];var pos={};
+  var gma=gmaCh();
+  if(gma){pos[gma.url]=0;view.push(gma)}
+  rails.forEach(function(r){
+    r.items=r.all.slice(0,r.cap);
+    r.items.forEach(function(x){if(pos[x.url]==null){pos[x.url]=view.length;view.push(x)}})});
+  if(!view.length){renderEmpty();return}
+  HERO=view[0];
+  var h=heroHTML(HERO);
+  rails.forEach(function(r,ri){
+    h+='<section class="rail"><div class="rh"><h3>'+esc(r.t)+'</h3>'
+      +(r.all.length>r.cap?'<button class="btn" type="button" data-r="'+ri+'">See all '+r.all.length+'</button>':'')
+      +'</div><div class="sc">';
+    r.items.forEach(function(x){h+=tileHTML(x,pos[x.url])});
+    h+='</div></section>';
+  });
+  var f=$('feed');f.innerHTML=h;f.scrollTop=0;
+  $('cnt').textContent=view.length+' channels';
+  var w=$('bWatch');if(w)w.onclick=function(){play(pos[HERO.url]||0)};
+  var c2=$('bCty2');if(c2)c2.onclick=openM;
+}
+
+function renderEmpty(){
+  var why=esc(lastErr||'unknown error');
+  $('feed').innerHTML='<div class="empty"><b>Channels could not be loaded</b>'
+    +'Reason: <b style="color:var(--bad)">'+why+'</b><br>'
+    +'Your internet is probably fine - this device could not reach the channel list server.<br>'
+    +'Press <b>Reload</b> (top right), switch Wi-Fi, or use a VPN if the server is blocked.</div>';
+  $('cnt').textContent='';
+}
+
+function showGrid(title,list,fromRail){
+  MODE='grid';GRID={t:title,list:list,shown:0,from:fromRail};view=list;cur=-1;
+  $('feed').innerHTML='<div class="ghead"><button class="btn" type="button" id="gBack">\u2190 Back</button>'
+    +'<h3>'+esc(title)+'</h3><span class="sp"></span>'
+    +'<span class="cnt">'+list.length+'</span></div><div class="grid" id="grid"></div>';
+  $('feed').scrollTop=0;
+  if(!list.length){
+    $('grid').innerHTML='<div class="empty" style="grid-column:1/-1"><b>Nothing here</b>'
+      +'No channel matches this filter.</div>';
+    if(!(document.activeElement&&document.activeElement.id==='q'))dpGo($('gBack'));return;
+  }
+  gridMore();
+  /* The button that opened the grid is gone from the DOM once the feed is
+     rebuilt, so without this the ring would be left on nothing and the remote
+     could not move at all. */
+  /* While the search box is being typed in, leave the cursor there. The first result
+     only takes focus when the search is submitted (Enter / keyboard Search). */
+  if(document.activeElement&&document.activeElement.id==='q')return;
+  dpGo($('grid').querySelector('.tile'));
+}
+
+function gridMore(){
+  var g=GRID;if(!g)return;
+  var end=Math.min(g.list.length,g.shown+GRID_PAGE),h='';
+  for(var i=g.shown;i<end;i++)h+=tileHTML(g.list[i],i);
+  var b=$('gMore');if(b)b.remove();
+  $('grid').insertAdjacentHTML('beforeend',h);g.shown=end;
+  if(g.shown<g.list.length){
+    $('grid').insertAdjacentHTML('beforeend','<button class="btn" id="gMore" type="button" '
+      +'style="grid-column:1/-1;justify-self:center;margin:1.2rem 0">Show more ('
+      +(g.list.length-g.shown)+')</button>');
+  }
+}
+
+function apply(){
+  var q=$('q').value.trim().toLowerCase(),g=$('sCat').value;
+  var f=all.filter(function(x){
+    return(!g||(';'+x.grp+';').indexOf(g)>=0)&&(!q||x.name.toLowerCase().indexOf(q)>=0)});
+  paintCty();
+  if(q||g){showGrid(q?'Results for \u201c'+$('q').value.trim()+'\u201d':g,f);return}
+  renderHome();
+}
+
+/* Short label only: the old "Countries: Philippines" pushed the bar past the
+   screen at 1080p and squeezed the search box into a stub. */
+function paintCty(){
+  $('bCty').textContent='\ud83c\udf0d '+(sel.length
+    ?(sel.length===1?(CN[sel[0]]||sel[0].toUpperCase()):sel.length+' countries')
+    :'All countries');
+}
+
+function cats(){var s=$('sCat'),keep=s.value,set={};
+  all.forEach(function(x){String(x.grp).split(';').forEach(function(g){g=g.trim();if(g)set[g]=1})});
+  var ks=Object.keys(set).sort();
+  s.innerHTML='<option value="">All categories</option>'+ks.map(function(k){
+    return '<option>'+esc(k)+'</option>'}).join('');
+  if(set[keep])s.value=keep}
+
+/* ---------- playback ---------- */
+function play(i){
+  if(i<0||i>=view.length)return;
+  cur=i;var x=view[i];ss('ip_last',x.url);tries=0;
+  $('pnn').textContent=x.name;
+  $('pns').innerHTML=(x.cc&&CN[x.cc]?flag(x.cc)+' '+esc(CN[x.cc]):'')
+    +(x.grp?' \u00b7 '+esc(String(x.grp).replace(/;/g,', ')):'');
+  Array.prototype.forEach.call(document.querySelectorAll('.tile'),function(b){
+    b.classList.toggle('on',+b.getAttribute('data-i')===i)});
+  $('pl').classList.add('on');full=true;showTop();ov(x.name);
+  SRC=srcList(x);si=0;failAt=-1;startSrc();
+}
+function fs(on){
+  full=on;$('pl').classList.toggle('on',on);
+  if(!on){
+    stopHls();try{V.removeAttribute('src');V.load()}catch(e){}
+    var b=document.querySelector('.tile.on')||document.querySelector('#feed .tile');
+    if(b)dpGo(b);
+  }
+}
+function step(d){
+  if(!view.length)return;
+  var n=cur+d;if(n<0)n=view.length-1;if(n>=view.length)n=0;
+  play(n);
+}
+/* Action names from the TV Remote Keymap screen (KeyMaps.java). The native side sends
+   only the verb, so a remapped key never has to look like one of the page's own keys. */
+window.lsoAct=function(a){
+  try{
+    if(a==='play'){
+      if(!full||!view.length)return;
+      if(V.paused){var p=V.play();if(p&&p.catch)p.catch(function(){});ov('Play')}
+      else{V.pause();ov('Pause')}
+    }
+    else if(a==='next'){ if(full)step(1); else if(view.length)play(0); }
+    else if(a==='prev'){ if(full)step(-1); else if(view.length)play(view.length-1); }
+    else if(a==='full'){ if(full)fs(false); else if(view.length)play(cur<0?0:cur); }
+  }catch(e){}
+};
+var topT=0;
+function showTop(){
+  var t=$('pltop');t.classList.remove('hide');
+  clearTimeout(topT);topT=setTimeout(function(){t.classList.add('hide')},3500);
+}
+
+/* ---------- D-pad ----------
+   A WebView does no spatial navigation, so the ring is walked by hand.
+   Focusing an element must never scroll the document sideways: the rails are
+   the only things that scroll horizontally, so their scroll is adjusted
+   directly and the feed is nudged vertically. */
+function dpVis(el){
+  if(!el||el.disabled||el.tabIndex<0)return false;
+  var m=el.closest('.modal');if(m&&!m.classList.contains('on'))return false;
+  var r=el.getBoundingClientRect();if(r.width<6||r.height<6)return false;
+  var cs=getComputedStyle(el);
+  return cs.visibility!=='hidden'&&cs.display!=='none'&&+cs.opacity!==0;
+}
+function dpAll(){
+  /* While the country picker is open the ring must stay inside it; otherwise the
+     remote walks onto the page behind the box and the highlight leaves the box. */
+  var open=$('mod')&&$('mod').classList.contains('on');
+  return [].slice.call(document.querySelectorAll(open?'#mod button,#mod input':
+    '#feed button,#top button,#top input,#top select,#mod button,#mod input,#pl button')).filter(dpVis)}
+function railOf(el){
+  var p=el.parentElement;
+  while(p){var cs=getComputedStyle(p);
+    if(cs.overflowX==='auto'||cs.overflowX==='scroll')return p;
+    p=p.parentElement}
+  return null;
+}
+function dpGo(el){
+  if(!el)return;
+  var p=railOf(el);
+  if(p){
+    var r=el.getBoundingClientRect(),pr=p.getBoundingClientRect();
+    if(r.left<pr.left+8)p.scrollLeft+=(r.left-pr.left)-pr.width*.12;
+    else if(r.right>pr.right-8)p.scrollLeft+=(r.right-pr.right)+pr.width*.12;
+  }
+  try{el.focus({preventScroll:true})}catch(e){try{el.focus()}catch(x){}}
+  var cl=$('cl');
+  if(cl&&cl.contains(el)){
+    var cr=el.getBoundingClientRect(),lr=cl.getBoundingClientRect();
+    if(cr.top<lr.top+4)cl.scrollTop-=(lr.top-cr.top)+8;
+    else if(cr.bottom>lr.bottom-4)cl.scrollTop+=(cr.bottom-lr.bottom)+8;
+  }
+  var f=$('feed');
+  if(f&&f.contains(el)){
+    var er=el.getBoundingClientRect(),fr=f.getBoundingClientRect();
+    if(er.top<fr.top+50)f.scrollTop-=(fr.top-er.top)+70;
+    else if(er.bottom>fr.bottom-50)f.scrollTop+=(er.bottom-fr.bottom)+70;
+  }
+}
+function dpFirst(){return $('feed').querySelector('.tile')||$('feed').querySelector('.btn')}
+function dpPick(dir,from){
+  var c=from.getBoundingClientRect(),cx=c.left+c.width/2,cy=c.top+c.height/2,best=null,bs=1e12;
+  dpAll().forEach(function(el){
+    if(el===from)return;
+    var r=el.getBoundingClientRect(),rx=r.left+r.width/2,ry=r.top+r.height/2,s,ov;
+    if(dir==='U'||dir==='D'){
+      var dy=dir==='D'?ry-cy:cy-ry;
+      if(dy<=Math.max(4,Math.min(c.height,r.height)*.3))return;
+      ov=Math.min(c.right,r.right)-Math.max(c.left,r.left);
+      s=Math.abs(rx-cx)+dy*.7;
+      if(ov<Math.min(c.width,r.width)*.15)s+=2000;
+    }else{
+      var dx=dir==='R'?rx-cx:cx-rx;
+      if(dx<=4)return;
+      ov=Math.min(c.bottom,r.bottom)-Math.max(c.top,r.top);
+      if(ov<Math.min(c.height,r.height)*.3)return;
+      s=Math.abs(ry-cy)+dx*.4;
+    }
+    if(s<bs){bs=s;best=el}
+  });
+  return best;
+}
+document.addEventListener('keydown',function(e){
+  if($('mod')&&$('mod').classList.contains('on')&&(e.key==='Escape'||e.keyCode===4)){e.preventDefault();closeM();return}
+  if(full){
+    var k=e.key,c=e.keyCode;
+    if(k==='ArrowUp'||c===33||c===427){step(-1);showTop();e.preventDefault()}
+    else if(k==='ArrowDown'||c===34||c===428){step(1);showTop();e.preventDefault()}
+    else if(k==='Enter'||k===' '){showTop();ov(view[cur]?view[cur].name:'');e.preventDefault()}
+    else if(k==='ArrowLeft'){V.volume=Math.max(0,V.volume-.1);
+      ov('Volume '+Math.round(V.volume*100)+'%');showTop();e.preventDefault()}
+    else if(k==='ArrowRight'){V.volume=Math.min(1,V.volume+.1);
+      ov('Volume '+Math.round(V.volume*100)+'%');showTop();e.preventDefault()}
+    else if(k==='Escape'||k==='Backspace'){fs(false);e.preventDefault()}
+    return;
+  }
+  var k2=e.key,c2=e.keyCode;
+  var d=k2==='ArrowLeft'?'L':k2==='ArrowRight'?'R':k2==='ArrowUp'?'U':k2==='ArrowDown'?'D':null;
+  if(!d){
+    if((k2==='Enter'||c2===13)&&document.activeElement===$('q')){
+      var f0=dpFirst();if(f0){e.preventDefault();dpGo(f0)}}
+    return}
+  if(e.defaultPrevented||e.altKey||e.ctrlKey||e.metaKey)return;
+  /* A remote key event can arrive with document as its target (nothing focused
+     yet, or the WebView routed it from the activity). Fall back to whatever
+     holds focus instead of throwing on a non-element. */
+  var t=(e.target&&e.target.nodeType===1)?e.target:document.activeElement;
+  if(!t||t.nodeType!==1||t===document.body)return;
+  if(t.tagName==='SELECT')return;
+  if(t.tagName==='INPUT'&&(t.type==='range'||((d==='L'||d==='R')&&t.type!=='checkbox')))return;
+  if(d==='D'&&t.closest('#top')){var f=dpFirst();if(f){e.preventDefault();dpGo(f)}return}
+  var n=dpPick(d,t);
+  if(n){e.preventDefault();dpGo(n)}
+},true);
+
+$('feed').addEventListener('click',function(e){
+  var b=e.target.closest('button');if(!b)return;
+  if(b.id==='gMore'){gridMore();return}
+  if(b.id==='gBack'){
+    var from=GRID?GRID.from:null;
+    renderHome();
+    var t=(from!=null)?document.querySelector('.rh button[data-r="'+from+'"]'):null;
+    dpGo(t||$('feed').querySelector('.tile'));return;
+  }
+  if(b.hasAttribute('data-r')){var ri=+b.getAttribute('data-r');
+    showGrid(rails[ri].t,rails[ri].all,ri);return}
+  if(b.hasAttribute('data-i'))play(+b.getAttribute('data-i'));
+});
+$('feed').addEventListener('scroll',function(){
+  if(MODE!=='grid'||!GRID)return;
+  var f=$('feed');
+  if(GRID.shown<GRID.list.length&&f.scrollTop+f.clientHeight>f.scrollHeight-320)gridMore();
+});
+$('pExit').onclick=function(){fs(false)};
+$('pFs').onclick=function(){try{if(document.fullscreenElement)document.exitFullscreen();
+  else document.documentElement.requestFullscreen()}catch(e){}};
+$('v').onclick=function(){showTop()};
+
+var V=$('v'),hls=null,dashP=null,tries=0;
+function stopHls(){if(hls){try{hls.destroy()}catch(e){}hls=null}
+  if(dashP){try{dashP.reset()}catch(e){}dashP=null}}
+/* ---- Which URL to play ----
+   The direct upstream is always tried first: it is the same link the station publishes,
+   it needs no PC running anywhere, and it starts instantly. My Live TV (server.py) is the
+   safety net underneath - it serves the same three channels at /live/<key> and is where
+   the AuthInfo tokens get refreshed, so a channel whose token expired upstream still
+   plays while the server is running. The relay lives on a PC, so the address has to be
+   reachable: 127.0.0.1 for the same machine, 10.0.2.2 for an Android emulator on that PC
+   (LDPlayer / MEmu map the host loopback there). Set localStorage ip_srv
+   (e.g. "http://192.168.1.10:8899") to use a LAN address. */
+function soProxyUrl(u){
+  if(!SO_HLS_PROXY||!/\.m3u8/i.test(u||''))return u;
+  try{var a=document.createElement('a');a.href=u;
+    return SO_HLS_PROXY+'generic/'+btoa(unescape(encodeURIComponent(u)))+'/index.m3u8'}
+  catch(e){return u}
+}
+function soHlsUrl(x,u){
+  if(!SO_HLS_PROXY||!/\.m3u8/i.test(u||''))return u;
+  return x&&x.px?soHlsUrlKeyed(x.px,u):soProxyUrl(u);
+}
+function soHlsUrlKeyed(key,u){
+  if(!SO_HLS_PROXY||!key||!/\.m3u8/i.test(u||''))return u;
+  try{var a=document.createElement('a');a.href=u;
+    return SO_HLS_PROXY+key+'/'+a.pathname.replace(/^\//,'')+(a.search||'')}
+  catch(e){return u}
+}
+function srcList(x){
+  var ext=/\.mpd(\?|$)/i.test(x.url)?'.mpd':'.m3u8',out=[],b=ls('ip_srv','');
+  out.push({u:soHlsUrl(x,x.url),p:0,drm:x.drm});
+  var prox=soProxyUrl(x.url);
+  if(prox!==x.url&&out[0].u!==prox)out.push({u:prox,p:0,drm:x.drm});
+  if(x.key){
+    if(b){out.push({u:String(b).replace(/\/+$/,'')+'/live/'+x.key+ext,p:1})}
+    else{
+      out.push({u:'http://127.0.0.1:8899/live/'+x.key+ext,p:1});
+      out.push({u:'http://10.0.2.2:8899/live/'+x.key+ext,p:1});
+    }
+  }
+  return out;
+}
+var SRC=[],si=0,srcTok=0,failAt=-1;
+function startSrc(){
+  if(si>=SRC.length){fail();return}
+  var c=SRC[si],u=c.u,tok=++srcTok;
+  stopHls();msg(si?'Connecting… (backup source)':'Connecting…');
+  function go(){
+    if(tok!==srcTok)return;
+    var isH=/\.m3u8?(\?|$)/i.test(u),isD=/\.mpd(\?|$)/i.test(u);
+    /* A plain <video> cannot play DASH, and some free-TV stations (GMA, A2Z) only publish
+       manifest.mpd, so those go through dash.js the same way HLS goes through hls.js. */
+    if(isD){useDash(u,c.drm)}
+    /* HLS always goes through hls.js, even on a WebView that could hand the playlist to
+       the platform player. The platform path plays the origin URL directly, and audio from
+       a cross-origin element cannot be processed — which is exactly why these channels were
+       the quiet ones. hls.js feeds the same element from MSE instead, so the loudness stage
+       is allowed to take it over. If hls.js cannot handle the stream, useHls drops back to
+       the platform player, which is no worse than before. */
+    else if(isH){useHls(u)}
+    else{vFresh();V.src=u;V.play&&V.play().catch(function(){})}
+  }
+  if(!c.p){go();return}
+  /* A relay candidate is only reached once the direct link has already failed, so a short
+     probe here costs nothing in the normal case and saves waiting for dash.js to give up
+     on a server that is not running. */
+  var pr=null;
+  try{pr=fetchTxt(u,2200)}catch(e){}
+  if(!pr){go();return}
+  pr.then(function(t){if(tok!==srcTok)return;
+      if(t&&/(<\?xml|<MPD|#EXTM3U)/i.test(t)){go()}else{si++;startSrc()}},
+    function(){if(tok!==srcTok)return;si++;startSrc()});
+}
+var HLS_SRC=['hls.light.min.js','https://cdn.jsdelivr.net/npm/hls.js@1.5.17/dist/hls.min.js','https://unpkg.com/hls.js@1.5.17/dist/hls.min.js','https://cdnjs.cloudflare.com/ajax/libs/hls.js/1.5.17/hls.min.js'];
+function useHls(u){function go(){if(window.Hls&&Hls.isSupported()){hls=new Hls();hls.loadSource(u);hls.attachMedia(V);
+  /* MSE hands the element a blob source, which is same-origin, so the loudness stage is
+     allowed to take it over. Attached at MANIFEST_PARSED, never before: until then there
+     is nothing readable to boost. */
+  hls.on(Hls.Events.MANIFEST_PARSED,function(){try{window.LsoLoud&&LsoLoud.on(V)}catch(e){}});
+  hls.on(Hls.Events.ERROR,function(e,d){
+    if(!d||!d.fatal)return;
+    /* hls.js gives up on a stream the platform player might still take, so hand this one
+       source to the platform player before skipping it. */
+    if(!V.__lsoNative){V.__lsoNative=1;try{hls.destroy()}catch(x){}hls=null;
+      vFresh();V.src=u;V.play&&V.play().catch(function(){});return}
+    fail()});V.play&&V.play().catch(function(){})}else{vFresh();V.src=u;V.play&&V.play().catch(function(){})}}
+  if(window.Hls)return go();var i=0;
+  (function next(){if(i>=HLS_SRC.length){vFresh();V.src=u;V.play&&V.play().catch(function(){});return}
+    var s=document.createElement('script');s.src=HLS_SRC[i++];s.onload=function(){window.Hls?go():next()};s.onerror=next;document.head.appendChild(s)})()}
+/* One source can report a failure twice (dash.js error + the <video> error), and a
+   second report must not skip the next source as well. */
+function fail(){if(failAt===si)return;failAt=si;
+  if(si+1<SRC.length){si++;startSrc();return}
+  msg('This channel is offline right now. Try another one.','bad')}
+/* dash.js ships with the app so a DASH station still plays with no internet for the CDN;
+   the CDN entries are only a fallback if the local file is missing. */
+var DASH_SRC=['dash.all.min.js','https://cdn.jsdelivr.net/npm/dashjs@4.7.4/dist/dash.all.min.js','https://unpkg.com/dashjs@4.7.4/dist/dash.all.min.js'];
+/* `drm` is the channel's ClearKey pair (kid -> key, hex) when the manifest is encrypted.
+   dash.js decrypts Common-Encryption locally from it, so no licence server is needed;
+   without it the same stream would initialise and then stall on the first encrypted
+   segment, which looks exactly like a dead channel. */
+function useDash(u,drm){
+  function go(){
+    try{
+      if(!window.dashjs){fail();return}
+      dashP=dashjs.MediaPlayer().create();
+      if(drm){try{dashP.setProtectionData({'org.w3.clearkey':{clearkeys:drm}})}catch(e){}}
+      dashP.on('error',function(){fail()},this);
+      dashP.initialize(V,u,true);
+      dashP.on('streamInitialized',function(){try{window.LsoLoud&&LsoLoud.on(V)}catch(e){}},this);
+    }catch(e){fail()}
+  }
+  if(window.dashjs)return go();
+  var i=0;
+  (function next(){if(i>=DASH_SRC.length){fail();return}
+    var s=document.createElement('script');s.src=DASH_SRC[i++];
+    s.onload=function(){window.dashjs?go():next()};s.onerror=next;document.head.appendChild(s)})()}
+/* The video element carries the loudness stage once a channel plays through hls.js.
+   A source that is NOT MSE (a plain .mp4/.ts link) cannot share that element any more:
+   its media is cross-origin, and a boosted element would go silent on it. So the direct
+   path swaps in a clean element and rebinds the three handlers below. */
+function vBind(){
+  V.addEventListener('playing',function(){msg('Playing','ok');setTimeout(function(){if($('msg').textContent==='Playing')msg('')},1500);
+    /* Every source (hls.js, dash.js, plain file) ends up here with the element already
+       running, so this is the one place that can hand it to the loudness stage. The stage
+       itself refuses anything it cannot read, so a plain cross-origin link is untouched. */
+    try{window.LsoLoud&&LsoLoud.on(V)}catch(e){}});
+  V.addEventListener('waiting',function(){msg('Buffering…')});
+  V.addEventListener('error',function(){fail()});
+  V.onclick=function(){showTop()};
+}
+function vFresh(){
+  if(!V||!V.__lsoLoud)return;
+  var nv=document.createElement('video');
+  nv.id='v';nv.autoplay=true;nv.setAttribute('playsinline','');
+  nv.setAttribute('webkit-playsinline','');
+  V.parentNode.replaceChild(nv,V);
+  V=nv;
+  vBind();
+}
+vBind();
+function ov(t){var o=$('ov');o.textContent=t;o.className='ov on';clearTimeout(ovT);ovT=setTimeout(function(){o.classList.remove('on')},3000)}
+// modal
+function paint(){var q=$('cq').value.trim().toLowerCase(),h='';CT.forEach(function(c){if(q&&c[1].toLowerCase().indexOf(q)<0&&c[0].indexOf(q)<0)return;
+  h+='<button type="button" class="cc'+(draft.indexOf(c[0])>=0?' sel':'')+'" data-c="'+c[0]+'">'+flag(c[0])+' '+esc(c[1])+(draft.indexOf(c[0])>=0?CHECK:'')+'</button>'});
+  $('cl').innerHTML=h}
+$('cl').addEventListener('click',function(e){var b=e.target.closest('.cc');if(!b)return;var c=b.getAttribute('data-c'),i=draft.indexOf(c);if(i>=0)draft.splice(i,1);else draft.push(c);var st=$('cl').scrollTop;paint();$('cl').scrollTop=st;var n=$('cl').querySelector('[data-c="'+c+'"]');if(n)n.focus()});
+$('cq').oninput=paint;
+function openM(){draft=sel.slice();$('cq').value='';paint();$('mod').classList.add('on');var f=$('cl').querySelector('.cc');if(f)f.focus()}
+function closeM(){$('mod').classList.remove('on');$('bCty').focus()}
+$('bCty').onclick=openM;$('cAll').onclick=function(){draft=[];paint()};
+$('cOk').onclick=function(){sel=draft.slice();ss('ip_cty',sel);closeM();load()};
+$('bRel').onclick=function(){cache={};load()};
+$('q').oninput=function(){clearTimeout($('q')._t);$('q')._t=setTimeout(apply,450)};
+$('q').addEventListener('keydown',function(e){
+  if(e.key!=='Enter')return;
+  e.preventDefault();clearTimeout($('q')._t);
+  $('q').blur();apply();   /* submitted: now the first result may take focus */
+});$('sCat').onchange=apply;
+/* ---- Search: same pattern as Movie Oke ----------------------------------------- */
+function openSearch(){$('srchBox').classList.add('open')}
+function closeSearch(){if(!$('q').value.trim())$('srchBox').classList.remove('open')}
+$('bSearch').onclick=function(){openSearch();try{$('q').focus()}catch(e){}};
+$('q').addEventListener('blur',function(){setTimeout(function(){
+  if(document.activeElement!==$('q'))closeSearch()},200)});
+$('q').addEventListener('keydown',function(e){var q=$('q');
+  if(e.key==='ArrowRight'&&q.selectionStart===q.value.length){$('sCat').focus();e.preventDefault()}
+  else if(e.key==='ArrowLeft'&&q.selectionStart===0){$('bSearch').focus();e.preventDefault()}
+  else if(e.key==='ArrowUp'||e.key==='Escape'){q.blur();$('bSearch').focus();e.preventDefault()}});
+
+function closeS(){LsoDialog.close()}
+
+window.ipBack=function(){
+  if(LsoDialog.active()){closeS();return true}
+  if($('mod').classList.contains('on')){closeM();return true}
+  if(full){fs(false);return true}
+  if(MODE==='grid'){renderHome();return true}
+  try{if(window.Android&&window.Android.askExit){window.Android.askExit();return true}}catch(e){}
+  return false};
+
+load();setTimeout(function(){try{$('bCty').focus()}catch(e){}},150);
+})();
+</script><script src="loud.js"></script>
+
+
+
+<style id="lso-search-unify">
+/* ---- Search: magnifier button + expanding box (same as Movie Oke) ---------------
+   One round button in the header. OK on it opens the box and focuses it; the
+   Android keyboard then comes up natively. The ring is drawn on the pill with
+   box-shadow so it hugs the rounded corners on every WebView. */
+#top .srch{display:none;align-items:center;gap:.6rem;box-sizing:border-box;
+  background:#ffffff0f;border:1px solid #ffffff22;border-radius:2rem;padding:0 1.1rem;
+  height:2.6rem;width:clamp(10rem,24vw,20rem);flex:0 1 auto;overflow:visible}
+#top .srch.open{display:flex}
+#top .srch svg{width:1.35rem;height:1.35rem;fill:#b8aedb;flex:none}
+#top .srch #q,#top .srch #q:focus,#top .srch #q:focus-visible{
+  flex:1 1 auto;min-width:0;width:auto;height:100%;margin:0;padding:0;order:0;
+  background:transparent!important;border:0!important;border-radius:0!important;
+  outline:0!important;box-shadow:none!important;color:#fff;font-size:1.05rem;
+  -webkit-appearance:none;appearance:none}
+#top .srch #q::placeholder{color:#b8aedb}
+#top .srch:focus-within{border-color:rgba(168,85,247,.85);background:#ffffff1e;
+  box-shadow:0 0 0 .16rem #c4b5fd,0 0 1.1rem #7c3aedaa}
+#top #bSearch:focus,#top #bSearch:focus-visible{background:#ffffff26;outline:0;
+  box-shadow:0 0 0 .18rem #c4b5fd,0 0 1.1rem #7c3aedaa}
+@media (max-width:900px),(orientation:portrait),(max-aspect-ratio:1/1){
+  #top #bSearch{order:3}
+  #top .srch.open{order:5;flex:1 0 100%;width:auto}}
+</style>
+
+<style id="lso-autofit">
+/* ============================================================
+   autofit / auto-align / auto-resize (v4.4.8)
+   Channel rails end on a whole tile, and a rail that still has content
+   off-screen fades its edge instead of slicing the next tile.
+   ============================================================ */
+.sc{gap:var(--gap);scroll-padding-inline:.6rem}
+.sc>.tile{width:calc((100% - 5*var(--gap))/6)}
+@media (max-width:900px){.sc>.tile{width:calc((100% - 4*var(--gap))/5)}}
+@media (max-width:760px){.sc>.tile{width:calc((100% - 3*var(--gap))/4)}}
+@media (max-width:640px){.sc>.tile{width:calc((100% - 2*var(--gap))/3)}}
+@media (max-width:420px){.sc>.tile{width:calc((100% - var(--gap))/2)}}
+.sc.fade{-webkit-mask-image:linear-gradient(90deg,#000 0,#000 calc(100% - 3rem),transparent 100%);
+  mask-image:linear-gradient(90deg,#000 0,#000 calc(100% - 3rem),transparent 100%)}
+.sc.fade.atend{-webkit-mask-image:none!important;mask-image:none!important}
+.sc>*{scroll-margin-inline:.6rem}
+
+/* lso-ui: radius-friendly focus ring - no white, no oversized outline */
+:focus{outline:none!important}
+:focus-visible{box-shadow:0 0 0 2px rgba(168,85,247,.9)}
+button:focus,button:focus-visible,input:focus,input:focus-visible,select:focus,textarea:focus,
+[tabindex]:focus,[tabindex]:focus-visible,.row:focus,.row:focus-visible,.v:focus,.v:focus-visible,
+.pill:focus,.rb:focus,.sh:focus,.chip:focus,.k:focus,.btn:focus,.ib:focus,.yrow:focus,.pc:focus{
+  outline:none!important;box-shadow:0 0 0 2px rgba(168,85,247,.85)}
+.row:focus,.row:focus-visible{box-shadow:inset 0 0 0 2px rgba(168,85,247,.85)}
+</style>
+
+<script id="lso-autofit-js">
+(function(){
+  var t=0;
+  function sync(el){
+    if(!el||!el.classList)return;
+    if(el.scrollWidth-el.clientWidth>2){
+      el.classList.add('fade');
+      if(el.scrollLeft+el.clientWidth>=el.scrollWidth-3){el.classList.add('atend');}
+      else{el.classList.remove('atend');}
+    }else{el.classList.remove('fade');el.classList.remove('atend');}
+  }
+  function all(){var n=document.querySelectorAll('.sc');for(var i=0;i<n.length;i++){sync(n[i]);}}
+  function later(){clearTimeout(t);t=setTimeout(all,180);}
+  document.addEventListener('scroll',function(e){var el=e.target;if(el&&el.classList&&el.classList.contains('sc')){sync(el);}},true);
+  window.addEventListener('resize',later);
+  window.addEventListener('load',later);
+  document.addEventListener('DOMContentLoaded',later);
+  setTimeout(later,400);setTimeout(later,1500);setTimeout(later,4000);
+  try{new MutationObserver(later).observe(document.documentElement,{childList:true,subtree:true});}catch(err){}
+})();
+</script>
+
+<script id="so-dpad">
+/* D-pad spatial navigation: guarantees every visible focusable item is reachable
+   with arrow keys / TV remote, including dynamically rendered posters. */
+(function(){
+  var SEL='button:not([disabled]),a[href],input:not([disabled]),select:not([disabled]),[tabindex]:not([tabindex="-1"])';
+  function vis(el){
+    if(!el||el.offsetParent===null&&getComputedStyle(el).position!=='fixed')return false;
+    var r=el.getBoundingClientRect();
+    return r.width>2&&r.height>2&&getComputedStyle(el).visibility!=='visible'?false:(r.width>2&&r.height>2);
+  }
+  function items(){
+    var all=document.querySelectorAll(SEL),out=[];
+    for(var i=0;i<all.length;i++){var el=all[i];if(vis(el))out.push(el)}
+    return out;
+  }
+  function rect(el){return el.getBoundingClientRect()}
+  function openDialog(){return !!document.querySelector('.modal.on,.lso-dlg.on')}
+  function move(dir){
+    if(openDialog())return;
+    var list=items(),cur=document.activeElement,c=rect(cur),best=null,bs=1e9;
+    for(var i=0;i<list.length;i++){
+      var el=list[i];if(el===cur)continue;
+      var r=rect(el),cx=(r.left+r.right)/2,cy=(r.top+r.bottom)/2,
+          ccx=(c.left+c.right)/2,ccy=(c.top+c.bottom)/2,
+          dx=cx-ccx,dy=cy-ccy,score;
+      if(dir==='right'){if(dx<=4)continue;score=dx+Math.abs(dy)*2.6}
+      else if(dir==='left'){if(dx>=-4)continue;score=-dx+Math.abs(dy)*2.6}
+      else if(dir==='down'){if(dy<=4)continue;score=dy+Math.abs(dx)*2.6}
+      else{if(dy>=-4)continue;score=-dy+Math.abs(dx)*2.6}
+      if(score<bs){bs=score;best=el}
+    }
+    if(best){try{best.focus({preventScroll:true})}catch(e){best.focus()}
+      try{best.scrollIntoView({block:'nearest',inline:'nearest'})}catch(e){} }
+  }
+  document.addEventListener('keydown',function(e){
+    var k=e.key,d=null;
+    if(k==='ArrowRight'||e.keyCode===22)d='right';
+    else if(k==='ArrowLeft'||e.keyCode===21)d='left';
+    else if(k==='ArrowDown'||e.keyCode===20)d='down';
+    else if(k==='ArrowUp'||e.keyCode===19)d='up';
+    if(!d)return;
+    if(openDialog()&&e.keyCode>=19&&e.keyCode<=22)return;
+    var t=e.target;
+    if(t&&(t.tagName==='INPUT'||t.tagName==='TEXTAREA'))return;
+    move(d);e.preventDefault();e.stopPropagation();
+  },true);
+  /* make dynamically rendered posters focusable and ensure a starting focus */
+  function seed(){
+    var list=items();
+    if(!document.activeElement||document.activeElement===document.body){
+      var first=document.querySelector('.tabs .btn.on')||document.querySelector('header button')||list[0];
+      if(first)try{first.focus()}catch(e){}
+    }
+  }
+  seed();setTimeout(seed,700);setTimeout(seed,2200);
+  new MutationObserver(function(){seed()}).observe(document.body,{childList:true,subtree:true});
+})();
+</script>
+
+</body></html>

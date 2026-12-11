@@ -2911,7 +2911,11 @@ function soFsEl(){return document.fullscreenElement||document.webkitFullscreenEl
 function soFsOn(){var v=$('v');return !!soFsEl()||!!(v&&v.webkitPresentationMode==='fullscreen')||!!($('pl')&&$('pl').classList.contains('fsx'))}
 /* A subtitle counts as live once a track is selected and its cues are parsed. */
 function soSubsLive(){return subSel>=0&&cues.length>0}
-function soPmHint(){pmFlash('Fullscreen · subtitles stay on')}
+function soPmHint(){
+  var alone=false;
+  try{alone=!!(navigator.standalone||matchMedia('(display-mode:standalone)').matches||matchMedia('(display-mode:fullscreen)').matches)}catch(e){}
+  pmFlash(alone?'Already full screen · subtitles stay on':'Fullscreen · subtitles stay on');
+}
 function soFsEnter(){
   var el=$('pl'),v=$('v');
   var rq=el&&(el.requestFullscreen||el.webkitRequestFullscreen||el.webkitRequestFullScreen||el.mozRequestFullScreen||el.msRequestFullscreen);

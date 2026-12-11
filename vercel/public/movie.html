@@ -1664,10 +1664,13 @@ function screenKids(items){
     },function(){return null});
   })).then(function(a){return a.filter(Boolean)});
 }
-/* Trending Filipino: pull several pages, keep only recent 2025-2026 releases,
-   drop lessons/quizzes and anything R18 by synopsis, then newest first. */
-function soFilipinoSafe(){
-  var pages=[1,2,3,4].map(function(p){
+/* New movies / series from the Philippines. Replaces the old "Trending" shelves:
+   the upstream trending feed was stale, mixed R18 titles into a family-facing row,
+   and showed non-PH content. Every kept title is verified against /detail for both
+   country (Philippines) and a kid-safe synopsis, then sorted newest first. */
+function soPhilippineNew(){
+  var now=currentYear();
+  var pages=[1,2,3].map(function(p){
     return api('/search?q=Filipino&page='+p+'&per_page=20').catch(function(){return{results:[]}});
   });
   return Promise.all(pages).then(function(ds){
@@ -1675,22 +1678,37 @@ function soFilipinoSafe(){
     ds.forEach(function(d){
       ((d&&Array.isArray(d.results))?d.results:[]).forEach(function(o){
         var x=norm(o),yr=releaseYear(x),g=String(x.genre||'');
-        if(!x.id||seen[x.id]||yr<2025)return;
+        if(!x.id||seen[x.id]||!yr||yr<now-1)return;
         if(/^(math|filipino)$/i.test(g.trim()))return;
         if(/\b(quarter|grade\s*\d+|module|lesson|worksheet|trigonometric)\b/i.test(x.title))return;
-        if(adultGenre(g))return;
+        if(adultGenre(g)||adultItem(x))return;
         seen[x.id]=1;r.push(x);
       })
     });
-    r=r.filter(notPromo).filter(soForeignItem);
-    return screenKids(r).then(function(out){
-      out.sort(function(a,b){return (releaseYear(b)-releaseYear(a))||String(a.title).localeCompare(String(b.title))});
-      return {t:'Trending Filipino',items:out.slice(0,20),all:out.slice(0,60)};
-    },function(){return {t:'Trending Filipino',items:[],all:[]}});
-  },function(){return {t:'Trending Filipino',items:[],all:[]}});
+    r=r.filter(notPromo).filter(soForeignItem).slice(0,40);
+    return Promise.all(r.map(function(x){
+      return api('/detail/'+encodeURIComponent(x.id)).then(function(d){
+        if(!d||!d.title)return null;
+        var country=String(d.country||d.countryName||x.country||'');
+        if(!/philippin/i.test(country))return null;
+        var s=[d.description||'',d.genre||'',d.title||'',d.overview||''].join(' ');
+        if(adultGenre(d.genre)||KID_UNSAFE.test(s))return null;
+        x.country=country;x.genre=d.genre||x.genre;x.description=d.description||'';
+        return x;
+      },function(){return null});
+    })).then(function(out){
+      var a=out.filter(Boolean);
+      a.sort(function(x,y){return (releaseYear(y)-releaseYear(x))||String(x.title).localeCompare(String(y.title))});
+      function row(title,type){
+        var list=a.filter(function(x){return type==='all'||String(x.type||'').toLowerCase()===type});
+        return {t:title,items:list.slice(0,20),all:list.slice(0,60)};
+      }
+      return [row('New Movies (Philippines)','movie'),row('New Series (Philippines)','series')];
+    },function(){return []});
+  },function(){return []});
 }
 function soTrendRows(){
-  var defs=[['Trending K-Drama','Korean drama'],['Trending Anime','Anime']];
+  var defs=[['New K-Drama','Korean drama'],['New Anime','Anime']];
   return Promise.all(defs.map(function(p){
     return api('/search?q='+encodeURIComponent(p[1])+'&page=1&per_page=20').then(function(d){
       var r=[];
@@ -1702,7 +1720,11 @@ function soTrendRows(){
       r.forEach(function(x){if(x.id&&!seen[x.id]){seen[x.id]=1;out.push(x)}});
       return {t:p[0],items:out.slice(0,20),all:out.slice(0,60)};
     },function(){return {t:p[0],items:[],all:[]}});
-  }).concat([soFilipinoSafe()]));
+  }).concat([soPhilippineNew()])).then(function(rows){
+    var out=[];
+    rows.forEach(function(r){if(Array.isArray(r))out=out.concat(r);else if(r)out.push(r)});
+    return out;
+  });
 }
 
 /* OPT 6: walk depth 8→4 */
@@ -1732,7 +1754,7 @@ function load(more){
   if(hm&&!more&&HOME&&Date.now()-homeT<LTTL&&$('home').querySelector('.hsec')&&!$('home').querySelector('.sk')){setMode(true);msg('');renderHome();return}
   loading=true;setMode(hm);
   if(!more){page=1;items=[];$('grid').className='grid';$('grid').innerHTML='';$('more').style.display='none';
-    if(hm){var hc=ls('mv_h2',null);if(hc&&hc.rows&&((hc.hero||[]).length||hc.rows.length)){HOME=hc;renderHome();cached=true}else homeSkel()}
+    if(hm){var hc=ls('mv_h3',null);if(hc&&hc.rows&&((hc.hero||[]).length||hc.rows.length)){HOME=hc;renderHome();cached=true}else homeSkel()}
     else if(!query){var c=ls(CK(),null);if(c)c=c.filter(notPromo);if(c&&c.length){items=c.slice();draw(items.slice(),true);cached=true}}}
   if(!cached&&!more&&!query&&!hm){var sk='';for(var s=0;s<12;s++)sk+='<div class="pc sk"><div class="im"></div><div class="tt"><b>.</b><small>.</small></div></div>';$('grid').innerHTML=sk}
   if(cached)renderContinue();
@@ -1746,7 +1768,7 @@ function load(more){
     if(hm){var H=parseHome(d);
       soTrendRows().then(function(rows){if(my!==rq)return;
         rows.forEach(function(r){if(r.items.length>=3&&!H.rows.some(function(x){return x.t===r.t}))H.rows.unshift(r)});
-        if(H.rows.length||H.hero.length){HOME=H;homeT=Date.now();ss('mv_h2',slimHome(H));hasMore=false;renderHome();msg('');return}
+        if(H.rows.length||H.hero.length){HOME=H;homeT=Date.now();ss('mv_h3',slimHome(H));hasMore=false;renderHome();msg('');return}
         setMode(false);
       });
       return}
@@ -1823,14 +1845,14 @@ var COUNTRIES=['All','United States','Philippines','Korea','China','Japan','Thai
   'France','Germany','Italy','Indonesia','Malaysia','Turkey','Nigeria','Hong Kong','Taiwan','Vietnam','Brazil','Mexico','Canada','Australia'];
 var SORTS=[['Hottest','Hottest'],['ForYou','For you'],['Latest','Latest'],['Newest','Newest'],['Rating','Top rated']];
 var FSTATE={},FCATS={},fbTab=null,_fbarSig='';
-function fDef(){return{genre:'All',country:'All',year:'All',sort:'Hottest',classify:'',cat:''}}
+function fDef(){return{genre:'All',country:'Philippines',year:'All',sort:'Hottest',classify:'',cat:''}}
 function fKey(){return tab+'|'+JSON.stringify(fGet(tab))}
 function fGet(t){t=t||tab;
-  if(!FSTATE[t]){var s=ls('mv_f_'+t,null)||{},d=fDef();
+  if(!FSTATE[t]){var s=ls('mv_f2_'+t,null)||{},d=fDef();
     FSTATE[t]={genre:s.genre||d.genre,country:s.country||d.country,year:s.year||d.year,
       sort:s.sort||d.sort,classify:s.classify||'',cat:s.cat||''}}
   return FSTATE[t]}
-function fSet(t,v){FSTATE[t]=v;ss('mv_f_'+t,v)}
+function fSet(t,v){FSTATE[t]=v;ss('mv_f2_'+t,v)}
 function setSel(id,v){var s=$(id);if(s)s.value=v}
 function fillOpts(id,list,cur,pairs,allLabel){
   var s=$(id);if(!s)return;s.innerHTML='';
@@ -2901,8 +2923,11 @@ function parseHome(d){
     for(var k in n){if(n[k]&&typeof n[k]==='object')sec(n[k],dep+1)}}
   var root=(d&&d.data)||d||{};
   sec(root.operatingList||root,0);
+  /* The upstream "Trending" shelves were stale and mixed in R18 titles. The
+     curated New Movies / New Series rows below replace them. */
+  H.rows=H.rows.filter(function(r){return !/trending/i.test(r.t)});
   if(!H.hero.length&&H.rows.length)H.hero=H.rows[0].items.slice(0,10);
-  if(!H.hero.length&&!H.rows.length){var all=[];walk(d,all,{},0);all=cleanRow(all);if(all.length>=3){H.rows.push({t:'Trending',items:all.slice(0,30)});H.hero=all.slice(0,10)}}
+  if(!H.hero.length&&!H.rows.length){var all=[];walk(d,all,{},0);all=cleanRow(all);if(all.length>=3){H.rows.push({t:'New Movies & Series',items:all.slice(0,30)});H.hero=all.slice(0,10)}}
   return H}
 function slimHome(H){return{hero:H.hero.slice(0,10),rows:H.rows.slice(0,20).map(function(r){return{t:r.t,items:r.items.slice(0,16),all:(r.all||r.items).slice(0,60)}})}}
 /* OPT 2: cheap home signature — avoid JSON.stringify(HOME) */

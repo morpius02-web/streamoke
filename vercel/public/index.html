@@ -36,13 +36,14 @@ addEventListener('keyup',function(e){
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Stream Oke</title>
 <style>
+@import url('https://fonts.googleapis.com/css2?family=Sora:wght@600;700;800&family=DM+Sans:wght@400;500;700&display=swap');
 :root{color-scheme:dark}
 html,body{touch-action:manipulation}
-:root{--bg:#05030c;--panel:#0b0716;--line:#c4b5fd33;--ink:#f5f3ff;--dim:#b9c4e8;--purple:#8b5cf6;--blue:#3b82f6}
+:root{--bg:#070510;--panel:#0d0a1c;--line:#c4b5fd33;--ink:#f5f3ff;--dim:#b9c4e8;--purple:#8b5cf6;--blue:#3b82f6;--gold:#f5b544;--cyan:#48d6e8}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html{font-size:clamp(13px,1.9vh,21px)}
 html,body{height:100%;margin:0;overflow:hidden;background:var(--bg);color:var(--ink)}
-body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;display:flex;flex-direction:column}
+body{font-family:'DM Sans',system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;display:flex;flex-direction:column}
 button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;text-align:left;outline:none}
 svg{display:block;fill:currentColor}
 
@@ -70,9 +71,9 @@ svg{display:block;fill:currentColor}
   -webkit-mask-image:linear-gradient(180deg,#000 0%,transparent 72%);mask-image:linear-gradient(180deg,#000 0%,transparent 72%)}
 
 .so-hero{position:relative;min-height:0;display:flex;flex-direction:column;justify-content:center;padding:.2rem 0}
-.so-hero h1{margin:0;font-size:clamp(2.8rem,8vw,5.4rem);font-weight:800;letter-spacing:-.055em;line-height:.9;max-width:12ch}
-.so-hero p{margin:.75rem 0 0;max-width:34ch;color:var(--dim);font-size:.95rem;line-height:1.5}
-.so-hero .mark{position:absolute;right:0;top:50%;transform:translateY(-50%);width:clamp(7rem,23vw,14rem);height:clamp(7rem,23vw,14rem);opacity:.9;pointer-events:none}
+.so-hero h1{margin:0;font-family:'Sora',system-ui,sans-serif;font-size:clamp(2.5rem,7vw,4.8rem);font-weight:800;letter-spacing:-.05em;line-height:.98;max-width:15ch}
+.so-hero .so-lede{margin:.8rem 0 0;max-width:38ch;color:var(--dim);font-size:.95rem;line-height:1.55}
+.so-hero .mark{position:absolute;right:0;top:48%;transform:translateY(-50%);width:clamp(8rem,26vw,15rem);height:auto;opacity:.95;pointer-events:none}
 
 .so-rail{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;gap:.65rem;min-height:0;width:100%}
 .so-card{position:relative;min-height:0;overflow:hidden;border-radius:1rem;border:1px solid var(--line);background:var(--panel);
@@ -98,9 +99,10 @@ svg{display:block;fill:currentColor}
   .so-brand{font-size:1rem}
   .so-end{display:none}
   .so-stage{padding:0 1rem max(.8rem,env(safe-area-inset-bottom));gap:.55rem}
-  .so-hero h1{font-size:clamp(2.4rem,11vw,3.4rem)}
-  .so-hero p{font-size:.82rem;max-width:30ch;margin-top:.55rem}
-  .so-hero .mark{width:7.5rem;height:7.5rem;right:-1rem;opacity:.55}
+  .so-stage{grid-template-rows:minmax(0,.72fr) minmax(0,1.28fr)}
+  .so-hero h1{font-size:clamp(2rem,8vw,2.6rem);max-width:18ch}
+  .so-hero .so-lede{font-size:.82rem;max-width:30ch;margin-top:.55rem}
+  .so-hero .mark{width:6.5rem;height:auto;right:-.5rem;opacity:.5}
   .so-rail{gap:.55rem}
   .so-card .meta{left:.85rem;right:.85rem;bottom:.75rem}
   .so-card .meta b{font-size:1.05rem}
@@ -117,7 +119,7 @@ svg{display:block;fill:currentColor}
     padding:0 max(.9rem,env(safe-area-inset-right)) max(.55rem,env(safe-area-inset-bottom)) max(.9rem,env(safe-area-inset-left))}
   .so-hero{padding:0;justify-content:center}
   .so-hero h1{font-size:clamp(1.8rem,5vw,3rem);max-width:11ch;line-height:.92}
-  .so-hero p{font-size:.68rem;max-width:24ch;margin-top:.3rem;line-height:1.4}
+  .so-hero .so-lede{font-size:.68rem;max-width:24ch;margin-top:.3rem;line-height:1.4}
   .so-hero .mark{width:clamp(3.5rem,12vh,6rem);height:clamp(3.5rem,12vh,6rem);right:.2rem;top:22%;opacity:.5}
   .so-rail{grid-template-columns:1fr 1fr;grid-template-rows:54% 46%;gap:.5rem}
   .so-card.feature{grid-column:1/-1}
@@ -131,10 +133,32 @@ svg{display:block;fill:currentColor}
 @media (prefers-reduced-motion:reduce){.so-card{transition:none}}
 
 
-.so-dl{display:inline-flex;align-items:center;gap:.45rem;margin-top:.9rem;padding:.55rem .95rem;border-radius:999px;border:1px solid var(--line);background:#ffffff0d;color:var(--ink);font-size:.78rem;font-weight:700;text-decoration:none;transition:border-color .18s,background .18s,transform .18s}
-.so-dl svg{width:1rem;height:1rem;color:var(--blue)}
-.so-dl:hover,.so-dl:focus{border-color:var(--blue);background:#3b82f622;transform:translateY(-1px)}
-.so-dl:focus-visible{outline:0;box-shadow:0 0 0 .15rem #7dd3fc,0 0 0 .32rem #4c1d95}
+.so-install{display:flex;flex-wrap:wrap;gap:.55rem;margin-top:1.05rem}
+.so-btn{display:inline-flex;align-items:center;gap:.55rem;min-height:2.9rem;padding:.6rem .95rem;border-radius:.85rem;
+  border:1px solid var(--line);background:#ffffff0d;color:var(--ink);text-decoration:none;font-weight:700;
+  transition:border-color .18s,background .18s,transform .18s}
+.so-btn svg{width:1.1rem;height:1.1rem;flex:none;color:var(--cyan)}
+.so-btn span{font-size:.82rem;line-height:1.1}
+.so-btn small{display:block;font-size:.6rem;font-weight:500;color:var(--dim);letter-spacing:.02em;margin-top:.1rem}
+.so-btn:hover,.so-btn:focus{border-color:var(--cyan);background:#48d6e81a;transform:translateY(-1px)}
+.so-btn:focus-visible{outline:0;box-shadow:0 0 0 .15rem #7dd3fc,0 0 0 .32rem #4c1d95}
+.so-btn.primary{border-color:transparent;background:linear-gradient(135deg,#3b82f6,#8b5cf6)}
+.so-btn.primary small{color:#e8e4ff}
+.so-btn.primary:hover,.so-btn.primary:focus{background:linear-gradient(135deg,#48d6e8,#a78bfa)}
+body.so-platform-android .so-btn-ios,body.so-platform-ios .so-btn-android{display:none}
+@media (orientation:portrait),(max-width:760px){
+  .so-install{margin-top:.55rem;gap:.45rem}
+  .so-btn{min-height:2.5rem;padding:.5rem .75rem}
+  .so-btn span{font-size:.74rem}
+  .so-btn small{font-size:.55rem}
+}
+@media (orientation:landscape){
+  .so-install{margin-top:.45rem;gap:.35rem}
+  .so-btn{min-height:2.1rem;padding:.35rem .55rem;border-radius:.55rem}
+  .so-btn svg{width:.9rem;height:.9rem}
+  .so-btn span{font-size:.62rem}
+  .so-btn small{font-size:.5rem}
+}
 
 .so-end{margin-left:.5rem}
 .so-support{display:inline-flex;align-items:center;gap:.4rem;padding:.44rem .8rem;border-radius:999px;border:1px solid var(--line);background:#ffffff0d;color:var(--ink);font-size:.72rem;font-weight:700;flex:none}
@@ -703,23 +727,35 @@ textarea:focus,textarea:focus-visible,[role=button]:focus,[role=button]:focus-vi
 
 </head><body>
 <header class="so-head">
-  <div class="so-brand"><span class="r">STREAM</span><span class="t">OKE</span><span class="o">watch anything</span></div>
-  <span class="so-end">Phone · Tablet · TV</span>
+  <div class="so-brand"><span class="r">STREAM</span><span class="t">OKE</span><span class="o">made for Pinoy screens</span></div>
+  <button class="so-support" id="bSupport" type="button" aria-label="Support Stream Oke">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7.5-4.7-9.6-9.2C.8 8.2 2.5 4.5 6.1 4.5c2.1 0 3.6 1.1 4.4 2.5.8-1.4 2.3-2.5 4.4-2.5 3.6 0 5.3 3.7 3.7 7.3C19.5 16.3 12 21 12 21z"/></svg>
+    <span>Support</span>
+  </button>
+  <span class="so-end">Phone, tablet, TV</span>
   </header>
 <div class="so-stage">
   <section class="so-hero">
-    <h1>Pick a screen.</h1>
-    <p>Live TV, movies and anime. One place, three ways in.</p>
-    <a class="so-dl" href="StreamOke.apk" download>
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v10.17l3.59-3.58L17 11l-5 5-5-5 1.41-1.41L11 13.17V3zM5 18h14v2H5z"/></svg>
-      <span>Download APK</span>
-    </a>
+    <h1>Pinoy entertainment,<br>one screen.</h1>
+    <p class="so-lede">Live channels, new Philippine movies and series, and full songs. Free to use, no sign-in.</p>
+    <div class="so-install">
+      <a class="so-btn android primary" id="aAndroid" href="StreamOke.apk" download>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v10.17l3.59-3.58L17 11l-5 5-5-5 1.41-1.41L11 13.17V3zM5 18h14v2H5z"/></svg>
+        <span>Download app<small>Android</small></span>
+      </a>
+      <button class="so-btn ios" id="bIOS" type="button">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 5 7v10l7 5 7-5V7zM5 7l7 5 7-5M12 12v10" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
+        <span>Save as web app<small>iPhone / iPad</small></span>
+      </button>
+    </div>
 
-    <svg class="mark" viewBox="0 0 200 200" aria-hidden="true">
-      <circle cx="100" cy="100" r="78" fill="none" stroke="#8b5cf6" stroke-width="2" opacity=".55"/>
-      <circle cx="100" cy="100" r="60" fill="none" stroke="#3b82f6" stroke-width="3" stroke-dasharray="120 42" transform="rotate(-28 100 100)" opacity=".8"/>
-      <circle cx="100" cy="100" r="40" fill="none" stroke="#c4b5fd" stroke-width="1.5" opacity=".45"/>
-      <path d="M84 68 L136 100 L84 132 Z" fill="#f5f3ff" opacity=".92"/>
+    <svg class="mark" viewBox="0 0 240 200" aria-hidden="true">
+      <rect x="18" y="44" width="150" height="104" rx="14" fill="#0b1a2e" stroke="#48d6e8" stroke-width="2" opacity=".75"/>
+      <rect x="46" y="30" width="150" height="104" rx="14" fill="#180b33" stroke="#a78bfa" stroke-width="2" opacity=".85"/>
+      <rect x="74" y="16" width="150" height="104" rx="14" fill="#0b0716" stroke="#f5b544" stroke-width="2"/>
+      <circle cx="178" cy="46" r="9" fill="#f5b544"/>
+      <path d="M92 88l30-34 22 24 18-18 30 34z" fill="#f5b544" opacity=".85"/>
+      <g fill="#48d6e8" opacity=".8"><rect x="92" y="100" width="86" height="5" rx="2.5"/><rect x="92" y="112" width="56" height="5" rx="2.5"/></g>
     </svg>
   </section>
 
@@ -749,8 +785,8 @@ textarea:focus,textarea:focus-visible,[role=button]:focus,[role=button]:focus-vi
         <text x="655" y="106" font-size="24" font-family="Inter, sans-serif" font-weight="700" fill="#f5f3ff" letter-spacing="3">LIVE</text>
       </svg></span>
       <span class="wash"></span>
-      <span class="tag">Live now</span>
-      <span class="meta"><b>IPTV Oke</b><small>Channels, always on</small></span>
+      <span class="tag">Live channels</span>
+      <span class="meta"><b>IPTV Oke</b><small>GMA, A2Z, Cinemo and more</small></span>
     </button>
 
     <button class="so-card" id="bMovie" type="button" style="--accent:#8b5cf6">
@@ -772,8 +808,8 @@ textarea:focus,textarea:focus-visible,[role=button]:focus,[role=button]:focus-vi
         </g>
       </svg></span>
       <span class="wash"></span>
-      <span class="tag">On demand</span>
-      <span class="meta"><b>Movie Oke</b><small>Films and series</small></span>
+      <span class="tag">New releases</span>
+      <span class="meta"><b>Movie Oke</b><small>New PH movies and series</small></span>
     </button>
 
     <button class="so-card" id="bMusic" type="button" style="--accent:#22d3ee">
@@ -793,8 +829,8 @@ textarea:focus,textarea:focus-visible,[role=button]:focus,[role=button]:focus-vi
         <path d="M258 72v92a30 30 0 1 1-22-29V96l92-20v88a30 30 0 1 1-22-29V46z" fill="#f0fdfa" opacity=".95"/>
       </svg></span>
       <span class="wash"></span>
-      <span class="tag">Music</span>
-      <span class="meta"><b>Music Oke</b><small>Full songs, your way</small></span>
+      <span class="tag">Full songs</span>
+      <span class="meta"><b>Music Oke</b><small>No previews. No sign-in.</small></span>
     </button>
   </main>
 </div>
@@ -803,12 +839,53 @@ textarea:focus,textarea:focus-visible,[role=button]:focus,[role=button]:focus-vi
 function $(i){return document.getElementById(i)}
 function go(w){try{Android.open(w)}catch(e){}}
 function close(){try{Android.close()}catch(e){}}
+/* Device-aware install actions. Desktop shows both; phone/tablet sees only the
+   action that actually works on that platform. */
+var UA=navigator.userAgent;
+var iOS=/iP(hone|ad|od)/.test(UA)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+var android=/Android/i.test(UA);
+if(iOS)document.body.classList.add('so-platform-ios');
+else if(android)document.body.classList.add('so-platform-android');
+function iosHelp(){
+  LsoDialog.show({
+    icon:'+',
+    title:'Save Stream Oke to your Home Screen',
+    html:'<p>Open this page in <b>Safari</b>, tap <b>Share</b> at the bottom of the screen, then choose <b>Add to Home Screen</b>.</p>'
+      +'<p>It opens full screen like an app, with no browser bar.</p>',
+    buttons:[{label:'Got it',value:true,primary:true}],
+    onClose:function(){try{$('bIptv').focus()}catch(e){}}
+  });
+}
+$('bIOS').onclick=iosHelp;
 $('bIptv').onclick=function(){go('iptv')};
 $('bMovie').onclick=function(){go('movie')};
 $('bMusic').onclick=function(){try{Android.music()}catch(e){location.href='music.html'}};
 function closeS(){LsoDialog.close()}
 window.stBack=function(){if(LsoDialog.active()){closeS();return true}return false};
 $('bIptv').focus();
+/* Welcome card: shown once per browser, and always available from the Support
+   button in the header. The QR is the owner's own donation code. */
+var WELCOME_KEY='so_welcome_v1';
+function welcome(){
+  var html='<p>Welcome to <b>Stream Oke</b>! Live TV, movies and music — free for everyone.</p>'
+    +'<p>If the app helps you, you can support it with a small donation. Scan the QR below with your payment app.</p>'
+    +'<img class="lso-dlg-media" src="donation_qr.png" alt="Donation QR code">'
+    +'<p>Salamat! Your support keeps Stream Oke free and updated.</p>';
+  LsoDialog.show({
+    icon:'♥',
+    title:'Welcome to Stream Oke',
+    html:html,
+    buttons:[{label:'Continue',value:true,primary:true}],
+    onClose:function(){
+      try{localStorage.setItem(WELCOME_KEY,'1')}catch(e){}
+      try{$('bIptv').focus()}catch(e){}
+    }
+  });
+}
+$('bSupport').onclick=welcome;
+var seenWelcome=false;
+try{seenWelcome=localStorage.getItem(WELCOME_KEY)==='1'}catch(e){}
+if(!seenWelcome)setTimeout(welcome,400);
 var tiles=[$('bIptv'),$('bMovie'),$('bMusic')];
 document.addEventListener('keydown',function(e){
   var k=e.key,a=document.activeElement,i=tiles.indexOf(a);

@@ -1290,9 +1290,9 @@ def fallback(full_path: str, request: Request):
     norm = os.path.normpath(rel).replace("\\", "/").lstrip("/")
     if norm == "version.json":
         return JSONResponse({
-            "version": "1.0",
+            "version": "1.0.1",
             "apk": "https://streamoke.vercel.app/StreamOke.apk",
-            "notes": "Built-in Music Oke, version 1.0",
+            "notes": "Test update banner",
         }, headers=CORS)
     if not norm.startswith(".."):
         candidate = os.path.join(PUBLIC, norm)

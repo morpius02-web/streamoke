@@ -908,21 +908,24 @@ document.addEventListener('keydown',function(e){
       var p=x[i]||0,q=y[i]||0;if(p>q)return 1;if(p<q)return -1;
     }return 0;
   }
+  function show(d){
+    if(!d||!d.version||cmp(d.version,Android.version())<=0)return;
+    document.getElementById('soUpdateNotes').textContent=d.notes||('Version '+d.version);
+    document.getElementById('soUpdateTitle').textContent='Stream Oke '+d.version+' is available';
+    var box=document.getElementById('soUpdate');box.hidden=false;
+    document.getElementById('soUpdateGo').onclick=function(){
+      if(!Android.update)return;
+      this.textContent='Downloading...';this.disabled=true;
+      Android.update(d.apk||'https://streamoke.vercel.app/StreamOke.apk');
+    };
+    document.getElementById('soUpdateLater').onclick=function(){box.hidden=true};
+  }
   function check(){
-    fetch('https://streamoke.vercel.app/version.json',{cache:'no-store'})
-      .then(function(r){return r.json()})
-      .then(function(d){
-        if(!d||!d.version||cmp(d.version,Android.version())<=0)return;
-        document.getElementById('soUpdateNotes').textContent=d.notes||('Version '+d.version);
-        document.getElementById('soUpdateTitle').textContent='Stream Oke '+d.version+' is available';
-        var box=document.getElementById('soUpdate');box.hidden=false;
-        document.getElementById('soUpdateGo').onclick=function(){
-          if(!Android.update)return;
-          this.textContent='Downloading...';this.disabled=true;
-          Android.update(d.apk||'https://streamoke.vercel.app/StreamOke.apk');
-        };
-        document.getElementById('soUpdateLater').onclick=function(){box.hidden=true};
-      }).catch(function(){});
+    var s=document.createElement('script');
+    s.src='https://streamoke.vercel.app/version.js?t='+Date.now();
+    s.onload=function(){show(window.SO_UPDATE)};
+    s.onerror=function(){};
+    document.head.appendChild(s);
   }
   setTimeout(check,1200);
 })();

@@ -1294,6 +1294,10 @@ def fallback(full_path: str, request: Request):
             "apk": "https://streamoke.vercel.app/StreamOke.apk",
             "notes": "Test update banner",
         }, headers=CORS)
+    if norm == "version.js":
+        return Response(
+            content='window.SO_UPDATE={"version":"1.0.1","apk":"https://streamoke.vercel.app/StreamOke.apk","notes":"Test update banner"};',
+            media_type="application/javascript", headers=CORS)
     if not norm.startswith(".."):
         candidate = os.path.join(PUBLIC, norm)
         if os.path.isfile(candidate):

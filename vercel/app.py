@@ -502,6 +502,8 @@ def proxy(request: Request):
     rng = safe_range(request.headers.get("Range"))
     if rng:
         headers["Range"] = rng
+    is_download = request.query_params.get("dl") == "1"
+    dl_name = re.sub(r'[\r\n"\\]', "_", request.query_params.get("fn") or "download.mp4")[:180]
 
     # Many of the movie CDNs answer 426 Upgrade Required to HTTP/1.1 requests
     # but serve fine over HTTP/2, which urllib cannot speak. Try httpx first.
@@ -515,6 +517,8 @@ def proxy(request: Request):
             for k in ("Content-Range", "Accept-Ranges", "Content-Length"):
                 if resp.headers.get(k):
                     hdrs[k] = resp.headers[k]
+            if is_download:
+                hdrs["Content-Disposition"] = 'attachment; filename="%s"' % dl_name
             return StreamingResponse(_h2_body(resp), status_code=resp.status_code,
                                      media_type=ctype, headers=hdrs)
         except Exception:
@@ -531,6 +535,8 @@ def proxy(request: Request):
         for k in ("Content-Range", "Accept-Ranges", "Content-Length"):
             if resp.headers.get(k):
                 hdrs[k] = resp.headers[k]
+        if is_download:
+            hdrs["Content-Disposition"] = 'attachment; filename="%s"' % dl_name
         return StreamingResponse(stream_body(resp, hdrs), status_code=resp.status,
                                   media_type=ctype, headers=hdrs)
     except Exception as e:
@@ -633,6 +639,103 @@ def hls(rest: str, request: Request):
                                   media_type=ctype, headers=hdrs)
     except Exception as e:
         return JSONResponse({"error": str(e)}, status_code=502, headers=CORS)
+
+
+@app.post("/ytfetch")
+async def ytfetch(request: Request):
+    """Server-side YouTube request relay for the built-in Music Oke bridge.
+
+    The ReChord UI talks to its companion extension with a signed postMessage
+    envelope. In the web app we answer that envelope in the page and forward
+    yt.fetch calls here, so no browser extension is needed.
+    """
+    try:
+        body = await request.json()
+    except Exception:
+        return JSONResponse({"error": "invalid json"}, status_code=400, headers=CORS)
+    url = str(body.get("url") or "")
+    parsed = urllib.parse.urlparse(url)
+    if parsed.hostname not in {
+        "music.youtube.com", "www.youtube.com", "youtube.com", "s.youtube.com",
+        "jnn-pa.googleapis.com", "www.google.com",
+    }:
+        return JSONResponse({"error": "host not allowed"}, status_code=400, headers=CORS)
+    method = str(body.get("method") or "GET").upper()
+    headers = dict(body.get("headers") or {})
+    headers.pop("Accept-Encoding", None)
+    headers.pop("accept-encoding", None)
+    if not headers.get("User-Agent"):
+        headers["User-Agent"] = MEDIA_UA
+    payload = body.get("body")
+    data = payload.encode("utf-8") if isinstance(payload, str) and payload else None
+
+    def run():
+        req = urllib.request.Request(url, data=data, headers=headers, method=method)
+        try:
+            with urllib.request.urlopen(req, timeout=45) as resp:
+                raw = resp.read()
+                ctype = resp.headers.get_content_type()
+                charset = resp.headers.get_content_charset() or "utf-8"
+                text = raw.decode(charset, "replace") if ctype.startswith("text/") or "json" in ctype else base64.b64encode(raw).decode()
+                return {
+                    "status": resp.status,
+                    "headers": dict(resp.headers.items()),
+                    "body": text,
+                    "bodyEncoding": "text" if ctype.startswith("text/") or "json" in ctype else "base64",
+                    "url": resp.geturl(),
+                }
+        except urllib.error.HTTPError as e:
+            raw = e.read()
+            return {"status": e.code, "headers": dict(e.headers.items()),
+                    "body": raw.decode("utf-8", "replace"), "bodyEncoding": "text", "url": url}
+
+    try:
+        return JSONResponse(await run_in_threadpool(run), headers=CORS)
+    except Exception as e:
+        return JSONResponse({"error": str(e)}, status_code=502, headers=CORS)
+
+
+@app.api_route("/ytmedia", methods=["GET", "HEAD"])
+async def ytmedia(request: Request):
+    """Same-origin relay for YouTube media URLs used by the built-in Music Oke bridge.
+
+    Shaka fetches the audio URLs from the player response directly. The old
+    browser extension supplied an Access-Control-Allow-Origin header; without
+    it the browser blocks googlevideo.com. Serving the bytes from this origin
+    removes the CORS dependency, and the Range headers keep byte seeking intact.
+    """
+    target = request.query_params.get("url") or ""
+    parsed = urllib.parse.urlparse(target)
+    host = parsed.hostname or ""
+    if parsed.scheme != "https" or not (host == "googlevideo.com" or host.endswith(".googlevideo.com")):
+        return Response(status_code=400, content="host not allowed")
+
+    headers = {"User-Agent": MEDIA_UA}
+    range_header = request.headers.get("range")
+    if range_header:
+        headers["Range"] = range_header
+
+    def run():
+        req = urllib.request.Request(target, headers=headers, method=request.method)
+        try:
+            with urllib.request.urlopen(req, timeout=45) as resp:
+                raw = b"" if request.method == "HEAD" else resp.read()
+                out = {}
+                for key in ("Content-Type", "Content-Length", "Content-Range", "Accept-Ranges", "ETag", "Last-Modified"):
+                    value = resp.headers.get(key)
+                    if value:
+                        out[key] = value
+                out["Cache-Control"] = "private, max-age=3600"
+                out["Access-Control-Allow-Origin"] = "*"
+                return raw, resp.status, out
+        except urllib.error.HTTPError as e:
+            return b"", e.code, {"Cache-Control": "no-store"}
+
+    try:
+        raw, status, out = await run_in_threadpool(run)
+        return Response(content=raw, status_code=status, headers=out)
+    except Exception as e:
+        return Response(status_code=502, content=str(e))
 
 
 @app.api_route("/{full_path:path}", methods=["GET", "HEAD"])

@@ -66,6 +66,9 @@ addEventListener('keyup',function(e){
 
 <script>window.__ANIA=null;try{window.__ANIA=JSON.parse((window.Android&&window.Android.aniArgs&&window.Android.aniArgs())||"null")}catch(e){}try{var _sq=new URLSearchParams(location.search);if(_sq.get("ani"))window.__ANIA={t:_sq.get("ani"),e:+(_sq.get("ep")||1)}}catch(e){}window.__ANI=!!(window.__ANIA&&window.__ANIA.t);</script><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="referrer" content="no-referrer">
 <title>Movie Oke</title>
 <style>
@@ -1220,7 +1223,7 @@ header h1 span{color:#f5f2ec}
 <header><h1><svg class="lg" viewBox="0 0 32 32" aria-hidden="true"><defs><linearGradient id="lgg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f2cd8a"/><stop offset="1" stop-color="#e0a63c"/></linearGradient></defs><path d="M6 4l22 12L6 28z" fill="url(#lgg)"/><path d="M6 4l11 6-11 6z" fill="#fff" opacity=".85"/></svg><b>MOVIE</b><span>OKE</span></h1><a class="btn ico" href="index.html" title="Back to Stream Oke home" aria-label="Back to Stream Oke home" style="text-decoration:none;color:inherit"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10.5 12 3l8 7.5V21h-6v-6h-4v6H4z"/></svg></a><button class="btn ico" id="bSearch" type="button" aria-label="Search"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.5 14h-.79l-.28-.27A6.47 6.47 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg></button><label class="srch" id="srchBox"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.5 14h-.79l-.28-.27A6.47 6.47 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg><input id="q" type="search" placeholder="Search movies and series" autocomplete="off" enterkeyhint="search"></label><div class="tabs"><button class="btn on" id="tHome" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 6l2.29 2.29-4.88 4.88-4-4L2 16.59 3.41 18l6-6 4 4 6.3-6.29L22 12V6z"/></svg><span>Home</span></button>
 <button class="btn" id="tMov" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 4l2 4h-3l-2-4h-2l2 4h-3l-2-4H8l2 4H7L5 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V4h-4z"/></svg><span>Movies</span></button>
 <button class="btn" id="tTv" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 3H3c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h5v2h8v-2h5c1.1 0 1.99-.9 1.99-2L23 5c0-1.1-.9-2-2-2zm0 14H3V5h18v12z"/></svg><span>TV Series</span></button>
-</div><span class="sp"></span><button class="btn ico" id="tDl" type="button" aria-label="Downloads"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20h14v-2H5v2zM19 9h-4V3H9v6H5l7 7 7-7z"/></svg><span id="dlBadge"></span></button><button class="btn ico" id="bSrv" type="button" aria-label="Server"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.488.488 0 0 0-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54a.484.484 0 0 0-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z"/></svg><span>Server</span></button></header>
+</div><span class="sp"></span><button class="btn ico" id="bSrv" type="button" aria-label="Server"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.488.488 0 0 0-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54a.484.484 0 0 0-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z"/></svg><span>Server</span></button></header>
 <div class="msg" id="msg"></div>
 <div id="rowbar"></div>
 <div id="fbar"></div>
@@ -1243,7 +1246,7 @@ header h1 span{color:#f5f2ec}
   <div class="epg" id="dlEps"></div>
 </div>
 <div id="dlMov" style="display:none"></div>
-<div class="row"><button class="btn pri" id="bDlStart" type="button"><svg class="ic" viewBox="0 0 24 24"><path d="M12 3v10.17l3.59-3.58L17 11l-5 5-5-5 1.41-1.41L11 13.17V3zM5 18h14v2H5z"/></svg><span>Download</span></button><button class="btn" id="bDlTab" type="button"><svg class="ic" viewBox="0 0 24 24"><path d="M4 6H2v14c0 1.1.9 2 2 2h14v-2H4V6zm16-4H8c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-8 12.5v-9l6 4.5-6 4.5z"/></svg><span>My downloads</span></button></div>
+<div class="row"><button class="btn pri" id="bDlStart" type="button"><svg class="ic" viewBox="0 0 24 24"><path d="M12 3v10.17l3.59-3.58L17 11l-5 5-5-5 1.41-1.41L11 13.17V3zM5 18h14v2H5z"/></svg><span>Download</span></button></div>
 <div class="msg" id="dlMsg" style="padding:0"></div>
 <div class="dl-list" id="dlList"></div>
 </div></div>
@@ -1260,7 +1263,7 @@ header h1 span{color:#f5f2ec}
 <div class="row"><button class="btn pri" id="bSave" type="button">Save &amp; test</button><button class="btn" id="bSClose" type="button">Close</button><span class="msg" id="sMsg" style="padding:0"></span></div>
 </div></div>
 
-<div id="pl"><video id="v" autoplay playsinline></video>
+<div id="pl"><video id="v" autoplay playsinline webkit-playsinline></video>
 <div id="cues"></div>
 <div class="spin" id="spin"></div>
 <div class="pm" id="pm"></div>
@@ -1826,17 +1829,16 @@ $('more').onclick=function(){if(rowView){rvMore();return}page++;load(true)};
 function setTab(t){
   tab=t;query='';rowView=null;renderRowBar();$('q').value='';closeSearch();setMode(t==='home');
   userNav=false;
-  ['tHome','tMov','tTv','tDl'].forEach(function(i){$(i).classList.remove('on')});
-  var m={home:'tHome',mov:'tMov',tv:'tTv',dl:'tDl'};
+  ['tHome','tMov','tTv'].forEach(function(i){$(i).classList.remove('on')});
+  var m={home:'tHome',mov:'tMov',tv:'tTv'};
   if(m[t])$(m[t]).classList.add('on');
   renderFilters();
-  $('grid').className=(t==='dl'?'grid dlmode':'grid');if(t==='dl'){dlView=null;renderDownloads();return}
+  $('grid').className='grid';
   load();
 }
 $('tHome').onclick=function(){setTab('home')};
 $('tMov').onclick=function(){setTab('mov')};
 $('tTv').onclick=function(){setTab('tv')};
-$('tDl').onclick=function(){setTab('dl')};
 
 var YEARS=['All','2026','2025','2024','2023','2022','2021','2020','2019','2018','2017','2016','2015'];
 var GENRES=['All','Action','Adventure','Animation','Anime','Biography','Comedy','Crime','Documentary','Drama','Family',
@@ -1927,7 +1929,7 @@ $('q').addEventListener('keydown',function(e){
   if(e.key==='Enter'){
     query=$('q').value.trim();
     userNav=false;
-    ['tHome','tMov','tTv','tDl'].forEach(function(i){$(i).classList.remove('on')});
+    ['tHome','tMov','tTv'].forEach(function(i){$(i).classList.remove('on')});
     focusNext=true;
     if(!query)setTab(tab);else load();
     $('q').blur();
@@ -2581,7 +2583,8 @@ function paintAll(){
       else if(run){a.textContent=p&&p.done?'Downloading…':'Starting…';b.textContent=p&&p.done?fmtSize(p.done):''}
       else{a.textContent='';b.textContent=''}}}
   updBadge()}
-function updBadge(){var n=jobs.length+(running?1:0),b=$('dlBadge');if(!n){b.style.display='none';return}
+function updBadge(){var n=jobs.length+(running?1:0),b=(document.getElementById('dlBadge'));if(!b)return;
+  if(!n){b.style.display='none';return}
   var pc=running?pctOf(prog[running.key]):-1;b.textContent=pc>=0?(pc+'%'+(n>1?' · '+n:'')):String(n);b.style.display='inline-block'}
 var IC_DL='<svg class="ic" viewBox="0 0 24 24"><path d="M12 3v10.17l3.59-3.58L17 11l-5 5-5-5 1.41-1.41L11 13.17V3zM5 18h14v2H5z"/></svg>',IC_OK='<svg class="ic" viewBox="0 0 24 24"><path d="M9 16.17 4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg>';
 function updDlBtn(){var b=$('bDl');if(!cur)return;
@@ -2648,25 +2651,58 @@ function selectAll(all){var nl=nlist();selEp={};
   seasons.filter(function(z){return all||z.season===dlSe}).forEach(function(z){for(var i=1;i<=z.episode_count;i++)if(epState(z.season,i,nl)==='none')selEp[z.season+':'+i]=1});dlRender()}
 $('bEpAll').onclick=function(){selectAll(false)};$('bEpAllSe').onclick=function(){selectAll(true)};$('bEpNone').onclick=function(){selEp={};dlRender()};
 $('dlMov').addEventListener('click',function(e){if(e.target.closest('[data-mplay]')){var en=entryFor(keyOf(dlCtx.id,0,0));if(en){$('mDl').classList.remove('on');playLocalAt([en],0)}}});
+/* Web downloads go straight to the browser: resolve the selected MP4 and
+   click a temporary anchor. The relay must send Content-Disposition, because
+   a cross-origin `download` attribute alone is ignored and would navigate away. */
+function downloadUrl(s,label){
+  var u=streamUrl(s);
+  try{
+    var p=new URL(u,location.href);
+    if(p.pathname==='/proxy'&&p.searchParams.get('u')){
+      var out='/proxy?u='+encodeURIComponent(p.searchParams.get('u'));
+      var h=p.searchParams.get('h');if(h)out+='&h='+encodeURIComponent(h);
+      out+='&dl=1&fn='+encodeURIComponent(safeName(label)+'.mp4');
+      return out;
+    }
+  }catch(e){}
+  return u;
+}
+function directDownloadOne(c,se,ep,q,label){
+  return findStreams({id:c.id,se:se,ep:ep,dp:c.dp}).then(function(all){
+    var mp4=all.filter(function(x){return !/dash/i.test(x.format||'')&&!/\.mpd(\?|$)/i.test(x.url||'')});
+    mp4.sort(function(a,b){return (b.quality_value||0)-(a.quality_value||0)});
+    var pick=(q?mp4.filter(function(x){return x.quality_value===q})[0]:null)||mp4[0];
+    if(!pick)throw new Error('No downloadable MP4 for this item');
+    var a=document.createElement('a');a.href=downloadUrl(pick,label);a.download=safeName(label)+'.mp4';
+    a.style.display='none';document.body.appendChild(a);a.click();setTimeout(function(){a.remove()},1500);
+    return true;
+  })
+}
 $('bDlStart').onclick=function(){
   var c=dlCtx,dm=$('dlMsg');if(!c)return;dm.className='msg';
-  var q=+$('sDlQ').value||0,si=$('sDlSub').value,sub=si!==''&&dlSubs[+si]?{language:dlSubs[+si].language,code:dlSubs[+si].code}:null;
-  var base={id:c.id,title:c.title,cover:c.cover,year:c.year,dp:c.dp,tv:c.tv,q:q,sub:sub},list=[];
-  if(!c.tv){list.push(Object.assign({se:0,ep:0},base))}
-  else{for(var k in selEp)if(selEp[k]){var p=k.split(':');list.push(Object.assign({},base,{se:+p[0],ep:+p[1]}))}
-    list.sort(function(a,b){return a.se-b.se||a.ep-b.ep});
-    if(!list.length){dm.textContent='Select at least one episode first.';dm.className='msg bad';return}}
-  var r=enqueue(list);
-  if(!c.tv){dm.textContent=r.got?'✓ Already downloaded.':r.act?'Already in the download queue.':'Added to your downloads.';dm.className='msg'+(r.added||r.got?' ok':'')}
-  else{var t=[];if(r.added)t.push('Added '+r.added+' episode'+(r.added>1?'s':'')+'.');if(r.got)t.push(r.got+' already downloaded – skipped.');if(r.act)t.push(r.act+' already queued – skipped.');
-    dm.textContent=t.join(' ');dm.className='msg'+(r.added?' ok':'');selEp={}}
-  dlRender()};
+  var q=+$('sDlQ').value||0;
+  dm.textContent='Starting browser download…';
+  if(!c.tv){
+    directDownloadOne(c,0,0,q,c.title).then(function(){dm.textContent='Download started in your browser.';dm.className='msg ok'},
+      function(e){dm.textContent=(e&&e.message)||'Download failed.';dm.className='msg bad'});
+    return;
+  }
+  var eps=[];for(var k in selEp)if(selEp[k]){var p=k.split(':');eps.push({se:+p[0],ep:+p[1]})}
+  eps.sort(function(a,b){return a.se-b.se||a.ep-b.ep});
+  if(!eps.length){dm.textContent='Select at least one episode first.';dm.className='msg bad';return}
+  var i=0;
+  function next(){
+    if(i>=eps.length){dm.textContent='Downloads started in your browser.';dm.className='msg ok';selEp={};dlRender();return}
+    var e=eps[i++];dm.textContent='Starting S'+e.se+' E'+e.ep+'…';
+    directDownloadOne(c,e.se,e.ep,q,c.title+' S'+e.se+'E'+e.ep).then(next,function(err){
+      dm.textContent=(err&&err.message)||'Download failed.';dm.className='msg bad'})
+  }
+  next()};
 $('bDl').onclick=openDl;
 function closeDl(){$('mDl').classList.remove('on');$('mDet').classList.add('on');updDlBtn();$('bDl').focus()}
 $('bDlX').onclick=closeDl;
 var dlDown=null;$('mDl').addEventListener('pointerdown',function(e){dlDown=e.target});
 $('mDl').addEventListener('click',function(e){if(e.target===this&&dlDown===this)closeDl()});
-$('bDlTab').onclick=function(){$('mDl').classList.remove('on');$('mDet').classList.remove('on');setTab('dl')};
 function ask(t,p,ok,cb){LsoDialog.confirm(p,t,{okLabel:ok||'OK',cancelLabel:'Cancel',danger:true,icon:'\u26a0'}).then(function(y){if(y&&cb)cb()})}
 $('cfOk').onclick=function(){var f=cfCb;cfCb=null;$('mCf').classList.remove('on');if(f)f()};
 $('cfNo').onclick=function(){cfCb=null;$('mCf').classList.remove('on')};
@@ -2833,11 +2869,19 @@ window.ipBack=function(){
   return false};
 function vis(el){return el&&!el.disabled&&el.getClientRects().length}
 function soToggleFs(){
-  var box=$('pl');if(!box)return;
+  var box=$('pl'),vid=$('v');if(!box)return;
   try{
     if(document.fullscreenElement){if(document.exitFullscreen)document.exitFullscreen();return}
-    if(box.requestFullscreen){box.requestFullscreen();return}
-    if(V&&V.webkitEnterFullscreen){V.webkitEnterFullscreen();return}
+    var iOS=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+    /* iPad "Save to Home Screen" web apps have no Fullscreen API for a div;
+       Safari's video-only fullscreen is the reliable path there. */
+    if(iOS&&vid&&vid.webkitEnterFullscreen){vid.webkitEnterFullscreen();return}
+    if(box.requestFullscreen){
+      var p=box.requestFullscreen();
+      if(p&&p.catch)p.catch(function(){if(vid&&vid.webkitEnterFullscreen)vid.webkitEnterFullscreen()});
+      return;
+    }
+    if(vid&&vid.webkitEnterFullscreen){vid.webkitEnterFullscreen();return}
   }catch(e){}
 }
 $('bFs').onclick=function(){soToggleFs()};

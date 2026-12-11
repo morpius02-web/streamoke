@@ -813,6 +813,15 @@ def fallback(full_path: str, request: Request):
             if os.path.isfile(index_file):
                 return FileResponse(index_file)
     path = "/" + full_path
+    # Music Oke is a single-page app under /music/: it owns every path below
+    # that prefix (home, library, search, settings, an album or artist page),
+    # so all of them are served by its own index.html and the client router
+    # takes over. Without this a reload or a deep link answered {"error":"not
+    # found"} instead of the app.
+    if norm == "music" or norm.startswith("music/"):
+        music_index = os.path.join(PUBLIC, "music", "index.html")
+        if os.path.isfile(music_index):
+            return FileResponse(music_index)
     if not API_RE.match(path):
         return JSONResponse({"error": "not found"}, status_code=404, headers=CORS)
     url = UPSTREAM + path

@@ -1290,13 +1290,13 @@ def fallback(full_path: str, request: Request):
     norm = os.path.normpath(rel).replace("\\", "/").lstrip("/")
     if norm == "version.json":
         return JSONResponse({
-            "version": "1.0.1",
+            "version": "1.0",
             "apk": "https://streamoke.vercel.app/StreamOke.apk",
-            "notes": "Test update banner",
+            "notes": "Built-in Music Oke, version 1.0",
         }, headers=CORS)
     if norm == "version.js":
         return Response(
-            content='window.SO_UPDATE={"version":"1.0.1","apk":"https://streamoke.vercel.app/StreamOke.apk","notes":"Test update banner"};',
+            content='window.SO_UPDATE={"version":"1.0","apk":"https://streamoke.vercel.app/StreamOke.apk","notes":"Built-in Music Oke, version 1.0"};',
             media_type="application/javascript", headers=CORS)
     if not norm.startswith(".."):
         candidate = os.path.join(PUBLIC, norm)

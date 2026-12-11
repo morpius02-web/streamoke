@@ -6,12 +6,11 @@
    so the pages stay in pure-browser mode and use the same-origin API proxy. */
 (function(){
   if(window.Android)return;
-  var map={movie:'movie.html',iptv:'iptv.html',stream:'index.html',music:'/music/'};
+  var map={movie:'movie.html',iptv:'iptv.html',stream:'index.html'};
   window.Android={
     open:function(w){location.href=map[w]||(String(w)+'.html')},
     close:function(){if(history.length>1)history.back();else location.href='index.html'},
-    exit:function(){location.href='index.html'},
-    music:function(){location.href='/music/'}
+    exit:function(){location.href='index.html'}
   };
 })();
 </script>
@@ -59,8 +58,8 @@ svg{display:block;fill:currentColor}
 .so-brand .o{font-weight:500;color:var(--dim);font-size:.8em;letter-spacing:.02em}
 .so-end{margin-left:auto;font-size:.72rem;color:var(--dim);letter-spacing:.04em}
 
-/* stage: a tall hero over a feature card and two companion cards */
-.so-stage{flex:1;min-height:0;position:relative;display:grid;grid-template-rows:minmax(0,.82fr) minmax(0,1.18fr);gap:.65rem;
+/* stage: a hero panel beside two picture tiles */
+.so-stage{flex:1;min-height:0;position:relative;display:grid;grid-template-columns:minmax(0,.94fr) minmax(0,1.06fr);gap:.8rem;
   padding:0 max(1.4rem,env(safe-area-inset-right)) max(1rem,env(safe-area-inset-bottom)) max(1.4rem,env(safe-area-inset-left));overflow:hidden}
 .so-stage::before{content:"";position:absolute;inset:0;z-index:-2;
   background:radial-gradient(90% 70% at 82% 2%,#3b1d7a 0%,#1b0d3d 34%,transparent 68%),
@@ -70,26 +69,43 @@ svg{display:block;fill:currentColor}
   background:repeating-linear-gradient(118deg,#ffffff08 0 1px,transparent 1px 30px);
   -webkit-mask-image:linear-gradient(180deg,#000 0%,transparent 72%);mask-image:linear-gradient(180deg,#000 0%,transparent 72%)}
 
-.so-hero{position:relative;min-height:0;display:flex;flex-direction:column;justify-content:center;padding:.2rem 0}
-.so-hero h1{margin:0;font-family:'Sora',system-ui,sans-serif;font-size:clamp(2.5rem,7vw,4.8rem);font-weight:800;letter-spacing:-.05em;line-height:.98;max-width:15ch}
-.so-hero .so-lede{margin:.8rem 0 0;max-width:38ch;color:var(--dim);font-size:.95rem;line-height:1.55}
-.so-hero .mark{position:absolute;right:0;top:48%;transform:translateY(-50%);width:clamp(8rem,26vw,15rem);height:auto;opacity:.95;pointer-events:none}
+.so-hero{position:relative;min-height:0;display:flex;flex-direction:column;justify-content:center;padding:.2rem 0;gap:.15rem}
+/* LetSingOke: the house mascot, watching along with a bucket of popcorn. */
+.so-mascot-row{display:flex;align-items:flex-end;gap:.55rem;min-height:0;margin-bottom:.15rem}
+.so-mascot{width:clamp(5.2rem,13vh,8.4rem);height:auto;flex:none;filter:drop-shadow(0 1rem 1.6rem #000c);
+  animation:soFloat 6.5s ease-in-out infinite;transform-origin:50% 92%}
+@keyframes soFloat{0%,100%{transform:translateY(0) rotate(-1.2deg)}50%{transform:translateY(-.42rem) rotate(1.2deg)}}
+.so-bubble{position:relative;margin-bottom:.85rem;padding:.4rem .7rem;border-radius:.75rem .75rem .75rem .2rem;
+  background:linear-gradient(150deg,#2a1c52,#1a1130);border:1px solid var(--line);color:#efe9ff;
+  font-size:.72rem;font-weight:600;line-height:1.3;max-width:15ch;box-shadow:0 .5rem 1.4rem #0008}
+.so-bubble b{color:var(--gold)}
+.so-hero h1{margin:0;font-family:'Sora',system-ui,sans-serif;font-size:clamp(2.2rem,5.4vw,4.4rem);font-weight:800;letter-spacing:-.05em;line-height:.98;max-width:15ch}
+.so-hero .so-lede{margin:.7rem 0 0;max-width:34ch;color:var(--dim);font-size:.92rem;line-height:1.55}
 
-.so-rail{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;gap:.65rem;min-height:0;width:100%}
-.so-card{position:relative;min-height:0;overflow:hidden;border-radius:1rem;border:1px solid var(--line);background:var(--panel);
-  transition:transform .2s cubic-bezier(.2,.8,.2,1),border-color .2s,box-shadow .2s}
-.so-card.feature{grid-column:1/-1}
-.so-card .art{position:absolute;inset:0;display:block;overflow:hidden}
-.so-card .art svg{width:100%;height:100%}
-.so-card .wash{position:absolute;inset:0;background:linear-gradient(0deg,#05030cf5 0%,#05030cbf 38%,#05030c22 100%)}
-.so-card .tag{position:absolute;top:.8rem;left:.9rem;padding:.3rem .6rem;border-radius:999px;background:#05030cd9;border:1px solid var(--line);
-  font-size:.72rem;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--ink)}
-.so-card .meta{position:absolute;left:1rem;right:1rem;bottom:.9rem;display:flex;flex-direction:column;gap:.15rem}
-.so-card .meta b{font-size:1.2rem;font-weight:750;letter-spacing:-.02em;color:var(--ink)}
-.so-card .meta small{font-size:.74rem;color:var(--dim);line-height:1.35}
-.so-card.feature .meta b{font-size:1.55rem}
-.so-card.feature .meta small{font-size:.8rem}
-.so-card:hover,.so-card:focus{border-color:var(--accent);transform:translateY(-.18rem);box-shadow:0 1rem 2.4rem #000a}
+/* two picture tiles: real artwork, dark wash, label at the foot */
+.so-rail{display:grid;grid-template-columns:1fr 1fr;gap:.8rem;min-height:0}
+.so-card{position:relative;min-height:0;overflow:hidden;border-radius:1.1rem;border:1px solid var(--line);background:var(--panel);
+  transition:transform .22s cubic-bezier(.2,.8,.2,1),border-color .22s,box-shadow .22s}
+.so-card .art{position:absolute;inset:0;display:block;overflow:hidden;background:#0a0716}
+.so-card .art img{width:100%;height:100%;object-fit:cover;display:block;transform:scale(1.03);
+  transition:transform .6s cubic-bezier(.2,.8,.2,1);will-change:transform}
+.so-card:hover .art img,.so-card:focus .art img{transform:scale(1.1)}
+.so-card .wash{position:absolute;inset:0;
+  background:linear-gradient(0deg,#05030cfa 0%,#05030cd9 30%,#05030c66 64%,#05030c0d 100%)}
+.so-card .glow{position:absolute;inset:0;pointer-events:none;opacity:.55;mix-blend-mode:screen;
+  background:radial-gradient(80% 58% at 50% 0%,var(--accent)59 0%,transparent 72%)}
+.so-card .tag{position:absolute;top:.85rem;left:.9rem;padding:.3rem .62rem;border-radius:999px;background:#05030ce6;border:1px solid var(--line);
+  font-size:.7rem;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--ink);
+  display:inline-flex;align-items:center;gap:.34rem}
+.so-card .tag i{width:.4rem;height:.4rem;border-radius:50%;background:var(--accent);box-shadow:0 0 .5rem var(--accent);font-style:normal}
+.so-card .meta{position:absolute;left:1rem;right:1rem;bottom:1rem;display:flex;flex-direction:column;gap:.2rem}
+.so-card .meta b{font-family:'Sora',system-ui,sans-serif;font-size:clamp(1.2rem,2.1vw,1.75rem);font-weight:800;letter-spacing:-.03em;color:var(--ink)}
+.so-card .meta small{font-size:.76rem;color:#d6cfef;line-height:1.35}
+.so-card .go{position:absolute;right:.9rem;top:.85rem;width:1.9rem;height:1.9rem;border-radius:50%;display:grid;place-items:center;
+  background:#ffffff14;border:1px solid var(--line);opacity:0;transform:translateX(-.3rem);transition:opacity .2s,transform .2s}
+.so-card .go svg{width:52%;height:52%}
+.so-card:hover .go,.so-card:focus .go{opacity:1;transform:translateX(0)}
+.so-card:hover,.so-card:focus{border-color:var(--accent);transform:translateY(-.2rem);box-shadow:0 1.2rem 2.6rem #000b}
 .so-card:focus-visible{box-shadow:0 0 0 .15rem #7dd3fc,0 0 0 .32rem #4c1d95,0 1rem 2.4rem #000a}
 
 @media (orientation:portrait),(max-width:760px){
@@ -98,15 +114,18 @@ svg{display:block;fill:currentColor}
   .so-back{width:2.3rem;height:2.3rem}
   .so-brand{font-size:1rem}
   .so-end{display:none}
-  .so-stage{padding:0 1rem max(.8rem,env(safe-area-inset-bottom));gap:.55rem}
-  .so-stage{grid-template-rows:minmax(0,.72fr) minmax(0,1.28fr)}
-  .so-hero h1{font-size:clamp(2rem,8vw,2.6rem);max-width:18ch}
-  .so-hero .so-lede{font-size:.82rem;max-width:30ch;margin-top:.55rem}
-  .so-hero .mark{width:6.5rem;height:auto;right:-.5rem;opacity:.5}
-  .so-rail{gap:.55rem}
-  .so-card .meta{left:.85rem;right:.85rem;bottom:.75rem}
-  .so-card .meta b{font-size:1.05rem}
-  .so-card.feature .meta b{font-size:1.35rem}
+  .so-stage{grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr);gap:.6rem;
+    padding:0 1rem max(.8rem,env(safe-area-inset-bottom))}
+  .so-hero{justify-content:flex-start;padding:0}
+  .so-mascot{width:clamp(5rem,17vw,7rem)}
+  .so-bubble{font-size:.68rem;padding:.36rem .62rem;margin-bottom:.75rem;max-width:19ch}
+  .so-hero h1{font-size:clamp(1.85rem,8.4vw,2.5rem);max-width:18ch}
+  .so-hero .so-lede{font-size:.8rem;max-width:30ch;margin-top:.5rem}
+  .so-rail{grid-template-columns:1fr;grid-template-rows:1fr 1fr;gap:.6rem}
+  .so-card{border-radius:.9rem}
+  .so-card .meta{left:.9rem;right:.9rem;bottom:.8rem}
+  .so-card .meta b{font-size:1.2rem}
+  .so-card .meta small{font-size:.7rem}
 }
 @media (orientation:landscape){
   html{font-size:clamp(10px,2.1vh,17px)}
@@ -115,22 +134,24 @@ svg{display:block;fill:currentColor}
   .so-brand{font-size:.9rem}
   .so-end{display:none}
   .so-support{padding:.3rem .6rem;font-size:.62rem}
-  .so-stage{grid-template-columns:31% 69%;grid-template-rows:1fr;align-items:stretch;gap:.55rem;
+  .so-stage{grid-template-columns:31% 69%;grid-template-rows:1fr;align-items:stretch;gap:.6rem;
     padding:0 max(.9rem,env(safe-area-inset-right)) max(.55rem,env(safe-area-inset-bottom)) max(.9rem,env(safe-area-inset-left))}
   .so-hero{padding:0;justify-content:center}
-  .so-hero h1{font-size:clamp(1.8rem,5vw,3rem);max-width:11ch;line-height:.92}
-  .so-hero .so-lede{font-size:.68rem;max-width:24ch;margin-top:.3rem;line-height:1.4}
-  .so-hero .mark{width:clamp(3.5rem,12vh,6rem);height:clamp(3.5rem,12vh,6rem);right:.2rem;top:22%;opacity:.5}
-  .so-rail{grid-template-columns:1fr 1fr;grid-template-rows:54% 46%;gap:.5rem}
-  .so-card.feature{grid-column:1/-1}
-  .so-card{border-radius:.65rem}
-  .so-card .tag{top:.45rem;left:.5rem;padding:.2rem .45rem;font-size:.56rem}
-  .so-card .meta{left:.6rem;right:.6rem;bottom:.5rem;gap:.05rem}
-  .so-card .meta b,.so-card.feature .meta b{font-size:.85rem}
-  .so-card.feature .meta b{font-size:1rem}
-  .so-card .meta small,.so-card.feature .meta small{font-size:.58rem}
+  .so-mascot{width:clamp(3.4rem,10.5vh,6rem)}
+  .so-bubble{font-size:.6rem;padding:.28rem .5rem;margin-bottom:.55rem;max-width:13ch}
+  .so-hero h1{font-size:clamp(1.7rem,4.4vw,2.9rem);max-width:11ch;line-height:.94}
+  .so-hero .so-lede{font-size:.66rem;max-width:24ch;margin-top:.34rem;line-height:1.4}
+  .so-rail{grid-template-columns:1fr;grid-template-rows:1fr 1fr;gap:.55rem}
+  .so-card{border-radius:.8rem}
+  .so-card .tag{top:.5rem;left:.55rem;padding:.2rem .45rem;font-size:.55rem}
+  .so-card .tag i{width:.32rem;height:.32rem}
+  .so-card .go{top:.5rem;right:.55rem;width:1.5rem;height:1.5rem}
+  .so-card .meta{left:.65rem;right:.65rem;bottom:.55rem;gap:.05rem}
+  .so-card .meta b{font-size:clamp(.95rem,1.7vw,1.35rem)}
+  .so-card .meta small{font-size:.58rem}
 }
-@media (prefers-reduced-motion:reduce){.so-card{transition:none}}
+@media (max-height:430px){.so-bubble{display:none}}
+@media (prefers-reduced-motion:reduce){.so-card,.so-card .art img{transition:none}.so-mascot{animation:none}}
 
 
 .so-install{display:flex;flex-wrap:wrap;gap:.55rem;margin-top:1.05rem}
@@ -736,8 +757,12 @@ textarea:focus,textarea:focus-visible,[role=button]:focus,[role=button]:focus-vi
   </header>
 <div class="so-stage">
   <section class="so-hero">
+    <div class="so-mascot-row">
+      <img class="so-mascot" src="art/mascot.webp" width="900" height="900" alt="LetSingOke, the Stream Oke mascot, holding a bucket of popcorn">
+      <div class="so-bubble">Anong <b>panonoorin</b> natin ngayon?</div>
+    </div>
     <h1>Pinoy entertainment,<br>one screen.</h1>
-    <p class="so-lede">Live channels, new Philippine movies and series, and full songs. Free to use, no sign-in.</p>
+    <p class="so-lede">Live channels, plus new Philippine movies and series. Free to use, no sign-in.</p>
     <div class="so-install">
       <a class="so-btn android primary" id="aAndroid" href="StreamOke.apk" download>
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v10.17l3.59-3.58L17 11l-5 5-5-5 1.41-1.41L11 13.17V3zM5 18h14v2H5z"/></svg>
@@ -752,89 +777,25 @@ textarea:focus,textarea:focus-visible,[role=button]:focus,[role=button]:focus-vi
         <span>ReChord music app<small>Android · plays &amp; downloads</small></span>
       </a>
     </div>
-
-    <svg class="mark" viewBox="0 0 240 200" aria-hidden="true">
-      <rect x="18" y="44" width="150" height="104" rx="14" fill="#0b1a2e" stroke="#48d6e8" stroke-width="2" opacity=".75"/>
-      <rect x="46" y="30" width="150" height="104" rx="14" fill="#180b33" stroke="#a78bfa" stroke-width="2" opacity=".85"/>
-      <rect x="74" y="16" width="150" height="104" rx="14" fill="#0b0716" stroke="#f5b544" stroke-width="2"/>
-      <circle cx="178" cy="46" r="9" fill="#f5b544"/>
-      <path d="M92 88l30-34 22 24 18-18 30 34z" fill="#f5b544" opacity=".85"/>
-      <g fill="#48d6e8" opacity=".8"><rect x="92" y="100" width="86" height="5" rx="2.5"/><rect x="92" y="112" width="56" height="5" rx="2.5"/></g>
-    </svg>
   </section>
 
   <main class="so-rail">
-    <button class="so-card feature" id="bIptv" type="button" style="--accent:#3b82f6">
-      <span class="art"><svg viewBox="0 0 800 400" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-        <rect width="800" height="400" fill="#071a35"/>
-        <g stroke="#3b82f6" stroke-width="3" fill="none" opacity=".42">
-          <path d="M-20 330 Q180 190 380 300 T820 250"/>
-          <path d="M-20 360 Q200 230 400 340 T820 290"/>
-          <path d="M-20 300 Q160 160 360 270 T820 210"/>
-        </g>
-        <rect x="72" y="78" width="656" height="238" rx="20" fill="#0b0716" stroke="#60a5fa" stroke-width="4"/>
-        <rect x="102" y="108" width="246" height="178" rx="10" fill="#0e2a55" stroke="#3b82f6" stroke-width="2"/>
-        <g fill="#60a5fa" opacity=".85">
-          <rect x="124" y="132" width="88" height="10" rx="5"/>
-          <rect x="124" y="158" width="188" height="6" rx="3" opacity=".55"/>
-          <rect x="124" y="176" width="148" height="6" rx="3" opacity=".55"/>
-          <rect x="124" y="194" width="202" height="6" rx="3" opacity=".55"/>
-        </g>
-        <g fill="#8b5cf6">
-          <rect x="386" y="112" width="150" height="64" rx="10" opacity=".75"/>
-          <rect x="552" y="112" width="144" height="64" rx="10" opacity=".4"/>
-          <rect x="386" y="192" width="310" height="94" rx="10" opacity=".28"/>
-        </g>
-        <circle cx="638" cy="99" r="7" fill="#8b5cf6"/>
-        <text x="655" y="106" font-size="24" font-family="Inter, sans-serif" font-weight="700" fill="#f5f3ff" letter-spacing="3">LIVE</text>
-      </svg></span>
+    <button class="so-card" id="bIptv" type="button" style="--accent:#3b82f6">
+      <span class="art"><img src="art/tile-live.webp" width="1279" height="853" alt="" loading="eager" decoding="async"></span>
+      <span class="glow"></span>
       <span class="wash"></span>
-      <span class="tag">Live channels</span>
+      <span class="tag"><i></i>Live now</span>
+      <span class="go"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
       <span class="meta"><b>IPTV Oke</b><small>GMA, A2Z, Cinemo and more</small></span>
     </button>
 
-    <button class="so-card" id="bMovie" type="button" style="--accent:#8b5cf6">
-      <span class="art"><svg viewBox="0 0 400 400" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-        <rect width="400" height="400" fill="#180b33"/>
-        <g fill="#c4b5fd" opacity=".25">
-          <rect x="0" y="16" width="28" height="30" rx="5"/><rect x="0" y="76" width="28" height="30" rx="5"/>
-          <rect x="0" y="136" width="28" height="30" rx="5"/><rect x="0" y="196" width="28" height="30" rx="5"/>
-          <rect x="0" y="256" width="28" height="30" rx="5"/><rect x="0" y="316" width="28" height="30" rx="5"/>
-          <rect x="372" y="16" width="28" height="30" rx="5"/><rect x="372" y="76" width="28" height="30" rx="5"/>
-          <rect x="372" y="136" width="28" height="30" rx="5"/><rect x="372" y="196" width="28" height="30" rx="5"/>
-          <rect x="372" y="256" width="28" height="30" rx="5"/><rect x="372" y="316" width="28" height="30" rx="5"/>
-        </g>
-        <g transform="translate(74 92)">
-          <rect x="0" y="46" width="250" height="164" rx="14" fill="#0b0716" stroke="#8b5cf6" stroke-width="5"/>
-          <path d="M0 46 L250 46 L214 4 L36 4 Z" fill="#8b5cf6"/>
-          <path d="M58 4 L84 46 M118 4 L144 46 M178 4 L204 46" stroke="#f5f3ff" stroke-width="12" opacity=".75"/>
-          <path d="M101 96 L101 176 L168 136 Z" fill="#c4b5fd"/>
-        </g>
-      </svg></span>
+    <button class="so-card" id="bMovie" type="button" style="--accent:#a855f7">
+      <span class="art"><img src="art/tile-movie.webp" width="960" height="960" alt="" loading="eager" decoding="async"></span>
+      <span class="glow"></span>
       <span class="wash"></span>
-      <span class="tag">New releases</span>
+      <span class="tag"><i></i>New releases</span>
+      <span class="go"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
       <span class="meta"><b>Movie Oke</b><small>New PH movies and series</small></span>
-    </button>
-
-    <button class="so-card" id="bMusic" type="button" style="--accent:#22d3ee">
-      <span class="art"><svg viewBox="0 0 400 400" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-        <rect width="400" height="400" fill="#061c2b"/>
-        <g fill="none" stroke="#22d3ee" stroke-width="5" opacity=".45">
-          <path d="M0 300h400M0 250h400M0 200h400M0 150h400"/>
-        </g>
-        <g fill="#67e8f9">
-          <rect x="70" y="205" width="30" height="95" rx="12"/>
-          <rect x="118" y="160" width="30" height="140" rx="12"/>
-          <rect x="166" y="105" width="30" height="195" rx="12"/>
-          <rect x="214" y="180" width="30" height="120" rx="12"/>
-          <rect x="262" y="135" width="30" height="165" rx="12"/>
-          <rect x="310" y="220" width="30" height="80" rx="12"/>
-        </g>
-        <path d="M258 72v92a30 30 0 1 1-22-29V96l92-20v88a30 30 0 1 1-22-29V46z" fill="#f0fdfa" opacity=".95"/>
-      </svg></span>
-      <span class="wash"></span>
-      <span class="tag">Full songs</span>
-      <span class="meta"><b>Music Oke</b><small>No previews. No sign-in.</small></span>
     </button>
   </main>
 </div>
@@ -863,7 +824,6 @@ function iosHelp(){
 $('bIOS').onclick=iosHelp;
 $('bIptv').onclick=function(){go('iptv')};
 $('bMovie').onclick=function(){go('movie')};
-$('bMusic').onclick=function(){try{Android.music()}catch(e){location.href='/music/'}};
 function closeS(){LsoDialog.close()}
 window.stBack=function(){if(LsoDialog.active()){closeS();return true}return false};
 $('bIptv').focus();
@@ -871,7 +831,7 @@ $('bIptv').focus();
    button in the header. The QR is the owner's own donation code. */
 var WELCOME_KEY='so_welcome_v1';
 function welcome(){
-  var html='<p>Welcome to <b>Stream Oke</b>! Live TV, movies and music — free for everyone.</p>'
+  var html='<p>Welcome to <b>Stream Oke</b>! Live TV plus new Pinoy movies and series — free for everyone.</p>'
     +'<p>If the app helps you, you can support it with a small donation. Scan the QR below with your payment app.</p>'
     +'<img class="lso-dlg-media" src="donation_qr.png" alt="Donation QR code">'
     +'<p>Salamat! Your support keeps Stream Oke free and updated.</p>';
@@ -890,7 +850,7 @@ $('bSupport').onclick=welcome;
 var seenWelcome=false;
 try{seenWelcome=localStorage.getItem(WELCOME_KEY)==='1'}catch(e){}
 if(!seenWelcome)setTimeout(welcome,400);
-var tiles=[$('bIptv'),$('bMovie'),$('bMusic')];
+var tiles=[$('bIptv'),$('bMovie')];
 document.addEventListener('keydown',function(e){
   var k=e.key,a=document.activeElement,i=tiles.indexOf(a);
   if(LsoDialog.active()){e.preventDefault();return}

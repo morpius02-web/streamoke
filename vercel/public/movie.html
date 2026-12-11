@@ -168,6 +168,13 @@ html.nv #v{visibility:hidden}
 #cues span{font-family:Roboto,"Segoe UI",system-ui,sans-serif;font-weight:500;font-size:var(--cz,2rem);color:#fff;padding:.04em .42em;border-radius:.2em;background:rgba(0,0,0,.7);-webkit-box-decoration-break:clone;box-decoration-break:clone}
 /* OPT 17: fewer shadows */
 #pl.sbg-sh #cues span{background:none;text-shadow:0 0 .3rem #000,0 .1rem .2rem #000}
+/* In-page fullscreen (the iPadOS home-screen web app): the video stays an
+   ordinary element inside #pl, so the cue layer drawn above it keeps working.
+   There is no browser chrome to reclaim, so the type is nudged up a little. */
+#pl.fsx{width:100vw;height:100vh;height:100dvh}
+#pl.fsx #cues{bottom:max(6%,env(safe-area-inset-bottom))}
+#pl.fsx.ui #cues{bottom:max(21%,env(safe-area-inset-bottom))}
+#pl.fsx #cues span{font-size:calc(var(--cz,2rem)*1.1)}
 .spin{position:absolute;left:50%;top:50%;width:3.6rem;height:3.6rem;margin:-1.8rem 0 0 -1.8rem;border:.3rem solid #ffffff2e;border-top-color:var(--ac);border-radius:50%;animation:spn .9s linear infinite;display:none;pointer-events:none}
 .spin.on{display:block}
 @keyframes spn{to{transform:rotate(360deg)}}
@@ -2314,7 +2321,7 @@ function setSub(i,auto){
   if(!s){if(!auto)ss('mv_sub','__off');updSubBtn();return}
   subSel=i;if(!auto)ss('mv_sub',s.language||s.code||'');updSubBtn();
   var p=s.text!=null?Promise.resolve(s.text):getText(s.url).then(function(x){s.text=x;return x});
-  p.then(function(x){if(subSel!==i)return;cues=parseSubs(x);if(!cues.length)pmFlash('This subtitle file is empty or in an unsupported format',true);cueTick()})
+  p.then(function(x){if(subSel!==i)return;cues=parseSubs(x);if(!cues.length)pmFlash('This subtitle file is empty or in an unsupported format',true);cueTick();soSubsGuard()})
    .catch(function(){if(subSel===i){subSel=-1;updSubBtn();pmFlash('Could not load subtitles',true)}});
 }
 function sec(n){return n===0?'0.0':(n>0?'+':'−')+Math.abs(n).toFixed(1)}
@@ -2902,15 +2909,35 @@ function vis(el){return el&&!el.disabled&&el.getClientRects().length}
    resort for a browser that offers none of them. */
 function soFsEl(){return document.fullscreenElement||document.webkitFullscreenElement||document.webkitCurrentFullScreenElement||null}
 function soFsOn(){var v=$('v');return !!soFsEl()||!!(v&&v.webkitPresentationMode==='fullscreen')||!!($('pl')&&$('pl').classList.contains('fsx'))}
+/* A subtitle counts as live once a track is selected and its cues are parsed. */
+function soSubsLive(){return subSel>=0&&cues.length>0}
+function soPmHint(){pmFlash('Fullscreen · subtitles stay on')}
 function soFsEnter(){
   var el=$('pl'),v=$('v');
   var rq=el&&(el.requestFullscreen||el.webkitRequestFullscreen||el.webkitRequestFullScreen||el.mozRequestFullScreen||el.msRequestFullscreen);
   if(rq){try{rq.call(el);return true}catch(e){}}
+  /* iPadOS has no element Fullscreen API, so the video presentation mode is all
+     that is left — and it hands the video to the system player, which replaces
+     every DOM layer. #cues lives in the DOM, so subtitles disappear the moment
+     that mode takes over: exactly the bug reported for the home-screen web app.
+     When a subtitle is on, keep the video in the page instead. #pl is already
+     fixed at inset:0 and fills the screen, so nothing is actually lost. */
+  if(soSubsLive()){soCssFs(el,v);soPmHint();return true}
   if(v&&v.webkitSupportsPresentationMode&&typeof v.webkitSetPresentationMode==='function'){
     try{v.webkitSetPresentationMode('fullscreen');return true}catch(e){}
   }
   if(v&&v.webkitEnterFullscreen){try{v.webkitEnterFullscreen();return true}catch(e){}}
   return false;
+}
+/* Turning subtitles on while the system player already owns the video: take the
+   video back and switch to the in-page fullscreen layout so the cues are drawn. */
+function soSubsGuard(){
+  var v=$('v'),el=$('pl');
+  if(!v||!el||!soSubsLive())return;
+  if(v.webkitPresentationMode==='fullscreen'){
+    try{v.webkitSetPresentationMode('inline')}catch(e){}
+    soCssFs(el,v);soPmHint();
+  }
 }
 function soFsExit(){
   var v=$('v');

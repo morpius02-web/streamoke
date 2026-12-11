@@ -1125,19 +1125,6 @@ def _static_response(candidate: str):
     return FileResponse(candidate, headers=headers)
 
 
-def _names_a_file(norm: str) -> bool:
-    """True when the last path segment carries an extension, e.g. index-abc.js.
-
-    A client route (music/library, music/album/MPREb_xxx) has none. Serving the
-    SPA shell for a path that does name a file is what turned a missing chunk
-    into "Expected a JavaScript-or-Wasm module script but the server responded
-    with a MIME type of text/html" instead of an honest 404.
-    """
-    if norm.startswith("assets/") or "/assets/" in norm:
-        return True
-    return os.path.splitext(norm.rsplit("/", 1)[-1])[1] != ""
-
-
 @app.api_route("/{full_path:path}", methods=["GET", "HEAD"])
 def fallback(full_path: str, request: Request):
     rel = full_path or "index.html"
@@ -1151,16 +1138,11 @@ def fallback(full_path: str, request: Request):
             if os.path.isfile(index_file):
                 return _static_response(index_file)
     path = "/" + full_path
-    # Music Oke is a single-page app under /music/: it owns every path below
-    # that prefix (home, library, search, settings, an album or artist page),
-    # so all of them are served by its own index.html and the client router
-    # takes over. Without this a reload or a deep link answered {"error":"not
-    # found"} instead of the app. Routes only — a request that names a file is
-    # a stale chunk and must 404 so the browser fetches the current shell.
-    if (norm == "music" or norm.startswith("music/")) and not _names_a_file(norm):
-        music_index = os.path.join(PUBLIC, "music", "index.html")
-        if os.path.isfile(music_index):
-            return _static_response(music_index)
+    # Music Oke used to live under /music/ as its own single-page app. It is
+    # gone, so an old bookmark, a home-screen shortcut or a cached deep link is
+    # sent back to the homepage instead of answering {"error":"not found"}.
+    if norm == "music" or norm.startswith("music/"):
+        return RedirectResponse("/", status_code=302)
     if not API_RE.match(path):
         return JSONResponse({"error": "not found"}, status_code=404, headers=CORS)
     url = UPSTREAM + path

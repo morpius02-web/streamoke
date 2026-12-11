@@ -1,1 +1,0 @@
-import{f as e,r as t,t as n}from"./useExtension-DVGLrdPp.js";function r(){return e.getQueryData(n)?.bridge??t}export{r as t};

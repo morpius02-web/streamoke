@@ -14,7 +14,7 @@
     open:function(w){location.href=map[w]||(String(w)+'.html')},
     close:function(){if(history.length>1)history.back();else location.href='index.html'},
     exit:function(){location.href='index.html'},
-    music:function(){location.href='music.html'},
+    music:function(){location.href='/music/'},
     /* Playback resolution needs raw requests with custom headers, which the
        browser cannot send cross-origin. Relay them through the same-origin
        /nat endpoint, which replays the signed request server-side and returns

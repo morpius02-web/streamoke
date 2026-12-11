@@ -6,12 +6,12 @@
    so the pages stay in pure-browser mode and use the same-origin API proxy. */
 (function(){
   if(window.Android)return;
-  var map={movie:'movie.html',iptv:'iptv.html',stream:'index.html',music:'music.html'};
+  var map={movie:'movie.html',iptv:'iptv.html',stream:'index.html',music:'/music/'};
   window.Android={
     open:function(w){location.href=map[w]||(String(w)+'.html')},
     close:function(){if(history.length>1)history.back();else location.href='index.html'},
     exit:function(){location.href='index.html'},
-    music:function(){location.href='music.html'}
+    music:function(){location.href='/music/'}
   };
 })();
 </script>
@@ -859,7 +859,7 @@ function iosHelp(){
 $('bIOS').onclick=iosHelp;
 $('bIptv').onclick=function(){go('iptv')};
 $('bMovie').onclick=function(){go('movie')};
-$('bMusic').onclick=function(){try{Android.music()}catch(e){location.href='music.html'}};
+$('bMusic').onclick=function(){try{Android.music()}catch(e){location.href='/music/'}};
 function closeS(){LsoDialog.close()}
 window.stBack=function(){if(LsoDialog.active()){closeS();return true}return false};
 $('bIptv').focus();

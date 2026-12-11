@@ -643,6 +643,10 @@ def fallback(full_path: str, request: Request):
         candidate = os.path.join(PUBLIC, norm)
         if os.path.isfile(candidate):
             return FileResponse(candidate)
+        if os.path.isdir(candidate):
+            index_file = os.path.join(candidate, "index.html")
+            if os.path.isfile(index_file):
+                return FileResponse(index_file)
     path = "/" + full_path
     if not API_RE.match(path):
         return JSONResponse({"error": "not found"}, status_code=404, headers=CORS)

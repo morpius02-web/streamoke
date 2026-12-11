@@ -2071,9 +2071,15 @@ function fillQ(){var loc=streams[0]&&streams[0].local;
   var n=streams.filter(function(s){return !isDashS(s)}).length||streams.length;
   $('bQ').style.display=(!loc&&n>1)?'':'none';$('bNat').style.display='none'}
 function b64u(o){var j=JSON.stringify(o);return btoa(unescape(encodeURIComponent(j))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')}
+/* The movie CDNs reject this deployment's own egress with 426 but serve the
+   same signed URL fine through the Stream Oke Python relay, which can also set
+   the referer/origin they insist on. Send media there first and fall back to
+   the local /proxy only if that relay is unreachable. */
+var MEDIA_RELAY='https://wbapp-tx194n3j3wnjuvzpejp2zo.apps.workbuddy.host/proxy?sharecode=7ILMKQYSMX&u=';
 function viaProxy(s,url){var h={};var src=s&&s.headers||{};for(var k in src)h[k]=src[k];if(s&&s.cookie)h.Cookie=s.cookie;
   if(NAT&&!window.__soWeb){var hl=[];for(var k2 in h)hl.push(k2+':'+h[k2]);return 'https://mvp.invalid/v?u='+encodeURIComponent(url||s.url)+'&h='+encodeURIComponent('\u0001'+hl.join('\n')+'\u0002')}
-  return API+'/proxy?u='+encodeURIComponent(url||s.url)+(Object.keys(h).length?'&h='+b64u(h):'')}
+  var q=encodeURIComponent(url||s.url)+(Object.keys(h).length?'&h='+b64u(h):'');
+  return proxyTried[qIdx]?(API+'/proxy?u='+q):(MEDIA_RELAY+q)}
 function killDash(){if(dash){try{dash.reset()}catch(e){}dash=null}}
 /* Several CDNs answer 426/429 to the relay but send Access-Control-Allow-Origin:*,
    so a browser can pull them straight from the source. Try direct first, then fall
@@ -2093,7 +2099,7 @@ function playStream(i){
   if(s.local){V.removeAttribute('src');V.src=s.url;var p0=V.play();if(p0&&p0.catch)p0.catch(function(){});return}
   var u=s.url,isD=/dash/i.test(s.format||'')||/\.mpd(\?|$)/i.test(u);
   if(isD){
-    var go=function(){try{dash=dashjs.MediaPlayer().create();if(dash.addRequestInterceptor)dash.addRequestInterceptor(function(r){if(r.url.indexOf(location.origin)===0||r.url.indexOf('/proxy?')===0)return Promise.resolve(r);r.url=viaProxy(s,r.url);return Promise.resolve(r)});dash.initialize(HV,streamUrl(s,u),true);dash.on('error',function(){if(!proxyTried[i]){proxyTried[i]=1;playStream(i);return}nextFallback(i)})}catch(e){nextFallback(i)}};
+    var go=function(){try{dash=dashjs.MediaPlayer().create();if(dash.addRequestInterceptor)dash.addRequestInterceptor(function(r){if(r.url.indexOf(location.origin)===0||r.url.indexOf('/proxy?')===0||r.url.indexOf('apps.workbuddy.host')>0)return Promise.resolve(r);r.url=viaProxy(s,r.url);return Promise.resolve(r)});dash.initialize(HV,streamUrl(s,u),true);dash.on('error',function(){if(!proxyTried[i]){proxyTried[i]=1;playStream(i);return}nextFallback(i)})}catch(e){nextFallback(i)}};
     if(window.dashjs)go();else{var sc=document.createElement('script');sc.src='https://cdn.jsdelivr.net/npm/dashjs@4.7.4/dist/dash.all.min.js';sc.onload=go;sc.onerror=function(){nextFallback(i)};document.head.appendChild(sc)}
   }else{V.removeAttribute('src');V.src=streamUrl(s);var p=V.play();if(p&&p.catch)p.catch(function(){})}
 }

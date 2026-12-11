@@ -2895,32 +2895,39 @@ window.ipBack=function(){
   try{if(window.Android&&window.Android.askExit){window.Android.askExit();return true}}catch(e){}
   return false};
 function vis(el){return el&&!el.disabled&&el.getClientRects().length}
+/* Fullscreen, the way IPTV does it (iptv.html, soFsEnter). iPadOS has no
+   Element.requestFullscreen, so the standard call threw and the button did
+   nothing; iPad only honours the WebKit video presentation APIs, and a
+   home-screen web app honours those as well. The CSS state below is the last
+   resort for a browser that offers none of them. */
+function soFsEl(){return document.fullscreenElement||document.webkitFullscreenElement||document.webkitCurrentFullScreenElement||null}
+function soFsOn(){var v=$('v');return !!soFsEl()||!!(v&&v.webkitPresentationMode==='fullscreen')||!!($('pl')&&$('pl').classList.contains('fsx'))}
+function soFsEnter(){
+  var el=$('pl'),v=$('v');
+  var rq=el&&(el.requestFullscreen||el.webkitRequestFullscreen||el.webkitRequestFullScreen||el.mozRequestFullScreen||el.msRequestFullscreen);
+  if(rq){try{rq.call(el);return true}catch(e){}}
+  if(v&&v.webkitSupportsPresentationMode&&typeof v.webkitSetPresentationMode==='function'){
+    try{v.webkitSetPresentationMode('fullscreen');return true}catch(e){}
+  }
+  if(v&&v.webkitEnterFullscreen){try{v.webkitEnterFullscreen();return true}catch(e){}}
+  return false;
+}
+function soFsExit(){
+  var v=$('v');
+  if(v&&v.webkitPresentationMode==='fullscreen'){try{v.webkitSetPresentationMode('inline');return}catch(e){}}
+  var ex=document.exitFullscreen||document.webkitExitFullscreen||document.webkitCancelFullScreen||document.mozCancelFullScreen||document.msExitFullscreen;
+  if(ex){try{ex.call(document);return}catch(e){}}
+  if(v&&v.webkitExitFullscreen){try{v.webkitExitFullscreen()}catch(e){}}
+}
 function soToggleFs(){
-  var box=$('pl'),vid=$('v');if(!box)return;
+  var box=$('pl');if(!box)return;
   try{
-    if(document.fullscreenElement){if(document.exitFullscreen)document.exitFullscreen();return}
-    if(box.classList.contains('fsx')){box.classList.remove('fsx');return}
-    var iOS=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
-    var standalone=!!(navigator.standalone||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches));
-    if(box.requestFullscreen){
-      var p=box.requestFullscreen();
-      if(p&&p.catch)p.catch(function(){soCssFs(box,vid)});
-      return;
-    }
-    /* iPadOS: no element Fullscreen API. Safari can still hand the video to the
-       system player, but a home-screen web app refuses it and leaves a black
-       frame, so there the layout state is the only path that works. */
-    if(iOS&&vid&&vid.webkitEnterFullscreen&&!standalone){
-      try{vid.webkitEnterFullscreen()}catch(e){soCssFs(box,vid);return}
-      setTimeout(function(){if(!vid.webkitDisplayingFullscreen)soCssFs(box,vid)},450);
-      return;
-    }
-    if(!iOS&&vid&&vid.webkitEnterFullscreen){try{vid.webkitEnterFullscreen();return}catch(e){}}
-    soCssFs(box,vid);
+    if(soFsOn()){soFsExit();box.classList.remove('fsx');return}
+    if(soFsEnter())return;
+    soCssFs(box,$('v'));
   }catch(e){soCssFs($('pl'),$('v'))}
 }
-/* Fill the screen with the app's own player: hides nothing else because #pl is
-   already the top layer, but locks the dynamic viewport and landscape. */
+/* Fill the screen with the app's own player when no native mode exists. */
 function soCssFs(box,vid){
   if(!box)return;
   box.classList.add('fsx');
@@ -2929,6 +2936,15 @@ function soCssFs(box,vid){
       screen.orientation.lock('landscape').catch(function(){});
   }catch(e){}
 }
+/* Leaving fullscreen with the system controls must clear the layout state too. */
+['fullscreenchange','webkitfullscreenchange'].forEach(function(ev){
+  document.addEventListener(ev,function(){if(!soFsEl()&&$('pl'))$('pl').classList.remove('fsx')});
+});
+(function(){var v=$('v');if(!v)return;
+  ['webkitbeginfullscreen','webkitendfullscreen','webkitpresentationmodechanged'].forEach(function(ev){
+    v.addEventListener(ev,function(){if(!soFsOn()&&$('pl'))$('pl').classList.remove('fsx')});
+  });
+})();
 $('bFs').onclick=function(){soToggleFs()};
 document.addEventListener('keydown',function(e){
   if($('pl')&&$('pl').classList.contains('on')&&(e.key==='f'||e.key==='F')){soToggleFs();e.preventDefault()}

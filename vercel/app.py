@@ -1,8 +1,10 @@
 """Stream Oke Vercel backend: FastAPI app for music, HLS relay, and Movie Oke relay."""
 import base64
+import hashlib
 import json
 import os
 import re
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -28,6 +30,55 @@ MEDIA_UA = ("Mozilla/5.0 (Linux; Android 13; SM-S918B) AppleWebKit/537.36 "
             "(KHTML, like Gecko) Version/4.0 Chrome/110.0.0.0 Mobile Safari/537.36")
 YT_UA = "com.google.android.youtube/20.10.38 (Linux; U; Android 13)"
 YT_CTX = {"client": {"clientName": "ANDROID", "clientVersion": "20.10.38", "hl": "en", "gl": "PH"}}
+
+# Music Oke's built-in bridge relays YouTube through this backend, and YouTube
+# answers "Sign in to confirm you're not a bot" to addresses it does not trust,
+# which is every serverless region Stream Oke has run in. Two optional
+# environment variables give the relay a better address or a real identity:
+#
+#   YT_PROXY   an HTTP/SOCKS proxy to leave through, e.g. http://user:pass@host:port
+#   YT_COOKIE  a youtube.com cookie string from a signed-in browser; player
+#              requests are then authenticated (SAPISIDHASH) and the gate no
+#              longer applies
+#
+# Both are read at import, so changing them needs a redeploy. With neither set
+# the relay behaves exactly as before.
+YT_PROXY = os.environ.get("YT_PROXY", "").strip()
+YT_COOKIE = os.environ.get("YT_COOKIE", "").strip()
+YT_ORIGIN = "https://www.youtube.com"
+_YT_OPENER = None
+
+
+def _yt_opener():
+    """The opener relayed YouTube requests use, leaving through YT_PROXY when one is set."""
+    global _YT_OPENER
+    if _YT_OPENER is None:
+        handlers = []
+        if YT_PROXY:
+            handlers.append(urllib.request.ProxyHandler({"http": YT_PROXY, "https": YT_PROXY}))
+        _YT_OPENER = urllib.request.build_opener(*handlers) if handlers else urllib.request.urlopen
+    return _YT_OPENER
+
+
+def _yt_auth_headers(url):
+    """Cookie and SAPISIDHASH for a signed-in relay, or nothing when YT_COOKIE is unset."""
+    if not YT_COOKIE:
+        return {}
+    host = urllib.parse.urlparse(url).hostname or ""
+    if not (host.endswith("youtube.com") or host.endswith("google.com")):
+        return {}
+    headers = {"Cookie": YT_COOKIE, "X-Goog-AuthUser": "0", "X-Origin": YT_ORIGIN}
+    sapisid = ""
+    for part in YT_COOKIE.split(";"):
+        name, _, value = part.strip().partition("=")
+        if name in ("SAPISID", "__Secure-3PAPISID"):
+            sapisid = value
+            break
+    if sapisid:
+        stamp = str(int(time.time()))
+        digest = hashlib.sha1(f"{stamp} {sapisid} {YT_ORIGIN}".encode()).hexdigest()
+        headers["Authorization"] = f"SAPISIDHASH {stamp}_{digest}"
+    return headers
 
 # Player fallbacks. Some videos are gated behind a po_token / "confirm you're not
 # a bot" check on the ANDROID client, so try several clients until one plays.
@@ -342,7 +393,8 @@ def _mmss(secs):
 def diag(request: Request):
     """Report which HTTP transports the media relay can actually use."""
     target = request.query_params.get("u", "")
-    out = {"httpx": None, "h2": None, "probe": None}
+    out = {"httpx": None, "h2": None, "probe": None,
+           "yt_proxy": bool(YT_PROXY), "yt_cookie": bool(YT_COOKIE)}
     try:
         import httpx
         out["httpx"] = httpx.__version__
@@ -668,11 +720,14 @@ async def ytfetch(request: Request):
         headers["User-Agent"] = MEDIA_UA
     payload = body.get("body")
     data = payload.encode("utf-8") if isinstance(payload, str) and payload else None
+    for key, value in _yt_auth_headers(url).items():
+        headers.setdefault(key, value)
+    opener = _yt_opener()
 
     def run():
         req = urllib.request.Request(url, data=data, headers=headers, method=method)
         try:
-            with urllib.request.urlopen(req, timeout=45) as resp:
+            with opener(req, timeout=45) as resp:
                 raw = resp.read()
                 ctype = resp.headers.get_content_type()
                 charset = resp.headers.get_content_charset() or "utf-8"
@@ -714,11 +769,12 @@ async def ytmedia(request: Request):
     range_header = request.headers.get("range")
     if range_header:
         headers["Range"] = range_header
+    opener = _yt_opener()
 
     def run():
         req = urllib.request.Request(target, headers=headers, method=request.method)
         try:
-            with urllib.request.urlopen(req, timeout=45) as resp:
+            with opener(req, timeout=45) as resp:
                 raw = b"" if request.method == "HEAD" else resp.read()
                 out = {}
                 for key in ("Content-Type", "Content-Length", "Content-Range", "Accept-Ranges", "ETag", "Last-Modified"):

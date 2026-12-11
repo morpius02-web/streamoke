@@ -1456,7 +1456,10 @@ function h5post(path,obj){var b=JSON.stringify(obj),bases=h5bases(),i=0;
     .then(function(r){if(r.status!==200)throw new Error('HTTP '+(r.status||'fail'));return JSON.parse(r.text)})
     .catch(function(e){if(i<bases.length)return go();throw e})}
   return go()}
-function cov(s){return s&&typeof s.cover==='object'&&s.cover?s.cover.url:null}
+function cov(s){if(!s)return null;var c=s.cover;
+  if(typeof c==='string')return c||null;
+  if(c&&typeof c==='object')return c.url||c.thumb||null;
+  return null}
 function mapS(it){var s=it.subject||it;return{subject_id:String(s.subjectId),title:s.title,type:s.subjectType===1?'Movie':'Series',subject_type:s.subjectType,release_date:s.releaseDate,imdb_rating:s.imdbRatingValue,genre:s.genre,cover:cov(s),detail_path:s.detailPath,language:s.language}}
 function firstOk(ps){return new Promise(function(res,rej){var n=ps.length,f=0;function bad(){if(++f===n)rej(new Error(lastH||'search fail'))}ps.forEach(function(p){p.then(function(v){v?res(v):bad()},bad)})})}
 var lastH='',h5tk={};
@@ -1474,7 +1477,7 @@ function eSearch(q,page,per){per=Math.min(per||20,20);
   return mreq('POST','/wefeed-mobile-bff/subject-api/search',{keyword:q,page:page,perPage:per}).then(function(r){var d=r.data||{},raw=d.items||d.list||[];
     return{query:q,page:page,results:raw.map(mapS)}},function(e1){return hSearch(q,page,per).catch(function(e0){throw new Error('['+e1.message+'] ['+e0.message+']')})})}
 function eDetail(id){return mreq('GET','/wefeed-mobile-bff/subject-api/get?subjectId='+encodeURIComponent(id)).then(function(r){var d=r.data||{},du=d.detailUrl||'',dp=du.indexOf('/')>=0?du.split('/').pop():du;
-  return{subject_id:String(d.subjectId),title:d.title,subject_type:d.subjectType,type:d.subjectType===1?'Movie':'Series',description:d.description,release_date:d.releaseDate,duration:d.duration,imdb_rating:d.imdbRatingValue,genre:d.genre,country:d.countryName,language:d.language,cover:cov(d),detail_path:dp,
+  return{subject_id:String(d.subjectId),title:d.title,subject_type:d.subjectType,type:d.subjectType===1?'Movie':'Series',description:d.description,release_date:d.releaseDate,duration:(isFinite(parseFloat(d.duration))?parseFloat(d.duration):''),imdb_rating:d.imdbRatingValue,genre:d.genre,country:d.countryName,language:d.language,cover:cov(d),detail_path:dp,
     dubs:(d.dubs||[]).filter(function(x){return x&&typeof x==='object'}).map(function(x){return{subject_id:String(x.subjectId!=null?x.subjectId:(x.subject_id!=null?x.subject_id:'')),lang_name:(x.lanName||x.lang_name||x.language||''),language:x.language}}).filter(function(x){return x.subject_id&&x.subject_id!=='undefined'})}})}
 function eEpisodes(id){return mreq('GET','/wefeed-mobile-bff/subject-api/season-info?subjectId='+encodeURIComponent(id)).then(function(r){var ss_=((r.data||{}).seasons)||[];
   return{subject_id:id,seasons:ss_.map(function(s){return{season:s.se==null?1:s.se,episode_count:s.maxEp==null?1:s.maxEp,resolutions:s.resolutions||[]}})}})}
@@ -1524,7 +1527,7 @@ function adultItem(x){
 function listItem(s){var du=String(s.detailUrl||''),dp=du.indexOf('/')>=0?du.split('/').pop():String(s.detailPath||'');
   return{subject_id:String(s.subjectId||''),title:s.title||'',cover:cov(s),imdb_rating:s.imdbRatingValue||'',
     release_date:s.releaseDate||'',subject_type:s.subjectType,detail_path:dp,
-    genre:s.genre||'',country:s.countryName||'',language:s.language||'',duration:s.duration||''}}
+    genre:s.genre||'',country:s.countryName||'',language:s.language||'',duration:(isFinite(parseFloat(s.duration))?parseFloat(s.duration):'')}}
 function subjType(tabId,o){return +((o&&o.st)||(tabId===2?1:2))||0}
 function eList(tabId,page,per,o){o=o||{};per=Math.min(+per||20,20);
   var body={tabId:tabId,subjectType:subjType(tabId,o),sort:o.sort||'Hottest',genre:o.genre||'All',
@@ -1946,7 +1949,8 @@ function openDet(x){
   getDetail(x.id).then(function(d){
     if(cur!==x)return;det=d;if(d.detail_path)x.dp=d.detail_path;
     $('dT').textContent=d.title||x.title;
-    $('dM').textContent=[(d.release_date||'').slice(0,4),d.type,d.duration?Math.round(d.duration/60)+' min':'',d.imdb_rating?'★ '+d.imdb_rating:'',d.genre,d.country].filter(Boolean).join(' · ');
+    var durMin=Math.round(parseFloat(d.duration)/60);
+    $('dM').textContent=[(d.release_date||'').slice(0,4),d.type,(isFinite(durMin)&&durMin>0)?durMin+' min':'',d.imdb_rating?'★ '+d.imdb_rating:'',d.genre,d.country].filter(Boolean).join(' · ');
     $('dP').textContent=d.description||'';fitDesc();
     var isTv=d.subject_type===2||d.type==='Series'||x.type==='Series';x.type=isTv?'Series':'Movie';updDlBtn();updPlayLbl();if(!isTv)prefetchPlay();
     if(d.dubs&&d.dubs.length){var h='<option value="'+esc(x.id)+'">Original</option>',soL=[];d.dubs.forEach(function(u){var uid=String(u.subject_id!=null?u.subject_id:(u.subjectId!=null?u.subjectId:'')),lbl=u.lang_name||u.lanName||u.language||'';if(!uid||uid===String(x.id)||/^original/i.test(lbl))return;soL.push({id:uid,lbl:lbl})});/* Tagalog / Filipino dubs first - they were the ones people looked for and they used to sit buried at the bottom of the list. */soL.sort(function(a,b){var pa=/tagalog|filipino|pinoy/i.test(a.lbl)?0:1,pb=/tagalog|filipino|pinoy/i.test(b.lbl)?0:1;return pa-pb||String(a.lbl).localeCompare(String(b.lbl))});soL.forEach(function(o){h+='<option value="'+esc(o.id)+'">'+esc(o.lbl)+'</option>'});if(soL.length){$('sDub').innerHTML=h;$('dDub').style.display='flex'}}
@@ -2074,9 +2078,10 @@ function killDash(){if(dash){try{dash.reset()}catch(e){}dash=null}}
 var proxyTried={};
 function streamUrl(s,url){
   var raw=url||s.url;
-  if(proxyTried[qIdx])return viaProxy(s,raw);
-  if(NAT&&!window.__soWeb)return viaProxy(s,raw);
-  return raw;
+  /* These CDNs only serve when the request carries the referer/origin the feed
+     specifies. A browser always sends our own origin, which they reject, so
+     every remote stream goes through our relay that can set them. */
+  return viaProxy(s,raw);
 }
 function playStream(i){
   var s=streams[i];if(!s)return;killDash();qIdx=i;spin(true);ppSt=null;

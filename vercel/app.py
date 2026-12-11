@@ -96,6 +96,39 @@ def stream_body(resp, headers):
             pass
 
 
+_H2_CLIENT = None
+_H2_TRIED = False
+
+
+def _h2_client():
+    """Lazily build a shared HTTP/2 client. Returns None when httpx is absent."""
+    global _H2_CLIENT, _H2_TRIED
+    if _H2_TRIED:
+        return _H2_CLIENT
+    _H2_TRIED = True
+    try:
+        import httpx
+        _H2_CLIENT = httpx.Client(http2=True, timeout=httpx.Timeout(90.0),
+                                  follow_redirects=True,
+                                  limits=httpx.Limits(max_connections=32,
+                                                      max_keepalive_connections=16))
+    except Exception:
+        _H2_CLIENT = None
+    return _H2_CLIENT
+
+
+def _h2_body(resp):
+    try:
+        for chunk in resp.iter_bytes(65536):
+            if chunk:
+                yield chunk
+    finally:
+        try:
+            resp.close()
+        except Exception:
+            pass
+
+
 @app.get("/yt/search")
 def yt_search(request: Request):
     q = request.query_params.get("q", "")
@@ -417,9 +450,29 @@ def proxy(request: Request):
             pass
     if not headers.get("User-Agent"):
         headers["User-Agent"] = MEDIA_UA
+    if not headers.get("Accept"):
+        headers["Accept"] = "*/*"
     rng = safe_range(request.headers.get("Range"))
     if rng:
         headers["Range"] = rng
+
+    # Many of the movie CDNs answer 426 Upgrade Required to HTTP/1.1 requests
+    # but serve fine over HTTP/2, which urllib cannot speak. Try httpx first.
+    client = _h2_client()
+    if client is not None:
+        try:
+            req = client.build_request("GET", target, headers=headers)
+            resp = client.send(req, stream=True)
+            ctype = resp.headers.get("Content-Type", "application/octet-stream")
+            hdrs = dict(CORS)
+            for k in ("Content-Range", "Accept-Ranges", "Content-Length"):
+                if resp.headers.get(k):
+                    hdrs[k] = resp.headers[k]
+            return StreamingResponse(_h2_body(resp), status_code=resp.status_code,
+                                     media_type=ctype, headers=hdrs)
+        except Exception:
+            pass
+
     try:
         req = urllib.request.Request(target, headers=headers)
         try:

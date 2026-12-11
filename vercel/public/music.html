@@ -128,6 +128,8 @@ select{background:#ffffff10;border:1px solid var(--line);border-radius:.6rem;pad
 .chips2 button.on{background:#7c3aed33;color:#fff;border-color:#7c3aed88}
 .np{position:fixed;inset:0;background:var(--bg);z-index:40;display:none;flex-direction:column;align-items:center;justify-content:center;gap:.9rem;padding:1.5rem;text-align:center}
 .np.on{display:flex}
+.npseek{display:flex;align-items:center;gap:.6rem;width:min(100%,420px);font-size:.72rem;color:var(--mut);font-variant-numeric:tabular-nums}
+.npseek input[type=range]{flex:1;min-width:0;accent-color:var(--ac2)}
 .np .bigart{width:min(64vw,17rem);aspect-ratio:1;border-radius:1rem;object-fit:cover;background:linear-gradient(135deg,#7c3aed,#86efac);box-shadow:0 1rem 3rem #000a}
 .np .npt{font-size:1.1rem;font-weight:800;max-width:24rem;line-height:1.25}
 .np .npa{color:var(--mut);font-size:.88rem}
@@ -215,6 +217,7 @@ select{background:#ffffff10;border:1px solid var(--line);border-radius:.6rem;pad
   <img class="bigart" id="npArt" alt="">
   <div class="npt" id="npT">Nothing playing</div>
   <div class="npa" id="npA">Choose a song</div>
+  <div class="npseek"><span id="npCur">0:00</span><input type="range" id="npSeek" min="0" max="1000" value="0" step="1" aria-label="Seek"><span id="npDur">0:00</span></div>
   <div class="npctl">
     <button id="npPrev" title="Previous"><svg viewBox="0 0 24 24"><path d="M6 6h2v12H6zm3.5 6 8.5 6V6z"/></svg></button>
     <button class="big" id="npPlay" title="Play / pause"><svg id="npIcon" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></button>
@@ -230,7 +233,7 @@ select{background:#ffffff10;border:1px solid var(--line);border-radius:.6rem;pad
 'use strict';
 var $=function(i){return document.getElementById(i)};
 var AU=$('au'),view=$('view');
-var S={liked:[],local:[],settings:{normalize:true,crossfade:false,lyrics:true,quality:'auto',theme:'dark',shuffle:false,repeat:false}};
+var S={liked:[],local:[],settings:{normalize:true,crossfade:false,lyrics:true,quality:'auto',theme:'midnight',shuffle:false,repeat:false}};
 try{var old=JSON.parse(localStorage.getItem('so_music_state')||'null');if(old){S.liked=old.liked||[];S.local=old.local||[];if(old.settings)Object.keys(old.settings).forEach(function(k){S.settings[k]=old.settings[k]})}}catch(e){}
 function save(){try{localStorage.setItem('so_music_state',JSON.stringify(S))}catch(e){}}
 function esc(x){return String(x==null?'':x).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
@@ -333,7 +336,8 @@ function renderSettings(){
   $('qual').value=S.settings.quality||'auto';$('qual').onchange=function(){S.settings.quality=this.value;save();toast('Quality saved')};
   $('spd').value=String(S.settings.speed||1);$('spd').onchange=function(){S.settings.speed=+this.value;applySpeed();save();toast('Speed '+this.value+'x')};
   $('slp').value=String(S.settings.sleep||0);$('slp').onchange=function(){setSleep(this.value);toast(+this.value?'Sleep timer set':'Sleep timer off')};
-  $('thm').value=S.settings.theme||'midnight';$('thm').onchange=function(){S.settings.theme=this.value;applyTheme();save();toast('Theme saved')};
+  var thmOk=['midnight','amoled','slate'];if(thmOk.indexOf(S.settings.theme)<0)S.settings.theme='midnight';
+  $('thm').value=S.settings.theme;$('thm').onchange=function(){S.settings.theme=this.value;applyTheme();save();toast('Theme saved')};
   $('reset').onclick=function(){if(confirm('Clear all Music Oke data on this device?')){S={liked:[],local:[],settings:S.settings};save();QUEUE=[];cur=-1;setSrc(null);render();toast('Data cleared')}};
   view.querySelectorAll('[data-tog]').forEach(function(b){b.onclick=function(){var k=b.getAttribute('data-tog');S.settings[k]=!S.settings[k];save();if(k==='eqOn'){ensureGraph();applyEq()}renderSettings();toast(k+' '+(S.settings[k]?'on':'off'))}});
   view.querySelectorAll('[data-preset]').forEach(function(b){b.onclick=function(){var n=b.getAttribute('data-preset');setPreset(n);renderSettings();toast('Preset: '+n)}});
@@ -410,6 +414,9 @@ function prev(){if(!QUEUE.length)return;if(AU.currentTime>3){AU.currentTime=0;re
 $('bPlay').onclick=function(){if(!AU.src){if(QUEUE.length)playAt(0);else toast('Pick a song first');return}if(AU.paused)AU.play();else AU.pause()};
 $('bNext').onclick=next;$('bPrev').onclick=prev;
 $('pArt').onclick=function(){if(QUEUE.length){updateNowPlaying();$('np').classList.add('on')}};
+/* The whole track block (art + title + artist) opens Now Playing, not just
+   the 56px thumbnail — on tablets people tap the bar itself. */
+document.querySelector('.pinfo').onclick=function(){if(QUEUE.length){updateNowPlaying();$('np').classList.add('on')}};
 $('npClose').onclick=function(){$('np').classList.remove('on')};
 $('npPlay').onclick=function(){if(AU.paused)AU.play();else AU.pause()};
 $('npNext').onclick=next;$('npPrev').onclick=prev;
@@ -424,7 +431,9 @@ $('bLyrics').onclick=function(){
 $('closeLyrics').onclick=function(){$('lyrics').classList.remove('on')};
 $('pVol').oninput=function(){AU.volume=(+this.value)/100};AU.volume=0.8;
 AU.addEventListener('play',updatePlayIcon);AU.addEventListener('pause',updatePlayIcon);
-AU.addEventListener('timeupdate',function(){$('pCur').textContent=fmt(AU.currentTime);$('pDur').textContent=fmt(AU.duration);if(isFinite(AU.duration))$('pSeek').value=Math.round(AU.currentTime/AU.duration*1000)});
+AU.addEventListener('timeupdate',function(){$('pCur').textContent=fmt(AU.currentTime);$('pDur').textContent=fmt(AU.duration);if(isFinite(AU.duration))$('pSeek').value=Math.round(AU.currentTime/AU.duration*1000);
+  $('npCur').textContent=fmt(AU.currentTime);$('npDur').textContent=fmt(AU.duration);if(isFinite(AU.duration))$('npSeek').value=Math.round(AU.currentTime/AU.duration*1000)});
+$('npSeek').oninput=function(){if(isFinite(AU.duration))AU.currentTime=(+this.value)/1000*AU.duration};
 $('pSeek').oninput=function(){if(isFinite(AU.duration))AU.currentTime=(+this.value)/1000*AU.duration};
 AU.addEventListener('ended',function(){if(S.settings.repeat){AU.currentTime=0;AU.play()}else next()});
 document.addEventListener('keydown',function(e){if(/input|textarea|select/i.test((e.target&&e.target.tagName)||''))return;if(e.key===' '){$('bPlay').click();e.preventDefault()}else if(e.key==='ArrowRight'&&e.shiftKey){next();e.preventDefault()}else if(e.key==='ArrowLeft'&&e.shiftKey){prev();e.preventDefault()}});

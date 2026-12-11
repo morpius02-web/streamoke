@@ -126,6 +126,12 @@ html.nv #pl{background:transparent}
 html.nv #v{visibility:hidden}
 #pl{position:fixed;top:0;right:0;bottom:0;left:0;inset:0;background:#000;z-index:8;display:none;overflow:hidden;user-select:none;-webkit-user-select:none}
 #pl.on{display:block}
+/* Immersive mode. iPadOS gives a home-screen web app no element Fullscreen API
+   and refuses the video-only path there too, so "fullscreen" is a layout state:
+   the player already sits at inset:0, and 100dvh keeps it edge to edge as the
+   status bar and toolbars come and go. */
+@supports (height:100dvh){#pl.on{height:100dvh}}
+#pl.fsx{z-index:2147483000}
 #v{width:100%;height:100%;background:#000;object-fit:contain;display:block}
 #pl button{border:0;background:transparent;color:#fff;text-align:center;border-radius:.5rem}
 #pl button:focus{outline:.16rem solid rgba(168,85,247,.85);outline-offset:.1rem;background:#ffffff26}
@@ -2394,7 +2400,7 @@ function closePlayer(){
   var loc=plCtx&&plCtx.local;
   V.pause();killDash();V.removeAttribute('src');try{V.load()}catch(e){}
   clearInterval(cueT);clearSubs();spin(false);pm('');clearTimeout(clkT);clearTimeout(ovT);$('nxt').style.display='none';
-  PL.classList.remove('on');
+  PL.classList.remove('on');PL.classList.remove('fsx');
   if(window.__ANI&&!loc){try{Android.close();return}catch(e){}}
   if(loc){if(tab==='dl')renderDownloads()}else{$('mDet').classList.add('on');updPlayLbl();$('bPlay').focus();renderContinue()}}
 
@@ -2489,15 +2495,30 @@ function startNative(st,fn,j){
 function browserDl(st,fn,j){
   if(!API){j.rej(new Error('No server and no native downloader'));return}
   var h=Object.assign({},st.headers||{});if(st.cookie)h.Cookie=st.cookie;
-  fetch(API+'/proxy?u='+encodeURIComponent(st.url)+(Object.keys(h).length?'&h='+b64u(h):'')).then(function(r){
-    if(!r.ok)throw new Error('HTTP '+r.status);var tot=+r.headers.get('content-length')||j.total||0;j.total=tot;
-    if(!r.body||!r.body.getReader)return r.blob();
-    var rd=r.body.getReader(),parts=[],got=0;
-    return(function pull(){return rd.read().then(function(x){if(x.done)return new Blob(parts);parts.push(x.value);got+=x.value.length;prog[j.key]={done:got,total:tot};paintAll();return pull()})})()
-  }).then(function(blob){
-    var a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=fn;document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove()},1500);
-    var e=REG[j.key];if(e)e.web=true;completeEntry(e,{name:fn,size:blob.size,path:''});var r=j.res;j.res=null;if(r)r()
-  }).catch(function(x){var r=j.rej;j.rej=null;if(r)r(x)})}
+  /* Let the browser save the file itself. Buffering the movie into a Blob and
+     clicking a blob: URL is what broke downloads on iPad: the whole file had to
+     fit in memory, and iOS refuses a blob download that big. /proxy answers
+     with Content-Disposition: attachment, so this is a plain same-origin
+     download the browser streams to disk (or to Files on iOS). */
+  var url=API+'/proxy?u='+encodeURIComponent(st.url)+'&dl=1&fn='+encodeURIComponent(fn)+
+    (Object.keys(h).length?'&h='+b64u(h):'');
+  try{
+    var sameOrigin=url.indexOf(location.origin)===0;
+    if(!sameOrigin){
+      /* A download attribute is ignored cross-origin, so hand it to a new tab
+         instead of navigating this one away from the app. */
+      var w=window.open(url,'_blank');if(!w){var r1=j.rej;j.rej=null;if(r1)r1(new Error('Allow pop-ups to download'));return}
+    }else{
+      var a=document.createElement('a');
+      a.href=url;a.download=fn;a.rel='noopener';
+      document.body.appendChild(a);a.click();
+      setTimeout(function(){a.remove()},2000);
+    }
+  }catch(x){var r0=j.rej;j.rej=null;if(r0)r0(x);return}
+  var e=REG[j.key];if(e)e.web=true;
+  completeEntry(e,{name:fn,size:j.total||0,path:''});
+  var r=j.res;j.res=null;if(r)r()
+}
 function flushSubtitleDownload(key){
   var e=REG[key];if(!e||!e.subFile||e.subPath!=='pending')return;
   var body=e.subText||'';
@@ -2551,17 +2572,23 @@ function saveSubFile(name,text){
   }catch(e){return ''}
 }
 function grabSub(c,key,deferBrowser){
-  if(!c.sub)return;
   var onlyStore=!!deferBrowser;
   api('/api/stream/'+encodeURIComponent(c.id)+'/captions?se='+c.se+'&ep='+c.ep,30000).then(function(d){
-    var arr=(d.captions||[]).filter(function(s){return s.url}),k=-1;
-    arr.forEach(function(s,i){if(k<0&&((c.sub.code&&s.code===c.sub.code)||s.language===c.sub.language))k=i});
+    var arr=(d.captions||[]).filter(function(s){return s.url}),k=-1,want=c.sub||null;
+    /* The download carries the subtitle with the video, so fall back to English
+       and then to whatever the release ships when nothing was picked here. */
+    arr.forEach(function(s,i){if(k<0&&want&&((want.code&&s.code===want.code)||s.language===want.language))k=i});
+    if(k<0)arr.forEach(function(s,i){if(k<0&&/^en([-_]|$)/i.test(String(s.code||s.language||'')))k=i});
+    if(k<0&&arr.length)k=0;
     if(k<0)return;var s=arr[k],nm=subFileName(REG[key]&&REG[key].file,s);
     return getText(s.url).then(function(x){
       var out=srtText(x),pth=onlyStore?'pending':saveSubFile(nm,out);
       return subPut(key,{language:s.language,code:s.code,text:x,file:nm,path:pth}).then(function(){
         var store=REG[key];if(store&&onlyStore)store.subText=x;
         var e=REG[key];if(e){e.subLang=s.language||s.code||'CC';e.subFile=nm;e.subPath=pth;saveReg();refreshDlUi()}
+        /* Deferred only so the video download gets the first gesture; save the
+           subtitle a moment later so the browser doesn't drop the second one. */
+        if(onlyStore)setTimeout(function(){flushSubtitleDownload(key)},1200)
       })
     })
   }).catch(function(){})}
@@ -2872,16 +2899,34 @@ function soToggleFs(){
   var box=$('pl'),vid=$('v');if(!box)return;
   try{
     if(document.fullscreenElement){if(document.exitFullscreen)document.exitFullscreen();return}
+    if(box.classList.contains('fsx')){box.classList.remove('fsx');return}
     var iOS=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
-    /* iPad "Save to Home Screen" web apps have no Fullscreen API for a div;
-       Safari's video-only fullscreen is the reliable path there. */
-    if(iOS&&vid&&vid.webkitEnterFullscreen){vid.webkitEnterFullscreen();return}
+    var standalone=!!(navigator.standalone||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches));
     if(box.requestFullscreen){
       var p=box.requestFullscreen();
-      if(p&&p.catch)p.catch(function(){if(vid&&vid.webkitEnterFullscreen)vid.webkitEnterFullscreen()});
+      if(p&&p.catch)p.catch(function(){soCssFs(box,vid)});
       return;
     }
-    if(vid&&vid.webkitEnterFullscreen){vid.webkitEnterFullscreen();return}
+    /* iPadOS: no element Fullscreen API. Safari can still hand the video to the
+       system player, but a home-screen web app refuses it and leaves a black
+       frame, so there the layout state is the only path that works. */
+    if(iOS&&vid&&vid.webkitEnterFullscreen&&!standalone){
+      try{vid.webkitEnterFullscreen()}catch(e){soCssFs(box,vid);return}
+      setTimeout(function(){if(!vid.webkitDisplayingFullscreen)soCssFs(box,vid)},450);
+      return;
+    }
+    if(!iOS&&vid&&vid.webkitEnterFullscreen){try{vid.webkitEnterFullscreen();return}catch(e){}}
+    soCssFs(box,vid);
+  }catch(e){soCssFs($('pl'),$('v'))}
+}
+/* Fill the screen with the app's own player: hides nothing else because #pl is
+   already the top layer, but locks the dynamic viewport and landscape. */
+function soCssFs(box,vid){
+  if(!box)return;
+  box.classList.add('fsx');
+  try{
+    if(screen.orientation&&screen.orientation.lock&&matchMedia('(pointer:coarse)').matches)
+      screen.orientation.lock('landscape').catch(function(){});
   }catch(e){}
 }
 $('bFs').onclick=function(){soToggleFs()};

@@ -1498,12 +1498,15 @@ function eStreams(id,se,ep,dp){
       return nat(url,{'User-Agent':WEB_UA,'Referer':ref,'Accept':'application/json','x-client-info':'{"timezone":"Asia/Calcutta"}','x-request-lang':'en','x-vip-restrict':'0','x-no-high-risk-restrict':'0','x-source':'moviebox','Authorization':'Bearer '+tk},'')
         .then(function(r){if(r.status!==200)return null;var j=jparse(r.text);if(!j||!j.data)return null;var d=j.data||{};if(!((d.streams||[]).length||(d.dash||[]).length))return null;return{dom:dom,d:d}},function(){return null})});
     var natP=mreq('GET','/wefeed-mobile-bff/subject-api/play-info?subjectId='+id+'&se='+se+'&ep='+ep).then(function(r){return r.data||{}},function(){return{}});
-    return Promise.all([Promise.all(webs),natP]).then(function(x){var out=[],seen={},web=null;
-      for(var i=0;i<x[0].length;i++)if(x[0][i]){web=x[0][i];break}
-      if(web){var dom=web.dom;(web.d.streams||[]).forEach(function(st){var u=st.url;if(!u||seen[u]||isBad(u))return;seen[u]=1;var rt=String(st.resolutions==null?'unknown':st.resolutions),qvv=qv(rt),sz=parseInt(st.size||0,10)||0;
+    return Promise.all([Promise.all(webs),natP]).then(function(x){var out=[],seen={};
+      /* Collect from every mirror, not just the first that answers. Each mirror
+         hands back URLs on a different CDN host, and some hosts refuse traffic
+         from datacenter IPs, so having all of them gives the player real
+         fallbacks instead of retrying the same blocked host. */
+      x[0].forEach(function(web){if(!web)return;var dom=web.dom;(web.d.streams||[]).forEach(function(st){var u=st.url;if(!u||seen[u]||isBad(u))return;seen[u]=1;var rt=String(st.resolutions==null?'unknown':st.resolutions),qvv=qv(rt),sz=parseInt(st.size||0,10)||0;
           out.push({source:'Web CDN ('+dom+')',format:st.format||'MP4',quality:qvv?qvv+'p':rt,quality_value:qvv,resolution_tag:rt,url:u,size_mb:sz?Math.round(sz/1048576*10)/10:0,size_bytes:sz,codec:st.codecName,duration_sec:st.duration,headers:{'User-Agent':'Mozilla/5.0','Referer':dom+'/','Origin':dom}})});
         (web.d.dash||[]).forEach(function(d){var cookie=d.signCookie,fu=(cookie?policyRes(cookie):null)||d.url;if(!fu||seen[fu]||isBad(fu)||isBad(d.url))return;seen[fu]=1;var rt=String(d.resolutions==null?'adaptive':d.resolutions);
-          out.push({source:'Web DASH ('+dom+')',format:'DASH',quality:rt.indexOf('1080')>=0?'1080p (Adaptive)':'Adaptive',quality_value:rt.indexOf('1080')>=0?1080:999,resolution_tag:rt,url:fu,size_mb:0,codec:'hevc/h264',duration_sec:null,cookie:cookie,headers:{'User-Agent':'Mozilla/5.0','Referer':dom+'/','Origin':dom}})})}
+          out.push({source:'Web DASH ('+dom+')',format:'DASH',quality:rt.indexOf('1080')>=0?'1080p (Adaptive)':'Adaptive',quality_value:rt.indexOf('1080')>=0?1080:999,resolution_tag:rt,url:fu,size_mb:0,codec:'hevc/h264',duration_sec:null,cookie:cookie,headers:{'User-Agent':'Mozilla/5.0','Referer':dom+'/','Origin':dom}})})});
       (x[1].streams||[]).forEach(function(st){var ru=st.url;if(!ru||isBad(ru))return;var cookie=st.signCookie,pu=cookie?policyRes(cookie):null,fu=pu||ru;if(seen[fu]||isBad(fu))return;seen[fu]=1;
         var rt=String(st.resolutions==null?'':st.resolutions),qvv=qv(rt),sz=parseInt(st.size||0,10)||0;
         out.push({source:'Mobile Native CDN',format:(pu||/\.mpd/.test(fu))?'DASH':(st.format||'MP4'),quality:qvv?qvv+'p':(rt||'Default'),quality_value:qvv,resolution_tag:rt,url:fu,size_mb:sz?Math.round(sz/1048576*10)/10:0,size_bytes:sz,codec:st.codecName,duration_sec:st.duration,cookie:cookie,streamId:st.id,headers:{'User-Agent':MOD_UA,'Referer':'https://api3.aoneroom.com/'}})});
@@ -2094,7 +2097,7 @@ function playStream(i){
     if(window.dashjs)go();else{var sc=document.createElement('script');sc.src='https://cdn.jsdelivr.net/npm/dashjs@4.7.4/dist/dash.all.min.js';sc.onload=go;sc.onerror=function(){nextFallback(i)};document.head.appendChild(sc)}
   }else{V.removeAttribute('src');V.src=streamUrl(s);var p=V.play();if(p&&p.catch)p.catch(function(){})}
 }
-function nextFallback(i,t){var n=i+1;if(n<streams.length){pm('Trying another source…');playStream(n);resumeAt(t)}else{spin(false);pm('Cannot play this stream. Try another quality.',true)}}
+function nextFallback(i,t){var n=i+1;if(n<streams.length){pm('Trying another source…');playStream(n);resumeAt(t)}else{spin(false);pm(streams.length?'No source could be reached from this server. Try another quality or a different title.':'No playable source was found for this title.',true)}}
 var errTry=0,lastT=0,retryAt=0;
 function localFallback(){spin(false);pm('Cannot play this file.',true)}
 V.addEventListener('error',function(){var s=streams[qIdx];if(s&&s.local){localFallback();return}

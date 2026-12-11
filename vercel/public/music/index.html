@@ -19,6 +19,30 @@
       rel="stylesheet"
       href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400..800;1,9..40,400..800&display=swap"
     />
+    <!--
+      A tab can outlive a deploy. When that happens the document it already holds
+      points at chunk names the new build deleted, every module 404s, and the app
+      is simply blank. Reload once from the network instead of leaving the page
+      dead: the query string defeats the stale document cache, and the timestamp
+      guard stops a genuinely broken build from looping.
+    -->
+    <script>
+      (function () {
+        var KEY = 'music-oke:stale-shell';
+        window.addEventListener('error', function (event) {
+          var node = event.target;
+          if (!node || node.tagName !== 'SCRIPT') return;
+          try {
+            var last = Number(sessionStorage.getItem(KEY) || 0);
+            if (Date.now() - last < 30000) return;
+            sessionStorage.setItem(KEY, String(Date.now()));
+          } catch (e) { return; }
+          var url = new URL(location.href);
+          url.searchParams.set('fresh', String(Date.now()));
+          location.replace(url.toString());
+        }, true);
+      })();
+    </script>
     <script type="module" crossorigin src="/music/assets/index-CHiAd51Q.js"></script>
     <link rel="modulepreload" crossorigin href="/music/assets/rolldown-runtime-COiEfhsA.js">
     <link rel="modulepreload" crossorigin href="/music/assets/react-Dm4kInid.js">
@@ -34,6 +58,6 @@
     <link rel="stylesheet" crossorigin href="/music/assets/index-BhNh3VOY.css">
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root"></div>
   </body>
 </html>

@@ -800,6 +800,312 @@ async def ytmedia(request: Request):
         return Response(status_code=502, content=str(e))
 
 
+# ---- Deezer source ---------------------------------------------------------------
+#
+# YouTube answers this backend with "Sign in to confirm you're not a bot" because
+# the gate is applied per egress address. Deezer has no such gate: an account
+# session (the `arl` cookie) is enough, and its CDN serves the file directly.
+# The protocol is Deezer's own, ported from Spotui's DeezerSession/DeezerCrypto
+# (GPLv3, github.com/Spotui/Spotui):
+#
+#   1. deezer.getUserData with `Cookie: arl=…` bootstraps an api_token, the
+#      session id, and the account's license_token + entitled quality.
+#   2. song.getListData returns the per-track TRACK_TOKEN.
+#   3. POST media.deezer.com/v1/get_url exchanges license_token + TRACK_TOKEN
+#      for a CDN URL, with cipher BF_CBC_STRIPE.
+#   4. That stream is Blowfish-CBC encrypted on every third 2048-byte chunk,
+#      keyed by MD5(track_id) folded with a fixed secret.
+#
+# DEEZER_ARL can be set deployment-wide; a per-request arl (from Settings)
+# takes precedence, exactly like YT_COOKIE.
+
+DEEZER_ARL = os.environ.get("DEEZER_ARL", "").strip()
+DEEZER_UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+             "(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36")
+DEEZER_SECRET = b"g4el58wc0zvf9na1"
+DEEZER_IV = bytes([0, 1, 2, 3, 4, 5, 6, 7])
+DEEZER_CHUNK = 2048
+DEEZER_QUALITY_NAME = {9: "FLAC", 3: "MP3 320", 1: "MP3 128"}
+DEEZER_FORMAT = {9: "FLAC", 3: "MP3_320", 1: "MP3_128"}
+_deezer_sessions = {}
+
+
+def _deezer_arl(request=None, supplied: str = "") -> str:
+    return (supplied or "").strip() or DEEZER_ARL
+
+
+def _deezer_post(url: str, body: dict, cookie: str) -> dict:
+    payload = json.dumps(body).encode()
+    req = urllib.request.Request(url, data=payload, headers={
+        "User-Agent": DEEZER_UA,
+        "Content-Type": "application/json",
+        "Accept": "application/json",
+        "Cookie": cookie,
+        "Origin": "https://www.deezer.com",
+        "Referer": "https://www.deezer.com/",
+    })
+    with urllib.request.urlopen(req, timeout=25) as resp:
+        return json.loads(resp.read().decode("utf-8", "replace"))
+
+
+def _deezer_gw(arl: str, method: str, body: dict, token: str = "null", sid: str = "") -> dict:
+    cookie = "arl=" + arl + (("; sid=" + sid) if sid else "")
+    url = ("https://www.deezer.com/ajax/gw-light.php?method=" + method +
+           "&input=3&api_version=1.0&api_token=" + urllib.parse.quote(token or "null"))
+    return _deezer_post(url, body, cookie)
+
+
+def _deezer_session(arl: str) -> dict:
+    """Bootstrap (and cache) the account session for [arl]."""
+    cached = _deezer_sessions.get(arl)
+    if cached and cached.get("license") and time.time() - cached["at"] < 1200:
+        return cached
+    data = _deezer_gw(arl, "deezer.getUserData", {})
+    results = data.get("results") or {}
+    if not isinstance(results, dict) or not results.get("checkForm"):
+        raise ValueError("Deezer refused the session: the arl cookie is invalid or logged out")
+    user_id = results.get("USER_ID") or 0
+    options = ((results.get("USER") or {}).get("OPTIONS") or {})
+    if not user_id or not options:
+        raise ValueError("Deezer returned no account for this arl cookie")
+    quality = 9 if (options.get("web_lossless") or options.get("mobile_lossless")) else \
+        3 if (options.get("web_hq") or options.get("mobile_hq")) else 1
+    session = {
+        "token": results["checkForm"],
+        "sid": results.get("SESSION_ID") or "",
+        "license": options.get("license_token") or "",
+        "quality": quality,
+        "user": user_id,
+        "at": time.time(),
+    }
+    _deezer_sessions[arl] = session
+    return session
+
+
+def _deezer_track_token(session: dict, arl: str, track_id: str) -> str:
+    data = _deezer_gw(arl, "song.getListData", {"sng_ids": [int(track_id)]},
+                      token=session["token"], sid=session["sid"])
+    results = data.get("results") or {}
+    rows = results.get("data") or []
+    if not rows:
+        raise ValueError("Deezer returned no data for track " + str(track_id))
+    token = rows[0].get("TRACK_TOKEN") or ""
+    if not token:
+        raise ValueError("Deezer did not release a stream token for track " + str(track_id))
+    return token
+
+
+def _deezer_stream_url(session: dict, arl: str, track_id: str, retry: bool = True) -> str:
+    token = _deezer_track_token(session, arl, track_id)
+    body = {
+        "license_token": session["license"],
+        "media": [{"type": "FULL",
+                   "formats": [{"cipher": "BF_CBC_STRIPE",
+                                "format": DEEZER_FORMAT[session["quality"]]}]}],
+        "track_tokens": [token],
+    }
+    data = _deezer_post("https://media.deezer.com/v1/get_url", body, "arl=" + arl)
+    for row in data.get("data") or []:
+        for error in row.get("errors") or []:
+            # 2001: the track token went stale. Refresh it once.
+            if error.get("code") == 2001 and retry:
+                _deezer_sessions.pop(arl, None)
+                return _deezer_stream_url(_deezer_session(arl), arl, track_id, retry=False)
+        for media in row.get("media") or []:
+            for source in media.get("sources") or []:
+                url = source.get("url")
+                if url:
+                    return url
+    raise ValueError("Deezer returned no stream URL (the account may not be entitled to this track)")
+
+
+def _deezer_key(track_id: str) -> bytes:
+    """The Blowfish key: MD5(track id) hex folded with Deezer's fixed secret."""
+    digest = hashlib.md5(str(track_id).encode()).hexdigest()
+    return bytes(ord(digest[i]) ^ ord(digest[i + 16]) ^ DEEZER_SECRET[i] for i in range(16))
+
+
+def _deezer_decrypt(raw: bytes, track_id: str, first_index: int = 0) -> bytes:
+    """Decrypt BF_CBC_STRIPE: every third 2048-byte chunk, from the start of file.
+
+    Each chunk is its own CBC message. Spotui decrypts with `Cipher.doFinal`,
+    which resets to the IV afterwards, so a fresh cipher per chunk is required:
+    pycryptodome would otherwise chain the state across chunks and corrupt
+    everything after the first one.
+    """
+    try:
+        from Crypto.Cipher import Blowfish
+    except Exception as exc:  # pragma: no cover - dependency guard
+        raise RuntimeError("pycryptodome is required to decrypt Deezer streams") from exc
+    key = _deezer_key(track_id)
+    out = bytearray(raw)
+    for offset in range(0, len(out) - DEEZER_CHUNK + 1, DEEZER_CHUNK):
+        index = first_index + offset // DEEZER_CHUNK
+        if index % 3 == 0:
+            cipher = Blowfish.new(key, Blowfish.MODE_CBC, DEEZER_IV)
+            out[offset:offset + DEEZER_CHUNK] = cipher.decrypt(bytes(out[offset:offset + DEEZER_CHUNK]))
+    return bytes(out)
+
+
+@app.get("/deezer/status")
+async def deezer_status(request: Request):
+    """Whether a Deezer session is usable, and what quality it entitles."""
+    arl = _deezer_arl(request, request.query_params.get("arl") or "")
+    if not arl:
+        return JSONResponse({"session": False, "reason": "no arl cookie set"}, headers=CORS)
+    try:
+        session = await run_in_threadpool(_deezer_session, arl)
+        return JSONResponse({
+            "session": True,
+            "quality": DEEZER_QUALITY_NAME[session["quality"]],
+            "user": session["user"],
+        }, headers=CORS)
+    except Exception as exc:
+        return JSONResponse({"session": False, "reason": str(exc)}, headers=CORS)
+
+
+@app.get("/deezer/resolve")
+async def deezer_resolve(request: Request):
+    """Resolve a track to a playable Deezer stream, by ISRC or title/artist."""
+    params = request.query_params
+    arl = _deezer_arl(request, params.get("arl") or "")
+    if not arl:
+        return JSONResponse({"error": "no arl cookie set"}, status_code=400, headers=CORS)
+
+    track_id = params.get("id") or ""
+    isrc = (params.get("isrc") or "").strip().upper()
+    query = " ".join(x for x in [(params.get("artist") or "").strip(),
+                                 (params.get("title") or "").strip()] if x)
+    duration = int(params.get("duration") or 0)
+
+    def run():
+        if not track_id:
+            found = ""
+            if isrc:
+                try:
+                    data = json.loads(urllib.request.urlopen(
+                        urllib.request.Request("https://api.deezer.com/track/isrc:" + isrc,
+                                               headers={"User-Agent": DEEZER_UA}),
+                        timeout=15).read())
+                    if not data.get("error"):
+                        found = str(data.get("id") or "")
+                except Exception:
+                    found = ""
+            if not found and query:
+                limit = 5 if duration else 1
+                url = ("https://api.deezer.com/search/track?q=" +
+                       urllib.parse.quote(query) + "&limit=" + str(limit))
+                data = json.loads(urllib.request.urlopen(
+                    urllib.request.Request(url, headers={"User-Agent": DEEZER_UA}),
+                    timeout=15).read())
+                best, best_delta = "", 1 << 30
+                for row in data.get("data") or []:
+                    rid = str(row.get("id") or "")
+                    if not rid:
+                        continue
+                    delta = abs(int(row.get("duration") or 0) - duration) if duration else 0
+                    if delta < best_delta:
+                        best, best_delta = rid, delta
+                # More than ten seconds out is a cover, a remix or another song.
+                found = best if (not duration or best_delta <= 10) else ""
+            track_id_local = found
+        else:
+            track_id_local = track_id
+        if not track_id_local:
+            raise ValueError("no Deezer match for this track")
+        session = _deezer_session(arl)
+        url = _deezer_stream_url(session, arl, track_id_local)
+        return {"url": url, "track": track_id_local,
+                "quality": DEEZER_QUALITY_NAME[session["quality"]]}
+
+    try:
+        result = await run_in_threadpool(run)
+    except Exception as exc:
+        return JSONResponse({"error": str(exc)}, status_code=502, headers=CORS)
+
+    # Hand back a same-origin URL so the page needs no CORS from dzcdn.net.
+    relayed = "/deezer/media?track=" + result["track"] + "&url=" + urllib.parse.quote(result["url"], safe="")
+    result["url"] = relayed
+    return JSONResponse(result, headers=CORS)
+
+
+@app.get("/deezer/media")
+async def deezer_media(request: Request):
+    """Relay a Deezer CDN stream, decrypting the Blowfish stripes.
+
+    Ranges are aligned down to the 2048-byte chunk grid because decryption is
+    chunk-aligned; the leading bytes are then trimmed so the caller still gets
+    exactly the range it asked for.
+    """
+    target = request.query_params.get("url") or ""
+    track_id = request.query_params.get("track") or ""
+    parsed = urllib.parse.urlparse(target)
+    host = parsed.hostname or ""
+    if parsed.scheme != "https" or not (host.endswith("dzcdn.net") or host.endswith("deezer.com")):
+        return Response(status_code=400, content="host not allowed")
+    if not track_id.isdigit():
+        return Response(status_code=400, content="track id required")
+
+    range_header = request.headers.get("range") or ""
+    start = end = None
+    if range_header.startswith("bytes="):
+        piece = range_header[6:].split(",")[0].strip()
+        if "-" in piece:
+            left, _, right = piece.partition("-")
+            if left.strip():
+                start = int(left)
+                end = int(right) if right.strip() else None
+            elif right.strip():
+                # A suffix range ("bytes=-5000") is rare for audio; pass it through.
+                start = None
+
+    def run():
+        headers = {"User-Agent": DEEZER_UA}
+        aligned = 0
+        if start is not None:
+            aligned = (start // DEEZER_CHUNK) * DEEZER_CHUNK
+            headers["Range"] = "bytes=" + str(aligned) + "-" + (str(end) if end is not None else "")
+        req = urllib.request.Request(target, headers=headers)
+        try:
+            with urllib.request.urlopen(req, timeout=60) as resp:
+                raw = resp.read()
+                total = None
+                content_range = resp.headers.get("Content-Range") or ""
+                if "/" in content_range:
+                    total = int(content_range.rsplit("/", 1)[1])
+                elif start is None:
+                    total = int(resp.headers.get("Content-Length") or len(raw))
+                return raw, resp.status, resp.headers.get("Content-Type"), total, aligned
+        except urllib.error.HTTPError as exc:
+            return b"", exc.code, None, None, 0
+
+    try:
+        raw, status, media_type, total, aligned = await run_in_threadpool(run)
+    except Exception as exc:
+        return Response(status_code=502, content=str(exc))
+    if status >= 400:
+        return Response(status_code=status, content=b"")
+
+    data = _deezer_decrypt(raw, track_id, first_index=aligned // DEEZER_CHUNK)
+    out_headers = {"Accept-Ranges": "bytes", "Access-Control-Allow-Origin": "*",
+                   "Cache-Control": "private, max-age=3600"}
+
+    if start is None:
+        if total is not None:
+            out_headers["Content-Length"] = str(len(data))
+        return Response(content=data, media_type=media_type or "audio/mpeg", headers=out_headers)
+
+    trim = start - aligned
+    body = data[trim:]
+    if end is not None:
+        body = body[: end - start + 1]
+    if total is None:
+        total = aligned + len(data)
+    out_headers["Content-Range"] = "bytes " + str(start) + "-" + str(start + len(body) - 1) + "/" + str(total)
+    out_headers["Content-Length"] = str(len(body))
+    return Response(content=body, status_code=206, media_type=media_type or "audio/mpeg", headers=out_headers)
+
+
 def _static_response(candidate: str):
     """Serve a file from public/ with cache headers that match its name.
 

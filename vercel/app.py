@@ -3,11 +3,14 @@ import base64
 import hashlib
 import json
 import os
+import queue
 import re
+import threading
 import time
 import urllib.error
 import urllib.parse
 import urllib.request
+import zipfile
 
 from fastapi import FastAPI, Request
 from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Response, StreamingResponse
@@ -599,6 +602,162 @@ def proxy(request: Request):
                                   media_type=ctype, headers=hdrs)
     except Exception as e:
         return JSONResponse({"error": str(e)}, status_code=502, headers=CORS)
+
+
+# ---------------------------------------------------------------------------
+# Bundle download: one .zip holding the video and the subtitle picked with it.
+#
+# The plain path clicks an <a download> at /proxy, and Safari on iPad sometimes
+# ignores that and plays the file in a tab instead of saving it. A single
+# attachment response cannot be swallowed that way, and it also keeps the pair
+# together: the subtitle lands next to the video instead of being saved
+# separately (or not at all).
+# ---------------------------------------------------------------------------
+
+
+class _ZipPipe:
+    """Write-only sink so zipfile can stream into a queue as it goes."""
+
+    def __init__(self, sink):
+        self.sink = sink
+
+    def write(self, data):
+        if data:
+            self.sink.put(bytes(data))
+        return len(data)
+
+    def flush(self):
+        pass
+
+
+def _bundle_headers(request: Request) -> dict:
+    """Same header contract as /proxy: a base64 JSON blob plus an optional cookie."""
+    headers = {}
+    blob = request.query_params.get("h", "")
+    if blob:
+        try:
+            padded = blob + "=" * (-len(blob) % 4)
+            decoded = json.loads(base64.urlsafe_b64decode(padded).decode("utf-8"))
+            if isinstance(decoded, dict):
+                headers = {str(k): str(v) for k, v in decoded.items() if v is not None}
+        except Exception:
+            pass
+    cookie = request.query_params.get("c", "")
+    if cookie:
+        headers["Cookie"] = cookie
+    headers.setdefault("User-Agent", MEDIA_UA)
+    headers.setdefault("Accept", "*/*")
+    return headers
+
+
+def _bundle_name(raw: str) -> str:
+    clean = re.sub(r'[\r\n"\\/:*?<>|]+', "_", raw or "movie").strip(" ._")
+    return (clean or "movie")[:90]
+
+
+def _bundle_ext(url: str, ctype: str = "") -> str:
+    ext = os.path.splitext(urllib.parse.urlsplit(url).path)[1].lower().lstrip(".")
+    if ext in ("mp4", "mkv", "webm", "m4v", "mov", "avi", "ts"):
+        return ext
+    ctype = (ctype or "").lower()
+    if "matroska" in ctype:
+        return "mkv"
+    if "webm" in ctype:
+        return "webm"
+    return "mp4"
+
+
+def _sub_ext(url: str, body: bytes) -> str:
+    ext = os.path.splitext(urllib.parse.urlsplit(url).path)[1].lower().lstrip(".")
+    if ext in ("srt", "ass", "ssa", "vtt", "sub"):
+        return ext
+    head = body[:600].lstrip(b"\xef\xbb\xbf").lstrip()
+    if head[:6] == b"WEBVTT":
+        return "vtt"
+    if head[:13] == b"[Script Info]" or b"\nDialogue:" in body[:8000]:
+        return "ass"
+    return "srt"
+
+
+def _open_bundle_media(target: str, headers: dict):
+    """Open a media URL for reading. Returns (chunk iterator, content type)."""
+    client = _h2_client()
+    if client is not None:
+        try:
+            req = client.build_request("GET", target, headers=headers)
+            resp = client.send(req, stream=True)
+            if resp.status_code >= 400:
+                resp.close()
+                raise RuntimeError("upstream %s" % resp.status_code)
+            return _h2_body(resp), resp.headers.get("Content-Type", "application/octet-stream")
+        except Exception:
+            pass
+    req = urllib.request.Request(target, headers=headers)
+    resp = urllib.request.urlopen(req, timeout=90)
+    return stream_body(resp, {}), resp.headers.get("Content-Type", "application/octet-stream")
+
+
+@app.get("/bundle")
+def bundle(request: Request):
+    video = request.query_params.get("v", "")
+    if not video:
+        return JSONResponse({"error": "missing v"}, status_code=400, headers=CORS)
+    name = _bundle_name(request.query_params.get("n", ""))
+    headers = _bundle_headers(request)
+    sub_url = request.query_params.get("s", "")
+
+    try:
+        chunks, ctype = _open_bundle_media(video, headers)
+    except Exception as e:
+        return JSONResponse({"error": str(e)}, status_code=502, headers=CORS)
+
+    sub_name, sub_body = "", b""
+    if sub_url:
+        try:
+            sreq = urllib.request.Request(sub_url, headers=headers)
+            with urllib.request.urlopen(sreq, timeout=45) as sresp:
+                sub_body = sresp.read(4 * 1024 * 1024)
+            if sub_body:
+                sub_name = "%s.%s" % (name, _sub_ext(sub_url, sub_body))
+        except Exception:
+            sub_body = b""
+
+    video_name = "%s.%s" % (name, _bundle_ext(video, ctype))
+    sink: "queue.Queue" = queue.Queue(maxsize=8)
+    done = object()
+
+    def worker():
+        # ZIP_STORED: the video is already compressed, so deflating it would only
+        # cost time and CPU. zipfile writes the entries with data descriptors, so
+        # sizes never have to be known in advance.
+        try:
+            with zipfile.ZipFile(_ZipPipe(sink), "w", zipfile.ZIP_STORED, allowZip64=True) as zf:
+                with zf.open(video_name, "w", force_zip64=True) as dst:
+                    for chunk in chunks:
+                        if chunk:
+                            dst.write(chunk)
+                if sub_name and sub_body:
+                    zf.writestr(sub_name, sub_body)
+        except Exception:
+            pass
+        finally:
+            sink.put(done)
+
+    threading.Thread(target=worker, daemon=True).start()
+
+    def body():
+        while True:
+            item = sink.get()
+            if item is done:
+                break
+            yield item
+
+    return StreamingResponse(
+        body(),
+        media_type="application/zip",
+        headers={"Content-Disposition": 'attachment; filename="%s.zip"' % name,
+                 "Cache-Control": "no-store", **CORS},
+    )
 
 
 @app.api_route("/hls/{rest:path}", methods=["GET", "HEAD"])

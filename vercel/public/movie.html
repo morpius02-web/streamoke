@@ -1259,7 +1259,7 @@ header h1 span{color:#f5f2ec}
   <div class="epg" id="dlEps"></div>
 </div>
 <div id="dlMov" style="display:none"></div>
-<div class="row"><button class="btn pri" id="bDlStart" type="button"><svg class="ic" viewBox="0 0 24 24"><path d="M12 3v10.17l3.59-3.58L17 11l-5 5-5-5 1.41-1.41L11 13.17V3zM5 18h14v2H5z"/></svg><span>Download</span></button></div>
+<div class="row"><button class="btn pri" id="bDlStart" type="button"><svg class="ic" viewBox="0 0 24 24"><path d="M12 3v10.17l3.59-3.58L17 11l-5 5-5-5 1.41-1.41L11 13.17V3zM5 18h14v2H5z"/></svg><span>Download</span></button><button class="btn" id="bDlZip" type="button"><svg class="ic" viewBox="0 0 24 24"><path d="M4 4h5v2H4zm0 4h5v2H4zm0 4h5v2H4zm0 4h5v2H4zM13 4h7v2h-7zm0 4h7v2h-7zm0 4h7v2h-7zm0 4h7v2h-7z" opacity=".38"/><path d="M9 3h3v8h2.6L10.5 16 6.4 11H9z"/></svg><span>Video + subtitle (.zip)</span></button></div>
 <div class="msg" id="dlMsg" style="padding:0"></div>
 <div class="dl-list" id="dlList"></div>
 </div></div>
@@ -2693,13 +2693,51 @@ function downloadUrl(s,label){
   try{
     var p=new URL(u,location.href);
     if(p.pathname==='/proxy'&&p.searchParams.get('u')){
-      var out='/proxy?u='+encodeURIComponent(p.searchParams.get('u'));
-      var h=p.searchParams.get('h');if(h)out+='&h='+encodeURIComponent(h);
-      out+='&dl=1&fn='+encodeURIComponent(safeName(label)+'.mp4');
-      return out;
+      /* Keep the origin. The movie CDNs answer 426 to this deployment's own
+         egress, so streams are relayed from a second host; rewriting an
+         absolute relay URL to a bare "/proxy" sent the download to the wrong
+         server and it failed. */
+      p.searchParams.set('dl','1');
+      p.searchParams.set('fn',safeName(label)+'.mp4');
+      return p.origin===location.origin?p.pathname+p.search:p.href;
     }
   }catch(e){}
   return u;
+}
+/* One .zip with the video and the subtitle picked next to it. /bundle on this
+   server builds it, so it arrives as a single attachment instead of a tab that
+   plays the file, and the pair always stays together. */
+function bundleSource(pick){
+  var u=streamUrl(pick);
+  try{u=new URL(u,location.href).href}catch(e){}
+  return u;
+}
+/* /bundle is served by the Stream Oke site, which is not where the Android app
+   runs its pages from (file:///android_asset/...), so the base has to be spelled
+   out there. On the web the page is already on that origin. */
+function bundleBase(){return /^https?:/i.test(location.protocol)?'':'https://streamoke.vercel.app'}
+function bundleUrlFor(c,se,ep,q,label){
+  return findStreams({id:c.id,se:se,ep:ep,dp:c.dp}).then(function(all){
+    var mp4=all.filter(function(x){return !/dash/i.test(x.format||'')&&!/\.mpd(\?|$)/i.test(x.url||'')});
+    mp4.sort(function(a,b){return (b.quality_value||0)-(a.quality_value||0)});
+    var pick=(q?mp4.filter(function(x){return x.quality_value===q})[0]:null)||mp4[0];
+    if(!pick)throw new Error('No downloadable MP4 for this item');
+    var out=bundleBase()+'/bundle?v='+encodeURIComponent(bundleSource(pick))+'&n='+encodeURIComponent(safeName(label));
+    var si=parseInt(($('sDlSub')||{}).value,10);
+    var sub=isNaN(si)?null:dlSubs[si];
+    if(sub&&sub.url){
+      var su=sub.url;
+      if(API&&/^https?:/i.test(su))su=API+'/proxy?u='+encodeURIComponent(su);
+      out+='&s='+encodeURIComponent(su);
+    }
+    return out;
+  });
+}
+function zipStart(url,label){
+  var a=document.createElement('a');
+  a.href=url;a.download=safeName(label)+'.zip';a.rel='noopener';
+  a.style.display='none';document.body.appendChild(a);a.click();
+  setTimeout(function(){a.remove()},2000);
 }
 function directDownloadOne(c,se,ep,q,label){
   return findStreams({id:c.id,se:se,ep:ep,dp:c.dp}).then(function(all){
@@ -2718,7 +2756,7 @@ $('bDlStart').onclick=function(){
   dm.textContent='Starting browser download…';
   if(!c.tv){
     directDownloadOne(c,0,0,q,c.title).then(function(){dm.textContent='Download started in your browser.';dm.className='msg ok'},
-      function(e){dm.textContent=(e&&e.message)||'Download failed.';dm.className='msg bad'});
+      function(e){dm.textContent=((e&&e.message)||'Download failed.')+' Try “Video + subtitle (.zip)” below.';dm.className='msg bad'});
     return;
   }
   var eps=[];for(var k in selEp)if(selEp[k]){var p=k.split(':');eps.push({se:+p[0],ep:+p[1]})}
@@ -2729,9 +2767,33 @@ $('bDlStart').onclick=function(){
     if(i>=eps.length){dm.textContent='Downloads started in your browser.';dm.className='msg ok';selEp={};dlRender();return}
     var e=eps[i++];dm.textContent='Starting S'+e.se+' E'+e.ep+'…';
     directDownloadOne(c,e.se,e.ep,q,c.title+' S'+e.se+'E'+e.ep).then(next,function(err){
-      dm.textContent=(err&&err.message)||'Download failed.';dm.className='msg bad'})
+      dm.textContent=((err&&err.message)||'Download failed.')+' Try “Video + subtitle (.zip)” below.';dm.className='msg bad'})
   }
   next()};
+$('bDlZip').onclick=function(){
+  var c=dlCtx,dm=$('dlMsg');if(!c)return;
+  var q=+$('sDlQ').value||0;
+  dm.className='msg';dm.textContent='Preparing the .zip…';
+  if(!c.tv){
+    bundleUrlFor(c,0,0,q,c.title).then(function(u){
+      zipStart(u,c.title);dm.textContent='Your .zip is downloading — video and subtitle together.';dm.className='msg ok'},
+      function(e){dm.textContent=(e&&e.message)||'Could not build the .zip.';dm.className='msg bad'});
+    return;
+  }
+  var eps=[];for(var k in selEp)if(selEp[k]){var p=k.split(':');eps.push({se:+p[0],ep:+p[1]})}
+  eps.sort(function(a,b){return a.se-b.se||a.ep-b.ep});
+  if(!eps.length){dm.textContent='Select at least one episode first.';dm.className='msg bad';return}
+  var i=0;
+  function nextZip(){
+    if(i>=eps.length){dm.textContent='Your .zip files are downloading.';dm.className='msg ok';selEp={};dlRender();return}
+    var e=eps[i++],label=c.title+' S'+e.se+'E'+e.ep;
+    dm.textContent='Preparing '+label+'…';
+    bundleUrlFor(c,e.se,e.ep,q,label).then(function(u){
+      zipStart(u,label);setTimeout(nextZip,1200)},
+      function(err){dm.textContent=(err&&err.message)||'Download failed.';dm.className='msg bad'});
+  }
+  nextZip();
+};
 $('bDl').onclick=openDl;
 function closeDl(){$('mDl').classList.remove('on');$('mDet').classList.add('on');updDlBtn();$('bDl').focus()}
 $('bDlX').onclick=closeDl;

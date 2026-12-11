@@ -1288,6 +1288,12 @@ def _static_response(candidate: str):
 def fallback(full_path: str, request: Request):
     rel = full_path or "index.html"
     norm = os.path.normpath(rel).replace("\\", "/").lstrip("/")
+    if norm == "version.json":
+        return JSONResponse({
+            "version": "1.0",
+            "apk": "https://streamoke.vercel.app/StreamOke.apk",
+            "notes": "Built-in Music Oke, version 1.0",
+        }, headers=CORS)
     if not norm.startswith(".."):
         candidate = os.path.join(PUBLIC, norm)
         if os.path.isfile(candidate):

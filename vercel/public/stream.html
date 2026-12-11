@@ -883,4 +883,49 @@ document.addEventListener('keydown',function(e){
 })();
 </script>
 
+
+<style>
+#soUpdate{position:fixed;right:18px;bottom:18px;z-index:99999;max-width:360px;padding:14px 16px;border-radius:14px;background:#1b1b28;color:#fff;box-shadow:0 10px 40px rgba(0,0,0,.55);border:1px solid #6d5cff;font:14px/1.45 system-ui,sans-serif}
+#soUpdate b{display:block;margin-bottom:4px;color:#c9c2ff}
+#soUpdate .so-u-btns{display:flex;gap:8px;margin-top:10px}
+#soUpdate button{flex:1;padding:8px 10px;border:0;border-radius:9px;background:#6d5cff;color:#fff;font-weight:600;cursor:pointer}
+#soUpdate button.so-u-later{background:#333344}
+</style>
+<div id="soUpdate" hidden>
+  <b id="soUpdateTitle">Update available</b>
+  <span id="soUpdateNotes"></span>
+  <div class="so-u-btns"><button id="soUpdateGo">Update now</button><button class="so-u-later" id="soUpdateLater">Later</button></div>
+</div>
+<script id="so-update">
+(function(){
+  if(location.protocol==='file:'){
+    document.querySelectorAll('a[href="StreamOke.apk"]').forEach(function(a){a.href='https://streamoke.vercel.app/StreamOke.apk'});
+  }
+  if(!window.Android||!Android.version)return;
+  function cmp(a,b){
+    var x=String(a||'0').split('.').map(Number),y=String(b||'0').split('.').map(Number);
+    for(var i=0;i<Math.max(x.length,y.length);i++){
+      var p=x[i]||0,q=y[i]||0;if(p>q)return 1;if(p<q)return -1;
+    }return 0;
+  }
+  function check(){
+    fetch('https://streamoke.vercel.app/version.json',{cache:'no-store'})
+      .then(function(r){return r.json()})
+      .then(function(d){
+        if(!d||!d.version||cmp(d.version,Android.version())<=0)return;
+        document.getElementById('soUpdateNotes').textContent=d.notes||('Version '+d.version);
+        document.getElementById('soUpdateTitle').textContent='Stream Oke '+d.version+' is available';
+        var box=document.getElementById('soUpdate');box.hidden=false;
+        document.getElementById('soUpdateGo').onclick=function(){
+          if(!Android.update)return;
+          this.textContent='Downloading...';this.disabled=true;
+          Android.update(d.apk||'https://streamoke.vercel.app/StreamOke.apk');
+        };
+        document.getElementById('soUpdateLater').onclick=function(){box.hidden=true};
+      }).catch(function(){});
+  }
+  setTimeout(check,1200);
+})();
+</script>
+
 </body></html>

@@ -338,6 +338,53 @@ def _mmss(secs):
     return "%d:%02d" % (s // 60, s % 60)
 
 
+@app.get("/diag")
+def diag(request: Request):
+    """Report which HTTP transports the media relay can actually use."""
+    target = request.query_params.get("u", "")
+    out = {"httpx": None, "h2": None, "probe": None}
+    try:
+        import httpx
+        out["httpx"] = httpx.__version__
+    except Exception as e:
+        out["httpx"] = "missing: %s" % e
+    try:
+        import h2
+        out["h2"] = getattr(h2, "__version__", "ok")
+    except Exception as e:
+        out["h2"] = "missing: %s" % e
+    if target:
+        h = {"User-Agent": MEDIA_UA, "Accept": "*/*", "Range": "bytes=0-1023"}
+        blob = request.query_params.get("h", "")
+        if blob:
+            try:
+                padded = blob + "=" * (-len(blob) % 4)
+                dec = json.loads(base64.urlsafe_b64decode(padded).decode("utf-8"))
+                if isinstance(dec, dict):
+                    h.update({str(k): str(v) for k, v in dec.items() if v is not None})
+            except Exception:
+                pass
+        probe = {}
+        c = _h2_client()
+        if c is not None:
+            try:
+                r = c.get(target, headers=h)
+                probe["httpx"] = "%s %s" % (r.status_code, r.headers.get("content-type"))
+            except Exception as e:
+                probe["httpx"] = "error: %s" % e
+        try:
+            req = urllib.request.Request(target, headers=h)
+            try:
+                r2 = urllib.request.urlopen(req, timeout=20)
+            except urllib.error.HTTPError as e:
+                r2 = e
+            probe["urllib"] = "%s %s" % (getattr(r2, "status", 0), r2.headers.get("content-type"))
+        except Exception as e:
+            probe["urllib"] = "error: %s" % e
+        out["probe"] = probe
+    return JSONResponse(out, headers=CORS)
+
+
 @app.get("/aud/search")
 def aud_search(request: Request):
     q = request.query_params.get("q", "")

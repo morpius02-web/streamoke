@@ -1271,6 +1271,7 @@ header h1 span{color:#f5f2ec}
 
 <div class="modal" id="mSrv"><div class="card">
 <h2>⚙ Movie Oke server</h2>
+<label class="note" style="display:flex;gap:.5rem;align-items:center;cursor:pointer"><input id="iR18" type="checkbox" style="width:auto"> Hide R18 / adult titles</label>
 <p class="note">Address of your <b>Moviebox-API</b> server. Example: <code>http://192.168.1.10:8000</code> or <code>https://your-app.up.railway.app</code></p>
 <input id="iSrv" type="url" placeholder="https://your-server" autocomplete="off" autocapitalize="off" spellcheck="false">
 <div class="row"><button class="btn pri" id="bSave" type="button">Save &amp; test</button><button class="btn" id="bSClose" type="button">Close</button><span class="msg" id="sMsg" style="padding:0"></span></div>
@@ -1536,12 +1537,26 @@ function eCaptions(id,se,ep){var subs=[],seen={};
     .then(function(){return{subject_id:id,season:se,episode:ep,count:subs.length,captions:subs}})}
 var ADULT_GENRE=/(^|[, ])(adult|erotic|erotica|erotik|porn|porno|xxx|hentai|nsfw|18\+|bold|sexy)([, ]|$)/i;
 var ADULT_TEXT=/\b(adult|erotic|erotica|erotik|porn|porno|xxx|hentai|nsfw|18\+|makaveli|sex|sexy|nude|naked|orgy|incest|rape|escort|bdsm|fetish|onlyfans|kamasutra|vivamax|pinay|hubad|kalas|kabit|tikim|patikim|pamasahe|init|tawag ng laman|robb guinto|jenn rosa|angeli khang|yen durano|ariane moreno|denise esteban)\b/i;
+/* R18 FILTER: on by default. Hides explicit/18+ titles from every Movie Oke
+   list, search result, home shelf and cached row. The toggle in the movie/TV
+   filter bar can turn it off; the choice is remembered on this device. */
+var R18_KEY='mv_r18_hide';
+function r18Hide(){try{var v=localStorage.getItem(R18_KEY);return v===null||v!=='0'}catch(e){return true}}
+function r18Set(v){try{localStorage.setItem(R18_KEY,v?'1':'0')}catch(e){}
+  try{localStorage.removeItem('mv_h3')}catch(e){} homeT=0;}
+var R18_CERT=/\b(r\s*[- ]?\s*18|18\s*\+|nc\s*[- ]?\s*17|adults?\s+only|mature\s+17\+|tv\s*[- ]?\s*ma|rated\s+r|restricted)\b/i;
+var R18_TEXT=/\b(pornographic|hardcore|sex\s+scene|sexual\s+intercourse|erotic|erotica|nudity|nude|naked|orgy|bdsm|fetish|escort|prostitut\w*|stripper|onlyfans|kamasutra|hubad|kalas|vivamax|vmx)\b/i;
+
 function adultGenre(g){return ADULT_GENRE.test(String(g||''))}
 function adultItem(x){
+  if(!r18Hide())return false;
   if(!x)return false;
+  if(x.adult===true||x.isAdult===true||x.adult_content===true||x.restricted===true)return true;
   if(adultGenre(x.genre))return true;
+  var cert=[x.certificate,x.contentRating,x.parentalRating,x.ageRating,x.classification,x.rated,x.cert].join(' ');
+  if(R18_CERT.test(cert))return true;
   var s=[x.title,x.name,x.genre,x.country,x.language,x.description,x.overview,x.detail_path].join(' ');
-  return ADULT_TEXT.test(s);
+  return ADULT_TEXT.test(s)||R18_TEXT.test(s);
 }
 function listItem(s){var du=String(s.detailUrl||''),dp=du.indexOf('/')>=0?du.split('/').pop():String(s.detailPath||'');
   return{subject_id:String(s.subjectId||''),title:s.title||'',cover:cov(s),imdb_rating:s.imdbRatingValue||'',
@@ -1891,6 +1906,9 @@ function syncChips(tid){
   box.innerHTML=cats.length
     ?cats.map(function(c,i){return'<button type="button" class="chip'+(f.cat===c.t?' on':'')+'" data-cat="'+i+'">'+esc(c.t)+'</button>'}).join('')
     :'<span class="note">Categories load from MovieBox…</span>'}
+function syncR18Btn(){var b=$('fbR18');if(!b)return;
+  b.textContent=r18Hide()?'Hide R18: on':'Hide R18: off';
+  b.classList.toggle('pri',r18Hide())}
 function renderFilters(){
   var bar=$('fbar');if(!bar)return;
   var on=(tab==='mov'||tab==='tv')&&!rowView&&!query;
@@ -1904,7 +1922,8 @@ function renderFilters(){
     fbTab=tid;
     bar.innerHTML='<div id="fbChips"></div><div class="fdd">'
       +'<select id="fGenre"></select><select id="fCountry"></select><select id="fYear"></select><select id="fSort"></select>'
-      +'<button class="btn" id="fbReset" type="button">Reset</button></div>';
+      +'<button class="btn" id="fbReset" type="button">Reset</button>'
+      +'<button class="btn" id="fbR18" type="button">Hide R18</button></div>';
     fillOpts('fGenre',GENRES,f.genre,null,'All genres');fillOpts('fCountry',COUNTRIES,f.country,null,'All countries');
     fillOpts('fYear',YEARS,f.year,null,'All years');fillOpts('fSort',null,f.sort,true);
     enhanceSel($('fGenre'),'Genre');enhanceSel($('fCountry'),'Country');
@@ -1914,6 +1933,8 @@ function renderFilters(){
         ff.genre=$('fGenre').value;ff.country=$('fCountry').value;ff.year=$('fYear').value;ff.sort=$('fSort').value;
         ff.cat='';fSet(tab,ff);syncChips(tid);page=1;load()})});
     $('fbReset').onclick=function(){fSet(tab,fDef());syncSelects();syncChips(tid);page=1;load()};
+    syncR18Btn();
+    $('fbR18').onclick=function(){r18Set(!r18Hide());syncR18Btn();page=1;items=[];load()};
     bar.className='on';
     loadCats(tid);
   }
@@ -2912,7 +2933,8 @@ $('grid').addEventListener('change',function(ev){if(ev.target&&ev.target.id==='d
 function renderDownloadsLegacyGuard(){}
 try{reconcile(nlist())}catch(e){}
 
-function openSrv(){$('iSrv').value=API;$('sMsg').textContent='';$('mSrv').classList.add('on');$('iSrv').focus()}
+function openSrv(){$('iSrv').value=API;$('sMsg').textContent='';$('mSrv').classList.add('on');$('iSrv').focus();
+  $('iR18').checked=r18Hide();$('iR18').onchange=function(){r18Set(this.checked);page=1;items=[];load()}}
 $('bSrv').onclick=openSrv;
 $('bSClose').onclick=function(){$('mSrv').classList.remove('on');$('bSrv').focus()};
 $('bSave').onclick=function(){

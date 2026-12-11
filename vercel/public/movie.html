@@ -1653,19 +1653,44 @@ function soForeignItem(x){return !soForeign((x&&(x.title+' '+(x.genre||'')))||''
 /* Search cards carry no synopsis, so titles whose name and genre look harmless
    can still be R18. Screen the family-facing Filipino row against /detail,
    which does include the description. */
-var KID_UNSAFE=/\b(adult|erotic|erotica|erotik|porn|porno|xxx|hentai|nsfw|18\+|sex|sexual|sexiest|sexy|nude|naked|orgasm|orgy|bdsm|fetish|escort|onlyfans|kamasutra|hubad|kalas|pinay|vivamax|robb guinto|jenn rosa|angeli khang|yen durano|ariane moreno|denise esteban|makaveli|seduc\w*|sensual|passionate|intimate encounter|one[- ]night stand|hook[- ]?up|affairs?|extramarital|stripper|massage parlor|sensual\w*|intimat\w*|nudit\w*)\b/i;
+var KID_UNSAFE=/\b(adult|erotic|erotica|erotik|porn|porno|xxx|hentai|nsfw|18\+|sex|sexual|sexiest|sexy|nude|naked|nudit\w*|orgasm|orgy|bdsm|fetish|escort|onlyfans|kamasutra|hubad|kalas|pinay|vivamax|vmx|hottie|spiciest|sizzling|strip[-\s]?teas\w*|stripper|robb guinto|jenn rosa|angeli khang|yen durano|ariane moreno|denise esteban|joy basa|makaveli|seduc\w*|sensual\w*|passionate|intimat\w*|fantas\w*|prostitute|one[- ]night stand|hook[- ]?up|affairs?|extramarital|performance problem|massage parlor|playboy)\b/i;
 function screenKids(items){
   return Promise.all(items.map(function(x){
     if(!x||!x.id||adultItem(x))return Promise.resolve(null);
     return api('/detail/'+encodeURIComponent(x.id)).then(function(d){
-      if(!d)return x;
+      if(!d||!d.title)return null;
       var s=[d.description||'',d.genre||'',d.title||'',d.overview||''].join(' ');
       return (adultGenre(d.genre)||KID_UNSAFE.test(s))?null:x;
     },function(){return null});
   })).then(function(a){return a.filter(Boolean)});
 }
+/* Trending Filipino: pull several pages, keep only recent 2025-2026 releases,
+   drop lessons/quizzes and anything R18 by synopsis, then newest first. */
+function soFilipinoSafe(){
+  var pages=[1,2,3,4].map(function(p){
+    return api('/search?q=Filipino&page='+p+'&per_page=20').catch(function(){return{results:[]}});
+  });
+  return Promise.all(pages).then(function(ds){
+    var seen={},r=[];
+    ds.forEach(function(d){
+      ((d&&Array.isArray(d.results))?d.results:[]).forEach(function(o){
+        var x=norm(o),yr=releaseYear(x),g=String(x.genre||'');
+        if(!x.id||seen[x.id]||yr<2025)return;
+        if(/^(math|filipino)$/i.test(g.trim()))return;
+        if(/\b(quarter|grade\s*\d+|module|lesson|worksheet|trigonometric)\b/i.test(x.title))return;
+        if(adultGenre(g))return;
+        seen[x.id]=1;r.push(x);
+      })
+    });
+    r=r.filter(notPromo).filter(soForeignItem);
+    return screenKids(r).then(function(out){
+      out.sort(function(a,b){return (releaseYear(b)-releaseYear(a))||String(a.title).localeCompare(String(b.title))});
+      return {t:'Trending Filipino',items:out.slice(0,20),all:out.slice(0,60)};
+    },function(){return {t:'Trending Filipino',items:[],all:[]}});
+  },function(){return {t:'Trending Filipino',items:[],all:[]}});
+}
 function soTrendRows(){
-  var defs=[['Trending K-Drama','Korean drama'],['Trending Anime','Anime'],['Trending Filipino','Filipino']];
+  var defs=[['Trending K-Drama','Korean drama'],['Trending Anime','Anime']];
   return Promise.all(defs.map(function(p){
     return api('/search?q='+encodeURIComponent(p[1])+'&page=1&per_page=20').then(function(d){
       var r=[];
@@ -1675,11 +1700,9 @@ function soTrendRows(){
       r=r.filter(notPromo).filter(soForeignItem).sort(freshFirst);
       var seen={},out=[];
       r.forEach(function(x){if(x.id&&!seen[x.id]){seen[x.id]=1;out.push(x)}});
-      out=out.slice(0,20);
-      var finish=function(list){return {t:p[0],items:list.slice(0,20),all:list.slice(0,60)}};
-      return p[1]==='Filipino'?screenKids(out).then(finish,function(){return finish(out)}):finish(out);
+      return {t:p[0],items:out.slice(0,20),all:out.slice(0,60)};
     },function(){return {t:p[0],items:[],all:[]}});
-  }));
+  }).concat([soFilipinoSafe()]));
 }
 
 /* OPT 6: walk depth 8→4 */

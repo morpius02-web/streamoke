@@ -1650,6 +1650,20 @@ function freshFirst(a,b){
    catalog without waiting for the upstream to change its country setting. */
 function soForeign(t){return /nollywood|africa|black shows|igbo|yoruba|swahili|nigeria/i.test(String(t||''))}
 function soForeignItem(x){return !soForeign((x&&(x.title+' '+(x.genre||'')))||'')}
+/* Search cards carry no synopsis, so titles whose name and genre look harmless
+   can still be R18. Screen the family-facing Filipino row against /detail,
+   which does include the description. */
+var KID_UNSAFE=/\b(adult|erotic|erotica|erotik|porn|porno|xxx|hentai|nsfw|18\+|sex|sexual|sexiest|sexy|nude|naked|orgasm|orgy|bdsm|fetish|escort|onlyfans|kamasutra|hubad|kalas|pinay|vivamax|robb guinto|jenn rosa|angeli khang|yen durano|ariane moreno|denise esteban|makaveli|seduc\w*|sensual|passionate|intimate encounter|one[- ]night stand|hook[- ]?up|affairs?|extramarital|stripper|massage parlor|sensual\w*|intimat\w*|nudit\w*)\b/i;
+function screenKids(items){
+  return Promise.all(items.map(function(x){
+    if(!x||!x.id||adultItem(x))return Promise.resolve(null);
+    return api('/detail/'+encodeURIComponent(x.id)).then(function(d){
+      if(!d)return x;
+      var s=[d.description||'',d.genre||'',d.title||'',d.overview||''].join(' ');
+      return (adultGenre(d.genre)||KID_UNSAFE.test(s))?null:x;
+    },function(){return null});
+  })).then(function(a){return a.filter(Boolean)});
+}
 function soTrendRows(){
   var defs=[['Trending K-Drama','Korean drama'],['Trending Anime','Anime'],['Trending Filipino','Filipino']];
   return Promise.all(defs.map(function(p){
@@ -1661,7 +1675,9 @@ function soTrendRows(){
       r=r.filter(notPromo).filter(soForeignItem).sort(freshFirst);
       var seen={},out=[];
       r.forEach(function(x){if(x.id&&!seen[x.id]){seen[x.id]=1;out.push(x)}});
-      return {t:p[0],items:out.slice(0,20),all:out.slice(0,60)};
+      out=out.slice(0,20);
+      var finish=function(list){return {t:p[0],items:list.slice(0,20),all:list.slice(0,60)}};
+      return p[1]==='Filipino'?screenKids(out).then(finish,function(){return finish(out)}):finish(out);
     },function(){return {t:p[0],items:[],all:[]}});
   }));
 }

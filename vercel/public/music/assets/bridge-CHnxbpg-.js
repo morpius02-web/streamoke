@@ -1,0 +1,1 @@
+import{r as e,t,u as n}from"./useExtension-DtLh2O1c.js";function r(){return n.getQueryData(t)?.bridge??e}export{r as t};

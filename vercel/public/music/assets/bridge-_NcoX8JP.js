@@ -1,1 +1,0 @@
-import{o as e,r as t,t as n}from"./useExtension-BZbtnneE.js";function r(){return e.getQueryData(n)?.bridge??t}export{r as t};

@@ -60,16 +60,22 @@ def _yt_opener():
     return _YT_OPENER
 
 
-def _yt_auth_headers(url):
-    """Cookie and SAPISIDHASH for a signed-in relay, or nothing when YT_COOKIE is unset."""
-    if not YT_COOKIE:
+def _yt_auth_headers(url, cookie=""):
+    """Cookie and SAPISIDHASH for a signed-in relay, or nothing when there is no cookie.
+
+    The cookie comes from YT_COOKIE, or from the caller: Music Oke's Settings
+    stores it in the browser and sends it with each relayed request, so the
+    owner does not have to put a credential in the deployment's environment.
+    """
+    cookie = (cookie or YT_COOKIE).strip()
+    if not cookie:
         return {}
     host = urllib.parse.urlparse(url).hostname or ""
     if not (host.endswith("youtube.com") or host.endswith("google.com")):
         return {}
-    headers = {"Cookie": YT_COOKIE, "X-Goog-AuthUser": "0", "X-Origin": YT_ORIGIN}
+    headers = {"Cookie": cookie, "X-Goog-AuthUser": "0", "X-Origin": YT_ORIGIN}
     sapisid = ""
-    for part in YT_COOKIE.split(";"):
+    for part in cookie.split(";"):
         name, _, value = part.strip().partition("=")
         if name in ("SAPISID", "__Secure-3PAPISID"):
             sapisid = value
@@ -720,7 +726,7 @@ async def ytfetch(request: Request):
         headers["User-Agent"] = MEDIA_UA
     payload = body.get("body")
     data = payload.encode("utf-8") if isinstance(payload, str) and payload else None
-    for key, value in _yt_auth_headers(url).items():
+    for key, value in _yt_auth_headers(url, str(body.get("cookie") or "")).items():
         headers.setdefault(key, value)
     opener = _yt_opener()
 

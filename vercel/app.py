@@ -800,6 +800,38 @@ async def ytmedia(request: Request):
         return Response(status_code=502, content=str(e))
 
 
+def _static_response(candidate: str):
+    """Serve a file from public/ with cache headers that match its name.
+
+    Vite fingerprints every build output under /music/assets/, so those names
+    change whenever their bytes change and can be cached forever. index.html is
+    the opposite: it is the only file that names the current fingerprints, so
+    it must be revalidated on every load. Caching it is what left browsers
+    running an old shell that asked for chunks the new deploy had deleted.
+    """
+    rel = os.path.relpath(candidate, PUBLIC).replace("\\", "/")
+    if "/assets/" in rel:
+        headers = {"Cache-Control": "public, max-age=31536000, immutable"}
+    elif rel.endswith(".html"):
+        headers = {"Cache-Control": "no-cache, must-revalidate"}
+    else:
+        headers = {"Cache-Control": "public, max-age=0, must-revalidate"}
+    return FileResponse(candidate, headers=headers)
+
+
+def _names_a_file(norm: str) -> bool:
+    """True when the last path segment carries an extension, e.g. index-abc.js.
+
+    A client route (music/library, music/album/MPREb_xxx) has none. Serving the
+    SPA shell for a path that does name a file is what turned a missing chunk
+    into "Expected a JavaScript-or-Wasm module script but the server responded
+    with a MIME type of text/html" instead of an honest 404.
+    """
+    if norm.startswith("assets/") or "/assets/" in norm:
+        return True
+    return os.path.splitext(norm.rsplit("/", 1)[-1])[1] != ""
+
+
 @app.api_route("/{full_path:path}", methods=["GET", "HEAD"])
 def fallback(full_path: str, request: Request):
     rel = full_path or "index.html"
@@ -807,21 +839,22 @@ def fallback(full_path: str, request: Request):
     if not norm.startswith(".."):
         candidate = os.path.join(PUBLIC, norm)
         if os.path.isfile(candidate):
-            return FileResponse(candidate)
+            return _static_response(candidate)
         if os.path.isdir(candidate):
             index_file = os.path.join(candidate, "index.html")
             if os.path.isfile(index_file):
-                return FileResponse(index_file)
+                return _static_response(index_file)
     path = "/" + full_path
     # Music Oke is a single-page app under /music/: it owns every path below
     # that prefix (home, library, search, settings, an album or artist page),
     # so all of them are served by its own index.html and the client router
     # takes over. Without this a reload or a deep link answered {"error":"not
-    # found"} instead of the app.
-    if norm == "music" or norm.startswith("music/"):
+    # found"} instead of the app. Routes only — a request that names a file is
+    # a stale chunk and must 404 so the browser fetches the current shell.
+    if (norm == "music" or norm.startswith("music/")) and not _names_a_file(norm):
         music_index = os.path.join(PUBLIC, "music", "index.html")
         if os.path.isfile(music_index):
-            return FileResponse(music_index)
+            return _static_response(music_index)
     if not API_RE.match(path):
         return JSONResponse({"error": "not found"}, status_code=404, headers=CORS)
     url = UPSTREAM + path

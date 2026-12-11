@@ -2,40 +2,14 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <script>
-    /* Built-in Music Oke bridge: answers the ReChord extension envelope in the
-       page and relays YouTube calls to /ytfetch on the Stream Oke backend. */
-    (function(){
-      var CH='music-oke-bridge', P=1;
-      function auth(){return{browserSignedIn:false,connected:false,signedIn:false,accounts:[],active:null,problem:null}}
-      function reply(id,ok,result,error){window.postMessage({channel:CH,protocol:P,direction:'to-page',id:id,ok:ok,result:result,error:error},location.origin)}
-      window.addEventListener('message',function(e){
-        if(e.source!==window||e.origin!==location.origin)return;
-        var m=e.data;
-        if(!m||m.channel!==CH||m.direction!=='to-extension'||typeof m.id!=='string')return;
-        var method=m.method, params=m.params||{};
-        if(method==='ping'){reply(m.id,true,{version:'1.0.0-web',protocol:P,browser:'chromium',capabilities:['yt','yt.auth','yt.stats','addon','lyrics','spotify','discord']});return}
-        if(method==='yt.authState'||method==='yt.selectChannel'||method==='yt.setConnected'){reply(m.id,true,auth());return}
-        if(method==='lyrics.permissions'){reply(m.id,true,{granted:[]});return}
-        if(method==='yt.fetch'){
-          fetch('/ytfetch',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(params)})
-            .then(function(r){return r.json()})
-            .then(function(d){if(d&&d.error)reply(m.id,false,null,{code:'network',message:String(d.error)});else reply(m.id,true,d)})
-            .catch(function(err){reply(m.id,false,null,{code:'network',message:String(err)})});
-          return}
-        reply(m.id,false,null,{code:'unsupported',message:'Not available in the web app'});
-      });
-    })();
-    </script>
-    <script>
-      // The extension trusts https://music-oke.in only (web/extension/site.config.ts),
-      // so www goes there before anything loads, keeping its path and query.
-      if (location.hostname === 'www.music-oke.in') location.replace('https://music-oke.in' + location.pathname + location.search + location.hash);
-    </script>
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="color-scheme" content="light dark" />
     <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#1f1f1f" />
     <meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Music Oke" />
     <title>Music Oke</title>
     <link rel="icon" type="image/svg+xml" href="/music/favicon.svg" />
     <!-- DM Sans is the app's typeface (web/docs/apple-music-dom.md, "Font"). -->
@@ -45,22 +19,21 @@
       rel="stylesheet"
       href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400..800;1,9..40,400..800&display=swap"
     />
-    <script type="module" crossorigin src="/music/assets/index-B61dv7c0.js"></script>
+    <script type="module" crossorigin src="/music/assets/index-BLlQCXcd.js"></script>
     <link rel="modulepreload" crossorigin href="/music/assets/rolldown-runtime-COiEfhsA.js">
     <link rel="modulepreload" crossorigin href="/music/assets/react-Dm4kInid.js">
-    <link rel="modulepreload" crossorigin href="/music/assets/useExtension-DAEEejwE.js">
+    <link rel="modulepreload" crossorigin href="/music/assets/useExtension-HEr4d0n5.js">
     <link rel="modulepreload" crossorigin href="/music/assets/preload-helper-CqghOyb3.js">
-    <link rel="modulepreload" crossorigin href="/music/assets/bridge-DW0ORB3W.js">
+    <link rel="modulepreload" crossorigin href="/music/assets/bridge-D8iRMwVJ.js">
     <link rel="modulepreload" crossorigin href="/music/assets/trackLog-CyDXzvcu.js">
-    <link rel="modulepreload" crossorigin href="/music/assets/innertube-Di7QXBU1.js">
-    <link rel="modulepreload" crossorigin href="/music/assets/api-CZwx_WmS.js">
-    <link rel="modulepreload" crossorigin href="/music/assets/queries-CeiQgHXa.js">
+    <link rel="modulepreload" crossorigin href="/music/assets/innertube-DR-hG69H.js">
+    <link rel="modulepreload" crossorigin href="/music/assets/api-CfVIC3hk.js">
+    <link rel="modulepreload" crossorigin href="/music/assets/queries-DotdtJFd.js">
     <link rel="modulepreload" crossorigin href="/music/assets/createLucideIcon-vaYj048G.js">
-    <link rel="modulepreload" crossorigin href="/music/assets/PageHeader-BGyqDH6I.js">
+    <link rel="modulepreload" crossorigin href="/music/assets/PageHeader-Cb-2VKeS.js">
     <link rel="stylesheet" crossorigin href="/music/assets/index-ChYKq6b4.css">
   </head>
   <body>
-    <div id="root"></div>
-
+    <div id="root"></div>
   </body>
 </html>

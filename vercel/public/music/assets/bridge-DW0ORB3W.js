@@ -1,1 +1,0 @@
-import{a as e,t}from"./useExtension-DAEEejwE.js";function n(){return e.getQueryData(t)?.bridge??null}export{n as t};

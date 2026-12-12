@@ -168,6 +168,13 @@ html.nv #v{visibility:hidden}
 #cues span{font-family:Roboto,"Segoe UI",system-ui,sans-serif;font-weight:500;font-size:var(--cz,2rem);color:#fff;padding:.04em .42em;border-radius:.2em;background:rgba(0,0,0,.7);-webkit-box-decoration-break:clone;box-decoration-break:clone}
 /* OPT 17: fewer shadows */
 #pl.sbg-sh #cues span{background:none;text-shadow:0 0 .3rem #000,0 .1rem .2rem #000}
+/* In-page fullscreen (the iPadOS home-screen web app): the video stays an
+   ordinary element inside #pl, so the cue layer drawn above it keeps working.
+   There is no browser chrome to reclaim, so the type is nudged up a little. */
+#pl.fsx{width:100vw;height:100vh;height:100dvh}
+#pl.fsx #cues{bottom:max(6%,env(safe-area-inset-bottom))}
+#pl.fsx.ui #cues{bottom:max(21%,env(safe-area-inset-bottom))}
+#pl.fsx #cues span{font-size:calc(var(--cz,2rem)*1.1)}
 .spin{position:absolute;left:50%;top:50%;width:3.6rem;height:3.6rem;margin:-1.8rem 0 0 -1.8rem;border:.3rem solid #ffffff2e;border-top-color:var(--ac);border-radius:50%;animation:spn .9s linear infinite;display:none;pointer-events:none}
 .spin.on{display:block}
 @keyframes spn{to{transform:rotate(360deg)}}
@@ -1225,11 +1232,161 @@ header h1 span{color:#f5f2ec}
 .pc b{color:#f5f2ec;font-weight:650}
 .card{border-radius:.9rem;border-color:#ffffff14;background:#16151b}
 </style>
+
+<style id="moke-ui2">
+/* ===== Movie Oke UI2 · Cinematic Dark Refined (shared app + web) ===== */
+:root{--bg:#08070e;--card:#14111f;--card2:#1d1829;--line:rgba(255,255,255,.09);--ac:#8b5cf6;--ac2:#e879f9;--ac3:#fb7185;--tx:#f7f4ff;--mut:#a89ec4;--ok:#34d399;--bad:#fb7185;--grad:linear-gradient(135deg,#8b5cf6,#d946ef 55%,#fb7185)}
+body{background:radial-gradient(120rem 60rem at 85% -10%,#2a1245 0%,transparent 55%),radial-gradient(90rem 50rem at -10% 110%,#3b1030 0%,transparent 50%),var(--bg);color:var(--tx);font-family:Inter,"Segoe UI",system-ui,-apple-system,Roboto,"Helvetica Neue",Arial,sans-serif;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+::selection{background:rgba(217,70,239,.45)}
+main{scrollbar-width:thin;scrollbar-color:#3b3352 transparent}
+main::-webkit-scrollbar{width:.45rem;height:.45rem}
+main::-webkit-scrollbar-thumb{background:#3b3352;border-radius:99px}
+main::-webkit-scrollbar-track{background:transparent}
+/* header */
+header{background:linear-gradient(180deg,rgba(10,8,18,.97),rgba(10,8,18,.85));border-bottom:1px solid var(--line);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+header h1 b{color:#fff}
+header h1 span{background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+header .btn{color:var(--mut);min-height:2.75rem}
+header .btn:hover{background:rgba(255,255,255,.1);color:#fff}
+header .btn.on{background:var(--grad);color:#fff;box-shadow:0 .4rem 1.2rem rgba(217,70,239,.35)}
+header .btn.ico{background:rgba(255,255,255,.07);border:1px solid var(--line)}
+header .btn.ico.on{background:var(--grad);border-color:transparent}
+.srch{background:rgba(255,255,255,.06);border:1px solid var(--line)}
+.srch:focus-within{border-color:rgba(217,70,239,.7);box-shadow:0 0 0 .14rem rgba(139,92,246,.35);background:rgba(255,255,255,.09)}
+header .srch svg{fill:var(--mut)}
+header .srch input{font-size:max(1rem,16px)}
+header .srch input::placeholder{color:var(--mut)}
+#msg{background:rgba(10,8,18,.85);border:1px solid var(--line);color:var(--tx)}
+/* buttons + inputs */
+.btn{min-height:2.75rem;padding:.5rem 1rem;border:1px solid var(--line);border-radius:999px;background:rgba(255,255,255,.06);font-weight:700}
+.btn:hover,.btn:focus{border-color:rgba(217,70,239,.65);background:rgba(255,255,255,.1)}
+.btn.on{background:#fff;color:#0b0914;border-color:transparent}
+.btn.pri{background:var(--grad);border-color:transparent;color:#fff;box-shadow:0 .5rem 1.4rem rgba(217,70,239,.35)}
+.btn.pri:hover,.btn.pri:focus{background:var(--grad);filter:brightness(1.12)}
+.btn.more{background:var(--grad);border-color:transparent;box-shadow:0 .5rem 1.4rem rgba(217,70,239,.3)}
+.btn.more:hover,.btn.more:focus{background:var(--grad);filter:brightness(1.12)}
+input,select{background:rgba(255,255,255,.07);border:1px solid var(--line);min-height:2.75rem}
+input:focus,select:focus{border-color:rgba(217,70,239,.65);background:rgba(255,255,255,.1)}
+.msg{color:var(--ac2)}
+.msg.ok{color:var(--ok)}
+/* hero */
+.hr h2{font-size:clamp(1.9rem,3.6vw,3.1rem);font-weight:850;letter-spacing:-.015em;line-height:1.05}
+.hm{color:var(--mut)}
+.hm .st{color:#fbbf24}
+.hm .mi{fill:#fbbf24}
+.hd{color:var(--mut);line-height:1.55}
+.hbg{border-radius:1.1rem;border:1px solid var(--line)}
+.hplay{background:var(--grad);box-shadow:0 .6rem 1.6rem rgba(217,70,239,.45)}
+.hs{border-radius:.8rem;border:1px solid var(--line);background:var(--card)}
+/* rows + cards */
+.rt{font-size:1.35rem;font-weight:800;letter-spacing:-.01em;display:flex;align-items:center;gap:.6rem;color:var(--tx)}
+.rt::before{content:"";flex:none;width:.3rem;height:1.05em;border-radius:2px;background:var(--grad)}
+.va{background:rgba(255,255,255,.06);border:1px solid var(--line);color:var(--tx);min-height:2.5rem}
+.va:hover,.va:focus{background:var(--grad);border-color:transparent;color:#fff;box-shadow:0 .3rem 1rem rgba(217,70,239,.35)}
+.pc .im,.hc .im,.dcim{border-radius:.9rem;border:1px solid var(--line);background-color:var(--card)}
+.pc .im i,.hc .im i{background:rgba(5,3,12,.72);color:#fbbf24;border:1px solid rgba(255,255,255,.14);border-radius:999px;padding:.12rem .5rem}
+.grid .pc .tt,.hc .tt{background:transparent;text-align:left;padding:.55rem .2rem 0}
+.pc b,.hc b{color:var(--tx);font-weight:650}
+.pc small,.dct small,.dinfo small{color:var(--mut)}
+.hsec .cat{border:1px solid var(--line);border-radius:.9rem;font-weight:700}
+.hsec .cat.c0{background:linear-gradient(135deg,#2e1065,#171126)}
+.hsec .cat.c1{background:linear-gradient(135deg,#6d28d9,#86198f)}
+.hsec .cat.c2{background:linear-gradient(135deg,#a21caf,#9f1239)}
+.hsec .cat.c3{background:linear-gradient(135deg,#4338ca,#2e1065)}
+.hsec .cat.c4{background:linear-gradient(135deg,#881337,#1d1829)}
+.hsec .cat.c5{background:linear-gradient(135deg,#7e22ce,#4c1d95)}
+.cwl,.cwc{background:var(--card);border:1px solid var(--line);border-radius:.9rem;color:var(--tx)}
+.cwb u{background:var(--grad)}
+/* filter chips */
+.chip{min-height:2.75rem;display:inline-flex;align-items:center;padding:.5rem 1rem;border:1px solid var(--line);background:rgba(255,255,255,.06)}
+.chip.on{background:var(--grad);border-color:transparent;color:#fff}
+#fbChips .chip{border:1px solid var(--line);background:rgba(255,255,255,.06);min-height:2.75rem}
+#fbChips .chip.on{background:var(--grad);border-color:transparent;color:#fff}
+#fbChips .chip:hover,#fbChips .chip:focus{background:var(--grad);border-color:transparent;color:#fff}
+/* modals + detail */
+.card{background:#14111f;border:1px solid var(--line);border-radius:1.25rem;box-shadow:0 1.5rem 4rem rgba(0,0,0,.6)}
+.card h2{font-weight:800;letter-spacing:-.01em}
+.det .cv{border-radius:.9rem;border:1px solid var(--line)}
+.det p{color:#d9d2f2;line-height:1.5}
+.meta{color:var(--mut)}
+.ep{border:1px solid var(--line);background:var(--card2);border-radius:.7rem;min-height:2.9rem}
+.ep.sel{background:var(--grad);border-color:transparent;box-shadow:none}
+.ep.got{background:rgba(52,211,153,.14);color:#6ee7b7;border-color:rgba(52,211,153,.35)}
+.ep.act{background:rgba(139,92,246,.18);color:#fff}
+.okbox{background:rgba(52,211,153,.14);color:#6ee7b7;border:1px solid rgba(52,211,153,.3);border-radius:.8rem}
+.dd{border:1px solid var(--line);background:var(--card2);border-radius:.8rem;min-height:2.75rem}
+.dd:hover,.dd:focus{border-color:rgba(217,70,239,.65);background:var(--card2);box-shadow:0 0 0 .14rem rgba(139,92,246,.35)}
+.dd svg{fill:var(--ac2)}
+#ddm .ddc{background:#171325;border:1px solid var(--line);border-radius:1.1rem}
+#ddm .ddt{color:var(--ac2)}
+#ddm .dd-o{color:var(--tx);border-radius:.7rem;min-height:2.75rem}
+#ddm .dd-o .ck{color:var(--ac2)}
+#ddm .dd-o.cur{background:rgba(255,255,255,.08);color:#fff}
+#ddm .dd-o:hover,#ddm .dd-o:focus{background:var(--grad);color:#fff;box-shadow:none;border-color:transparent}
+/* downloads */
+.dlr,.drow{background:var(--card);border:1px solid var(--line);border-radius:.9rem}
+.dthumb{border-radius:.7rem;border:1px solid var(--line)}
+.dcp{border-color:rgba(217,70,239,.85);background:rgba(5,3,12,.6)}
+.pbar i{background:var(--grad)}
+#dlBadge{background:var(--grad)}
+.mini.pri{background:var(--grad)}
+#mDl .dlx{background:rgba(255,255,255,.08);border:1px solid var(--line)}
+.epg{border:1px solid var(--line);background:rgba(255,255,255,.03);border-radius:.9rem}
+/* player */
+#sSeek::-webkit-slider-runnable-track{background:linear-gradient(to right,#8b5cf6,#d946ef var(--p),rgba(255,255,255,.28) var(--p))}
+#sSeek::-webkit-slider-thumb{background:#fff;border:.18rem solid #d946ef;box-shadow:0 0 0 .3rem rgba(217,70,239,.35)}
+#sSeek::-moz-range-progress{background:linear-gradient(90deg,#8b5cf6,#d946ef)}
+#sSeek::-moz-range-thumb{background:#fff;border:.18rem solid #d946ef}
+.pb.act{color:var(--ac2)}
+.spin{border-top-color:#d946ef}
+.sheet{background:rgba(18,15,28,.98);border:1px solid var(--line);border-bottom:0;border-radius:1.25rem 1.25rem 0 0}
+@media (orientation:landscape){.sheet{border-radius:1.25rem;border-bottom:1px solid var(--line)}}
+.opt{min-height:2.75rem;border-radius:.7rem}
+.opt.on{background:rgba(139,92,246,.16)}
+.opt .ck{color:var(--ac2)}
+.seg button{border:1px solid var(--line);background:rgba(255,255,255,.07)!important;min-height:2.75rem;border-radius:.8rem!important}
+.seg button.on{background:var(--grad)!important;color:#fff!important;border-color:transparent}
+.nxt button{background:var(--grad)!important;color:#fff!important;border-radius:999px!important}
+/* skeletons */
+.pc.sk .im,.hc.sk .im,.skl{background:linear-gradient(100deg,#14111f 30%,#241d38 50%,#14111f 70%) 0 0/250% 100%}
+/* app/web mode visibility: web has no My Downloads, app has no .zip bundle */
+.is-web #tDl,.is-web #bDlTab{display:none!important}
+.is-app #bDlZip{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
+
+/* ===== detail polish: softer modal, poster glow, calm episode grid ===== */
+.modal{background:rgba(5,3,11,.66)!important;backdrop-filter:blur(10px) saturate(1.25)!important;-webkit-backdrop-filter:blur(10px) saturate(1.25)!important}
+#mDet .card{padding:1.15rem 1.15rem 1rem;background:linear-gradient(180deg,#171226,#100d1a);border:1px solid rgba(255,255,255,.1);border-radius:1.4rem;box-shadow:0 2rem 5rem rgba(0,0,0,.65)}
+#mDet .card::before{display:block!important;filter:blur(34px) brightness(.5) saturate(1.35);opacity:.5}
+#mDet .det{gap:1.15rem}
+#mDet .det .cv{width:clamp(7rem,24vw,10rem);border-radius:1rem;border:1px solid rgba(255,255,255,.14);box-shadow:0 1rem 2.2rem rgba(0,0,0,.55)}
+#mDet .det h2{font-size:1.45rem;font-weight:800;letter-spacing:-.02em;line-height:1.15;color:#fff}
+#mDet .meta{color:#b3a8d4;font-size:.85rem;line-height:1.45}
+#mDet .dscw{flex:0 1 auto}
+#mDet .det p{color:#d5cfee;font-size:.9rem;line-height:1.6}
+#mDet .dact{margin-top:1rem;gap:.55rem}
+#mDet .dact .btn{min-height:3rem;padding:.6rem 1.1rem;font-size:.95rem}
+#mDet .dsel{gap:.6rem;margin-top:1.1rem}
+#mDet .dsel label,#mDet .eph label{color:var(--mut);font-size:.72rem;font-weight:700;letter-spacing:.09em;text-transform:uppercase}
+#mDet .dsel select{min-height:3rem;border-radius:.8rem}
+#mDet .dd{min-height:3rem;border-radius:.8rem}
+#mDet .epg{margin-top:.5rem;gap:.45rem;padding:.55rem;border:1px solid rgba(255,255,255,.09);border-radius:1rem;background:rgba(255,255,255,.03);max-height:12rem}
+#mDet .ep{min-height:3rem;border-radius:.75rem;font-weight:700;transition:transform .15s,border-color .15s,background .15s}
+#mDet .ep:hover,#mDet .ep:focus{border-color:rgba(217,70,239,.7);transform:translateY(-1px)}
+#mDet .ep.sel{background:var(--grad);border-color:transparent;box-shadow:0 .4rem 1rem rgba(217,70,239,.35)}
+#mDet .ep.got{background:rgba(52,211,153,.13);border-color:rgba(52,211,153,.35);color:#6ee7b7}
+#mDet .xclose{width:2.5rem;height:2.5rem;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.14)}
+#mDet .xclose:hover,#mDet .xclose:focus{background:var(--grad);border-color:transparent}
+#dMsg{border-radius:.75rem;padding:.55rem .85rem}
+#dMsg.bad{background:rgba(251,113,133,.12);border:1px solid rgba(251,113,133,.35);color:#fda4af}
+@media (max-width:560px){#mDet .det .cv{width:5.6rem}#mDet .det h2{font-size:1.25rem}#mDet .card{padding:.9rem}}
+</style>
+
 </head><body>
 <header><h1><svg class="lg" viewBox="0 0 32 32" aria-hidden="true"><defs><linearGradient id="lgg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f2cd8a"/><stop offset="1" stop-color="#e0a63c"/></linearGradient></defs><path d="M6 4l22 12L6 28z" fill="url(#lgg)"/><path d="M6 4l11 6-11 6z" fill="#fff" opacity=".85"/></svg><b>MOVIE</b><span>OKE</span></h1><a class="btn ico" href="index.html" title="Back to Stream Oke home" aria-label="Back to Stream Oke home" style="text-decoration:none;color:inherit"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10.5 12 3l8 7.5V21h-6v-6h-4v6H4z"/></svg></a><button class="btn ico" id="bSearch" type="button" aria-label="Search"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.5 14h-.79l-.28-.27A6.47 6.47 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg></button><label class="srch" id="srchBox"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.5 14h-.79l-.28-.27A6.47 6.47 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg><input id="q" type="search" placeholder="Search movies and series" autocomplete="off" enterkeyhint="search"></label><div class="tabs"><button class="btn on" id="tHome" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 6l2.29 2.29-4.88 4.88-4-4L2 16.59 3.41 18l6-6 4 4 6.3-6.29L22 12V6z"/></svg><span>Home</span></button>
 <button class="btn" id="tMov" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 4l2 4h-3l-2-4h-2l2 4h-3l-2-4H8l2 4H7L5 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V4h-4z"/></svg><span>Movies</span></button>
 <button class="btn" id="tTv" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 3H3c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h5v2h8v-2h5c1.1 0 1.99-.9 1.99-2L23 5c0-1.1-.9-2-2-2zm0 14H3V5h18v12z"/></svg><span>TV Series</span></button>
-</div><span class="sp"></span><button class="btn ico" id="bSrv" type="button" aria-label="Server"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.488.488 0 0 0-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54a.484.484 0 0 0-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z"/></svg><span>Server</span></button></header>
+</div><span class="sp"></span><button class="btn ico" id="tDl" type="button" aria-label="Downloads"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20h14v-2H5v2zM19 9h-4V3H9v6H5l7 7 7-7z"/></svg><span id="dlBadge"></span></button><button class="btn ico" id="bSrv" type="button" aria-label="Server"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.488.488 0 0 0-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54a.484.484 0 0 0-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z"/></svg><span>Server</span></button></header>
 <div class="msg" id="msg"></div>
 <div id="rowbar"></div>
 <div id="fbar"></div>
@@ -1237,7 +1394,7 @@ header h1 span{color:#f5f2ec}
 
 <div class="modal" id="mDet"><div class="card">
 <button class="btn xclose" id="bDClose" type="button" aria-label="Close"><svg class="ic" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg></button>
-<div class="det" id="dDet"><div class="cv" id="dCv"></div><div class="tx"><h2 id="dT">—</h2><div class="meta" id="dM"></div><div class="dscw" id="dScw"><p id="dP"></p><button class="dmore" id="bMore" type="button">Show more</button></div><div class="row dact"><button class="btn pri" id="bPlay" type="button"><svg class="ic" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg><span>Play</span></button><button class="btn dl-btn" id="bDl" type="button"><svg class="ic" viewBox="0 0 24 24"><path d="M12 3v10.17l3.59-3.58L17 11l-5 5-5-5 1.41-1.41L11 13.17V3zM5 18h14v2H5z"/></svg><span>Download</span></button></div></div></div>
+<div class="det" id="dDet"><div class="cv" id="dCv"></div><div class="tx"><h2 id="dT">—</h2><div class="meta" id="dM"></div><div class="dscw" id="dScw"><p id="dP"></p><button class="dmore" id="bMore" type="button">Show more</button></div><div class="row dact"><button class="btn pri" id="bPlay" type="button"><svg class="ic" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg><span>Play</span></button><button class="btn dl-btn" id="bDl" type="button"><svg class="ic" viewBox="0 0 24 24"><path d="M12 3v10.17l3.59-3.58L17 11l-5 5-5-5 1.41-1.41L11 13.17V3zM5 18h14v2H5z"/></svg><span>Download</span></button><button class="btn" id="bHideT" type="button" title="Never show this title again">Hide</button></div></div></div>
 <div class="row dsa"><div class="fld" id="dSe" style="display:none"><label>Season</label><select id="sSe"></select></div><div class="fld" id="dDub" style="display:none"><label>Audio</label><select id="sDub"></select></div></div>
 <div class="eph" id="dEpBox" style="display:none"><label>Episode</label><select id="sEp" style="display:none"></select><div class="epg" id="dEps"></div></div>
 <div class="msg" id="dMsg" style="padding:0"></div>
@@ -1252,7 +1409,7 @@ header h1 span{color:#f5f2ec}
   <div class="epg" id="dlEps"></div>
 </div>
 <div id="dlMov" style="display:none"></div>
-<div class="row"><button class="btn pri" id="bDlStart" type="button"><svg class="ic" viewBox="0 0 24 24"><path d="M12 3v10.17l3.59-3.58L17 11l-5 5-5-5 1.41-1.41L11 13.17V3zM5 18h14v2H5z"/></svg><span>Download</span></button></div>
+<div class="row"><button class="btn pri" id="bDlStart" type="button"><svg class="ic" viewBox="0 0 24 24"><path d="M12 3v10.17l3.59-3.58L17 11l-5 5-5-5 1.41-1.41L11 13.17V3zM5 18h14v2H5z"/></svg><span>Download</span></button><button class="btn" id="bDlZip" type="button"><svg class="ic" viewBox="0 0 24 24"><path d="M4 4h5v2H4zm0 4h5v2H4zm0 4h5v2H4zm0 4h5v2H4zM13 4h7v2h-7zm0 4h7v2h-7zm0 4h7v2h-7zm0 4h7v2h-7z" opacity=".38"/><path d="M9 3h3v8h2.6L10.5 16 6.4 11H9z"/></svg><span>Video + subtitle (.zip)</span></button><button class="btn" id="bDlTab" type="button"><svg class="ic" viewBox="0 0 24 24"><path d="M4 6H2v14c0 1.1.9 2 2 2h14v-2H4V6zm16-4H8c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-8 12.5v-9l6 4.5-6 4.5z"/></svg><span>My downloads</span></button></div>
 <div class="msg" id="dlMsg" style="padding:0"></div>
 <div class="dl-list" id="dlList"></div>
 </div></div>
@@ -1264,9 +1421,17 @@ header h1 span{color:#f5f2ec}
 
 <div class="modal" id="mSrv"><div class="card">
 <h2>⚙ Movie Oke server</h2>
+<label class="note" style="display:flex;gap:.5rem;align-items:center;cursor:pointer"><input id="iR18" type="checkbox" style="width:auto"> Hide R18 / adult titles</label>
 <p class="note">Address of your <b>Moviebox-API</b> server. Example: <code>http://192.168.1.10:8000</code> or <code>https://your-app.up.railway.app</code></p>
 <input id="iSrv" type="url" placeholder="https://your-server" autocomplete="off" autocapitalize="off" spellcheck="false">
 <div class="row"><button class="btn pri" id="bSave" type="button">Save &amp; test</button><button class="btn" id="bSClose" type="button">Close</button><span class="msg" id="sMsg" style="padding:0"></span></div>
+</div></div>
+
+<div class="modal" id="mPin"><div class="card">
+<h2>🔒 Parent PIN</h2>
+<p class="note">The R18 filter is on. Enter the 4-digit parent PIN to turn it off. Default PIN is <b>1234</b>.</p>
+<input id="iPin" type="tel" inputmode="numeric" maxlength="4" placeholder="••••" autocomplete="off">
+<div class="row"><button class="btn pri" id="bPinOk" type="button">Unlock</button><button class="btn" id="bPinX" type="button">Cancel</button><span class="msg" id="pMsg" style="padding:0"></span></div>
 </div></div>
 
 <div id="pl"><video id="v" autoplay playsinline webkit-playsinline></video>
@@ -1370,6 +1535,7 @@ var tab='home',query='',page=1,items=[],loading=false,hasMore=false,cur=null,det
 
 // ===================== on-device MovieBox engine (port of Moviebox-API api.py) =====================
 var NAT=!!(window.Android&&window.Android.http);
+try{document.documentElement.classList.toggle('is-web',!!window.__soWeb);document.documentElement.classList.toggle('is-app',!window.__soWeb)}catch(e){}
 var SK_DEF='NzZpUmwwN3MweFNOOWpxbUVXQXQ3OUVCSlp1bElRSXNWNjRGWnIyTw==';
 var MOD_UA='com.community.mbox.in/50020130 (Linux; U; Android 14; en_IN; Pixel 8; Build/UD1A.230803.041; Cronet/145.0.7582.0)';
 var WEB_UA='Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/154.0.0.0 Mobile Safari/537.36';
@@ -1527,14 +1693,174 @@ function eCaptions(id,se,ep){var subs=[],seen={};
     var p1=sid?mreq('GET','/wefeed-mobile-bff/subject-api/get-stream-captions?subjectId='+id+'&streamId='+sid).then(function(r){list(r).forEach(add)},function(){}):Promise.resolve();
     return p1.then(function(){return mreq('GET','/wefeed-mobile-bff/subject-api/get-ext-captions?subjectId='+id+'&resourceId='+(sid||'0')+'&episode='+ep).then(function(r){list(r).forEach(add)},function(){})})})
     .then(function(){return{subject_id:id,season:se,episode:ep,count:subs.length,captions:subs}})}
-var ADULT_GENRE=/(^|[, ])(adult|erotic|erotica|erotik|porn|porno|xxx|hentai|nsfw|18\+|bold|sexy)([, ]|$)/i;
-var ADULT_TEXT=/\b(adult|erotic|erotica|erotik|porn|porno|xxx|hentai|nsfw|18\+|makaveli|sex|sexy|nude|naked|orgy|incest|rape|escort|bdsm|fetish|onlyfans|kamasutra|vivamax|pinay|hubad|kalas|kabit|tikim|patikim|pamasahe|init|tawag ng laman|robb guinto|jenn rosa|angeli khang|yen durano|ariane moreno|denise esteban)\b/i;
-function adultGenre(g){return ADULT_GENRE.test(String(g||''))}
-function adultItem(x){
+/* ============================ R18 / ADULT FILTER ============================
+   The catalog tags every adult title with genre "Adult, Erotic", but the list
+   and search endpoints come back with an EMPTY genre — only /detail carries it.
+   That is why a keyword-only pass was not enough: "Threesome", "Ninang",
+   "Sugar Baby", "Amain", "Kap Toyo" are ordinary words with no adult wording in
+   the title, so they sailed straight through. Every card is therefore confirmed
+   against /detail before it is painted, and the verdict is cached on the device
+   (R18_IDS) so the second visit is instant and works offline.
+   ========================================================================== */
+var ADULT_GENRE=/(^|[,;|/\s])(adult|adults only|erotic|erotica|erotik|porn|porno|pornograph\w*|xxx|hentai|nsfw|18\s*\+|r\s*-?\s*18|bold|softcore|hardcore|sexploitation|ecchi|mature|seinen|adult animation|eroge|ero)([,;|/\s]|$)/i;
+var ADULT_TEXT=/\b(adult|erotic|erotica|erotik|porn|porno|xxx|hentai|nsfw|18\+|explicit|uncensored|uncut|lewd|obscene|lust\w*|makaveli|sex|sexual|sexy|nude|naked|orgy|incest|rape|escort|bdsm|fetish|onlyfans|kamasutra|vivamax|vmx|pinay|virgin\w*|desir\w*|arous\w*|lust\w*|hubad|kalas|kabit|kerida|tikim|patikim|pamasahe|boso|silip|manyakis|malibog|kantot\w*|jakol|salsal|burat|pekpek|tawag ng laman|robb guinto|jenn rosa|angeli khang|yen durano|ariane moreno|denise esteban|azi acosta|ayanna misola|christine bermas|rose van ginkel|joy basa|kylie verzosa|ana jalandoni|sarah holmes)\b/i;
+/* R18 FILTER: on by default. Hides explicit/18+ titles from every Movie Oke
+   list, search result, home shelf and cached row. The toggle in the movie/TV
+   filter bar can turn it off; the choice is remembered on this device. */
+var R18_KEY='mv_r18_hide',R18_IDS_KEY='mv_r18_ids';
+function r18Hide(){try{var v=localStorage.getItem(R18_KEY);return v===null||v!=='0'}catch(e){return true}}
+function r18Set(v){try{localStorage.setItem(R18_KEY,v?'1':'0')}catch(e){}
+  try{localStorage.removeItem('mv_h3')}catch(e){} homeT=0;}
+var R18_CERT=/\b(r\s*[- ]?\s*18|18\s*\+|nc\s*[- ]?\s*17|adults?\s+only|mature\s+17\+|tv\s*[- ]?\s*ma|rated\s+r|restricted)\b/i;
+var R18_TEXT=/\b(pornographic|hardcore|sex\s+scene|sexual\s+intercourse|erotic|erotica|nudity|nude|naked|orgy|bdsm|fetish|escort|prostitut\w*|stripper|onlyfans|kamasutra|hubad|kalas|vivamax|vmx|explicit|uncensored|lewd|obscene)\b/i;
+
+/* ANIME / HENTAI LAYER ------------------------------------------------------
+   Japanese adult animation almost never carries an English R18 certificate.
+   It arrives tagged "Anime, Adult", "Ecchi, School, Shounen" or "Mature, Harem",
+   and the romanised titles are the only other clue ("Oppai", "Bakunyuu",
+   "Futari Ecchi"). Three passes cover it:
+     1. ADULT_GENRE already rejects the Adult / Hentai / Ecchi / Mature / Seinen
+        tags, so a tagged title never reaches a shelf.
+     2. ANIME_ADULT screens romanised adult vocabulary in title and synopsis.
+     3. ANIME_SOFT flags fan-service demographics - Harem, Shounen Ai, Yuri - and
+        only removes them when a second soft signal or a Romance/Drama tag backs
+        it up, so ordinary action anime survive.
+   ------------------------------------------------------------------------- */
+var ANIME_ADULT=/\b(hentai|ecchi|oppai|bakunyuu|kyonyuu|chichii|chichi|busty|big\s+breasts|ahegao|futanari|netorare|ntr|doujin\w*|eroge|chikan|goukan|ryoujoku|inkou|onaho|shota|loli\w*|pantsu|buruma|sukebe|nympho\w*|shemale|dickgirl|milf\w*|incest|orgy|threesome|orgasm\w*|masturbat\w*|fellatio|cunnilingus|penetrat\w*|creampie|bukkake|nakadashi|harem\s+king|pervert\w*|sexual\s+pursuit|sex\s+vol|all\s+sex|hot\s+anime)\b/i;
+var ECCHI_TITLE=/\b(big\s+girls?|big\s+boobs?|big\s+tits?|busty|oppai|giantess|perfect\s+prince\s+loves\s+me|side\s+character\?|hot\s+anime|ecchi|hentai)\b/i;
+function ecchiItem(x){return ECCHI_TITLE.test(String((x&&(x.title||x.name))||''))}
+var ANIME_SOFT=/(^|[,;|/\s])(harem|shounen ai|shoujo ai|yaoi|yuri|shounen-ai)([,;|/\s]|$)/i;
+var ANIME_STRICT=/(^|[,;|/\s])(romance|drama|mature|ecchi)([,;|/\s]|$)/i;
+function animeBad(g,text){
+  var G=String(g||''),T=String(text||'');
+  if(ANIME_ADULT.test(T))return true;
+  if(!G)return false;
+  if(ADULT_GENRE.test(G))return true;
+  if(ANIME_SOFT.test(G)&&(ANIME_STRICT.test(G)||ANIME_ADULT.test(T)))return true;
+  return false;
+}
+
+/* Verdicts that survived a /detail check, kept across launches. */
+var R18_IDS=(function(){try{var o=JSON.parse(localStorage.getItem(R18_IDS_KEY)||'{}');return o&&typeof o==='object'?o:{}}catch(e){return{}}})();
+var r18SaveT=0;
+function r18Save(now){clearTimeout(r18SaveT);
+  var w=function(){try{localStorage.setItem(R18_IDS_KEY,JSON.stringify(R18_IDS))}catch(e){}};
+  if(now)w();else r18SaveT=setTimeout(w,900)}
+function r18Known(id){return !!(id&&R18_IDS[String(id)])}
+function r18Mark(id){if(!id)return;var k=String(id);if(R18_IDS[k])return;R18_IDS[k]=1;r18Save()}
+/* Turning the filter OFF needs the parent PIN, otherwise any child who finds
+   the button can switch it back off. Turning it ON never needs the PIN. */
+var PIN_KEY='mv_r18_pin';
+function r18Pin(){try{return localStorage.getItem(PIN_KEY)||'1234'}catch(e){return'1234'}}
+var pinCb=null;
+function askPin(cb){
+  var m=$('mPin');if(!m){cb(false);return}
+  pinCb=cb;$('iPin').value='';$('pMsg').textContent='';$('pMsg').className='msg';
+  $('bPinOk').onclick=function(){
+    if($('iPin').value===r18Pin()){pinClose(true);return}
+    $('pMsg').textContent='Wrong PIN.';$('pMsg').className='msg bad';$('iPin').value='';try{$('iPin').focus()}catch(e){}
+  };
+  $('bPinX').onclick=function(){pinClose(false)};
+  $('iPin').onkeydown=function(e){if(e.key==='Enter'){$('bPinOk').click();e.preventDefault()}};
+  m.classList.add('on');try{$('iPin').focus()}catch(e){}
+}
+function pinClose(ok){
+  var m=$('mPin');if(m)m.classList.remove('on');
+  var cb=pinCb;pinCb=null;if(cb)cb(ok);
+}
+try{window.addEventListener('pagehide',function(){r18Save(true)});
+  document.addEventListener('visibilitychange',function(){if(document.hidden)r18Save(true)})}catch(e){}
+
+/* Vivamax floods the Philippine catalog and most of its releases ship with no
+   rating at all: "City Girl" is literally genre "romance" with the title as its
+   whole description, "Private Tutor" is "Drama, Romance". No keyword list can
+   catch those. For a family app the only dependable rule is to require a genre
+   that is NOT romance/drama on Philippine MOVIES - those two labels cover
+   practically every bold release, while action, comedy, horror, animation,
+   family and documentary titles stay. Series are left alone because Philippine
+   teleseryes are all tagged Drama and the keyword pass already handles the bold
+   ones. */
+var SOFT_GENRE=/(^|[,;|/\s])(romance|drama)([,;|/\s]|$)/i;
+var SAFE_GENRE=/(^|[,;|/\s])(animation|anime|family|kids|documentary|music|short|sport|reality|biography|history|war|western)([,;|/\s]|$)/i;
+function isPh(c){return /philippin/i.test(String(c||''))}
+function isSeriesOf(x){
   if(!x)return false;
+  var st=x.subject_type!=null?x.subject_type:x.subjectType;
+  return st===2||String(x.type||'')==='Series';
+}
+/* full record straight from /detail */
+function boldPh(d){
+  if(!d||!isPh(d.country||d.countryName))return false;
+  if(isSeriesOf(d))return false;
+  var g=String(d.genre||'');
+  if(!g)return true;
+  if(SAFE_GENRE.test(g))return false;
+  return SOFT_GENRE.test(g);
+}
+/* list/search record - only trust it when it carries a genre */
+function boldItem(x){
+  if(!x||!isPh(x.country||x.countryName))return false;
+  if(isSeriesOf(x))return false;
+  var g=String(x.genre||'');
+  if(!g)return false;
+  if(SAFE_GENRE.test(g))return false;
+  return SOFT_GENRE.test(g);
+}
+function adultGenre(g){return ADULT_GENRE.test(String(g||''))}
+function adultText(){
+  var s=Array.prototype.join.call(arguments,' ');
+  return ADULT_TEXT.test(s)||R18_TEXT.test(s);
+}
+/* Synchronous verdict for anything already in hand: cached rows, continue
+   watching, downloads, deep links. */
+function adultItem(x){
+  if(!r18Hide())return false;
+  if(!x)return false;
+  var id=x.id||x.subject_id||x.subjectId;
+  if(r18Known(id))return true;
+  if(x.adult===true||x.isAdult===true||x.adult_content===true||x.restricted===true)return true;
   if(adultGenre(x.genre))return true;
-  var s=[x.title,x.name,x.genre,x.country,x.language,x.description,x.overview,x.detail_path].join(' ');
-  return ADULT_TEXT.test(s);
+  if(boldItem(x))return true;
+  if(ecchiItem(x))return true;
+  if(animeBad(x.genre,[x.title,x.name,x.description,x.overview].join(' ')))return true;
+  var cert=[x.certificate,x.contentRating,x.parentalRating,x.ageRating,x.classification,x.rated,x.cert].join(' ');
+  if(R18_CERT.test(cert))return true;
+  return adultText(x.title,x.name,x.genre,x.country,x.language,x.description,x.overview,x.detail_path);
+}
+/* One /detail round-trip per title, six at a time. getDetail() memoises, so a
+   page is only ever paid for once per session and never again per device. */
+var R18_POOL=6;
+function r18Check(id){
+  id=String(id||'');if(!id)return Promise.resolve(false);
+  if(r18Known(id))return Promise.resolve(true);
+  return getDetail(id).then(function(d){
+    if(!d)return false;
+    var bad=adultGenre(d.genre)||boldPh(d)||ecchiItem(d)||animeBad(d.genre,[d.title,d.description,d.overview].join(' '))||adultText(d.title,d.description,d.overview)||KID_UNSAFE.test([d.title,d.description,d.overview].join(' '));
+    if(bad)r18Mark(id);
+    return bad;
+  },function(){return false});
+}
+function r18Verify(list,cap){
+  if(!r18Hide()||!list||!list.length)return Promise.resolve(list||[]);
+  var out=[],work=[];
+  list.forEach(function(x){if(x&&!adultItem(x)){out.push(x);work.push(x)}});
+  if(!work.length)return Promise.resolve(out);
+  var n=Math.min(work.length,cap||40),i=0,gone={};
+  return new Promise(function(res){
+    var live=0,settled=false;
+    function finish(){if(settled)return;settled=true;res(out.filter(function(x){return !gone[x.id]}))}
+    function next(){
+      if(settled)return;
+      if(i>=n){if(live===0)finish();return}
+      while(live<R18_POOL&&i<n){
+        live++;
+        (function(x){
+          r18Check(x.id).then(function(hit){live--;if(hit)gone[x.id]=1;next()},function(){live--;next()})
+        })(work[i++]);
+      }
+    }
+    next();
+  });
 }
 function listItem(s){var du=String(s.detailUrl||''),dp=du.indexOf('/')>=0?du.split('/').pop():String(s.detailPath||'');
   return{subject_id:String(s.subjectId||''),title:s.title||'',cover:cov(s),imdb_rating:s.imdbRatingValue||'',
@@ -1662,14 +1988,14 @@ function soForeignItem(x){return !soForeign((x&&(x.title+' '+(x.genre||'')))||''
 /* Search cards carry no synopsis, so titles whose name and genre look harmless
    can still be R18. Screen the family-facing Filipino row against /detail,
    which does include the description. */
-var KID_UNSAFE=/\b(adult|erotic|erotica|erotik|porn|porno|xxx|hentai|nsfw|18\+|sex|sexual|sexiest|sexy|nude|naked|nudit\w*|orgasm|orgy|bdsm|fetish|escort|onlyfans|kamasutra|hubad|kalas|pinay|vivamax|vmx|hottie|spiciest|sizzling|strip[-\s]?teas\w*|stripper|robb guinto|jenn rosa|angeli khang|yen durano|ariane moreno|denise esteban|joy basa|makaveli|seduc\w*|sensual\w*|passionate|intimat\w*|fantas\w*|prostitute|one[- ]night stand|hook[- ]?up|affairs?|extramarital|performance problem|massage parlor|playboy)\b/i;
+var KID_UNSAFE=/\b(adult|erotic|erotica|erotik|porn|porno|xxx|hentai|nsfw|18\+|explicit|uncensored|uncut|lewd|obscene|lust\w*|sex|sexual|sexiest|sexy|nude|naked|nudit\w*|orgasm|orgy|bdsm|fetish|escort|onlyfans|kamasutra|hubad|kalas|pinay|vivamax|vmx|hottie|spiciest|sizzling|strip[-\s]?teas\w*|stripper|virgin\w*|desir\w*|arous\w*|lust\w*|boso|silip|manyakis|malibog|kantot\w*|jakol|salsal|burat|pekpek|robb guinto|jenn rosa|angeli khang|yen durano|ariane moreno|denise esteban|joy basa|azi acosta|ayanna misola|christine bermas|makaveli|seduc\w*|sensual\w*|passionate|intimat\w*|fantas\w*|prostitute|one[- ]night stand|hook[- ]?up|affairs?|extramarital|performance problem|massage parlor|playboy)\b/i;
 function screenKids(items){
   return Promise.all(items.map(function(x){
-    if(!x||!x.id||adultItem(x))return Promise.resolve(null);
+    if(!x||!x.id||adultItem(x)||ecchiItem(x))return Promise.resolve(null);
     return api('/detail/'+encodeURIComponent(x.id)).then(function(d){
       if(!d||!d.title)return null;
       var s=[d.description||'',d.genre||'',d.title||'',d.overview||''].join(' ');
-      return (adultGenre(d.genre)||KID_UNSAFE.test(s))?null:x;
+      return (adultGenre(d.genre)||boldPh(d)||KID_UNSAFE.test(s))?null:x;
     },function(){return null});
   })).then(function(a){return a.filter(Boolean)});
 }
@@ -1701,7 +2027,7 @@ function soPhilippineNew(){
         var country=String(d.country||d.countryName||x.country||'');
         if(!/philippin/i.test(country))return null;
         var s=[d.description||'',d.genre||'',d.title||'',d.overview||''].join(' ');
-        if(adultGenre(d.genre)||KID_UNSAFE.test(s))return null;
+        if(adultGenre(d.genre)||boldPh(d)||KID_UNSAFE.test(s))return null;
         x.country=country;x.genre=d.genre||x.genre;x.description=d.description||'';
         return x;
       },function(){return null});
@@ -1727,7 +2053,12 @@ function soTrendRows(){
       r=r.filter(notPromo).filter(soForeignItem).sort(freshFirst);
       var seen={},out=[];
       r.forEach(function(x){if(x.id&&!seen[x.id]){seen[x.id]=1;out.push(x)}});
-      return {t:p[0],items:out.slice(0,20),all:out.slice(0,60)};
+      /* Hentai reaches the anime shelf without any certificate, so each card is
+         confirmed against /detail before it is allowed on the row. Memoised, so
+         the home scan further down costs nothing extra. */
+      return r18Verify(out.slice(0,24),48).then(function(clean){
+        return {t:p[0],items:clean.slice(0,20),all:clean.slice(0,60)};
+      });
     },function(){return {t:p[0],items:[],all:[]}});
   }).concat([soPhilippineNew()])).then(function(rows){
     var out=[];
@@ -1754,6 +2085,25 @@ function endpoint(){
   return '/home'}
 var rq=0,userNav=false,focusNext=false,CK=function(){return 'mv_c_'+fKey()};
 function saveCache(){if(query||!items.length)return;ss(CK(),items.slice(0,40).map(function(x){return{id:x.id,title:x.title,cover:x.cover,rating:x.rating,year:x.year,type:x.type,dp:x.dp}}))}
+/* Same homepage feed the app uses: fetch the PH-localized h5 home directly
+   from the visitor's browser (the mirrors send CORS headers for any origin).
+   The server /home endpoint is the fallback when every mirror fails. */
+var PH_HOME_BASES=['https://h5-api.aoneroom.com/wefeed-h5api-bff','https://123moviesfree.club/wefeed-h5api-bff','https://movie-box.co/wefeed-h5api-bff','https://movieboxonline.net/wefeed-h5api-bff','https://netnaija.film/wefeed-h5api-bff','https://movieboxhd.net/wefeed-h5api-bff'];
+function phHome(){
+  var i=0;
+  function go(){
+    if(i>=PH_HOME_BASES.length)return Promise.reject(new Error('ph home fail'));
+    return fetch(PH_HOME_BASES[i++]+'/home?host=moviebox.ph',{headers:{'Accept':'application/json'}}).then(function(r){
+      if(!r.ok)throw new Error('HTTP '+r.status);
+      return r.json().then(function(j){
+        var d=j&&(j.data||j);
+        if(!d||!(d.operatingList||d.items))throw new Error('bad home payload');
+        return j;
+      });
+    }).catch(function(){return go()});
+  }
+  return go();
+}
 function load(more){
   if(query&&rowView){rowView=null;renderRowBar()}
   if(more&&loading)return;
@@ -1768,7 +2118,7 @@ function load(more){
   if(!cached&&!more&&!query&&!hm){var sk='';for(var s=0;s<12;s++)sk+='<div class="pc sk"><div class="im"></div><div class="tt"><b>.</b><small>.</small></div></div>';$('grid').innerHTML=sk}
   if(cached)renderContinue();
   msg(cached?'Updating…':'Loading…');
-  api(endpoint()).then(function(d){
+  (hm&&!more&&window.__soWeb?phHome().catch(function(){return api(endpoint())}):api(endpoint())).then(function(d){
     if(my!==rq)return;
     var r=[];
     if(d&&Array.isArray(d.results))r=d.results.map(norm);
@@ -1790,13 +2140,23 @@ function load(more){
     }
     var have={};items.forEach(function(x){have[x.id]=1});
     var add=r.filter(function(x){return x.id&&!have[x.id]});
-    items=items.concat(add);
-    var srvMore=!!(d&&d.has_more===true);
-    hasMore=!!(query||tab==='mov'||tab==='tv')&&(srvMore||r.length>=pageSize())&&add.length>0;
-    if(!add.length&&srvMore&&!query&&page<4){page++;setTimeout(function(){load(true)},0);return}
-    if(page===1)renderContinue();draw(add);msg(items.length?'':'No results.', items.length?'':'bad');
-    if(page===1)saveCache();
-    if(focusNext){focusNext=false;var ff=$('grid').querySelector('.pc');try{(ff||$('tHome')).focus()}catch(e){}}
+    /* R18 GATE: the genre that marks a title as adult only exists on /detail,
+       so every new card is confirmed there before it reaches the grid. */
+    if(r18Hide()&&add.length&&!cached)msg('Filtering…');
+    r18Verify(add,40).then(function(clean){
+      if(my!==rq)return;
+      add=clean;
+      items=items.concat(add);
+      var srvMore=!!(d&&d.has_more===true);
+      hasMore=!!(query||tab==='mov'||tab==='tv')&&(srvMore||r.length>=pageSize())&&add.length>0;
+      if(!add.length&&srvMore&&!query&&page<4){page++;setTimeout(function(){load(true)},0);return}
+      if(page===1)renderContinue();draw(add);msg(items.length?'':'No results.', items.length?'':'bad');
+      if(page===1)saveCache();
+      if(focusNext){focusNext=false;var ff=$('grid').querySelector('.pc');try{(ff||$('tHome')).focus()}catch(e){}}
+      /* Filtering can thin a page out a lot. Pull the next page so the grid
+         does not look broken, instead of leaving three lonely posters. */
+      if(add.length<6&&srvMore&&!query&&page<4){page++;setTimeout(function(){load(true)},0)}
+    });
   }).catch(function(e){if(my!==rq)return;if(!cached&&!more){$('grid').innerHTML='';if(hm){HOME={hero:[],rows:[]};lastSig='';renderHome()}else renderContinue()}if(focusNext){focusNext=false;try{$('tHome').focus()}catch(x){}}msg(cached?'':'Cannot reach the movie server ('+(e&&e.message||'error')+'). Outside the Philippines these servers are often blocked — try a VPN, or set ⚙ Server.',cached?'':'bad')})
   .then(function(){if(my!==rq)return;loading=false;if(rowView)rvUpd();else $('more').style.display=hasMore?'block':'none'});
 }
@@ -1833,18 +2193,20 @@ $('grid').addEventListener('focusin',function(e){
 });
 $('more').onclick=function(){if(rowView){rvMore();return}page++;load(true)};
 function setTab(t){
+  if(window.__soWeb&&t==='dl')t='home';
   tab=t;query='';rowView=null;renderRowBar();$('q').value='';closeSearch();setMode(t==='home');
   userNav=false;
-  ['tHome','tMov','tTv'].forEach(function(i){$(i).classList.remove('on')});
-  var m={home:'tHome',mov:'tMov',tv:'tTv'};
+  ['tHome','tMov','tTv','tDl'].forEach(function(i){$(i).classList.remove('on')});
+  var m={home:'tHome',mov:'tMov',tv:'tTv',dl:'tDl'};
   if(m[t])$(m[t]).classList.add('on');
   renderFilters();
-  $('grid').className='grid';
+  $('grid').className=(t==='dl'?'grid dlmode':'grid');if(t==='dl'){dlView=null;renderDownloads();return}
   load();
 }
 $('tHome').onclick=function(){setTab('home')};
 $('tMov').onclick=function(){setTab('mov')};
 $('tTv').onclick=function(){setTab('tv')};
+$('tDl').onclick=function(){setTab('dl')};
 
 var YEARS=['All','2026','2025','2024','2023','2022','2021','2020','2019','2018','2017','2016','2015'];
 var GENRES=['All','Action','Adventure','Animation','Anime','Biography','Comedy','Crime','Documentary','Drama','Family',
@@ -1884,6 +2246,9 @@ function syncChips(tid){
   box.innerHTML=cats.length
     ?cats.map(function(c,i){return'<button type="button" class="chip'+(f.cat===c.t?' on':'')+'" data-cat="'+i+'">'+esc(c.t)+'</button>'}).join('')
     :'<span class="note">Categories load from MovieBox…</span>'}
+function syncR18Btn(){var b=$('fbR18');if(!b)return;
+  b.textContent=r18Hide()?'Hide R18: on':'Hide R18: off';
+  b.classList.toggle('pri',r18Hide())}
 function renderFilters(){
   var bar=$('fbar');if(!bar)return;
   var on=(tab==='mov'||tab==='tv')&&!rowView&&!query;
@@ -1897,7 +2262,8 @@ function renderFilters(){
     fbTab=tid;
     bar.innerHTML='<div id="fbChips"></div><div class="fdd">'
       +'<select id="fGenre"></select><select id="fCountry"></select><select id="fYear"></select><select id="fSort"></select>'
-      +'<button class="btn" id="fbReset" type="button">Reset</button></div>';
+      +'<button class="btn" id="fbReset" type="button">Reset</button>'
+      +'<button class="btn" id="fbR18" type="button">Hide R18</button></div>';
     fillOpts('fGenre',GENRES,f.genre,null,'All genres');fillOpts('fCountry',COUNTRIES,f.country,null,'All countries');
     fillOpts('fYear',YEARS,f.year,null,'All years');fillOpts('fSort',null,f.sort,true);
     enhanceSel($('fGenre'),'Genre');enhanceSel($('fCountry'),'Country');
@@ -1907,6 +2273,11 @@ function renderFilters(){
         ff.genre=$('fGenre').value;ff.country=$('fCountry').value;ff.year=$('fYear').value;ff.sort=$('fSort').value;
         ff.cat='';fSet(tab,ff);syncChips(tid);page=1;load()})});
     $('fbReset').onclick=function(){fSet(tab,fDef());syncSelects();syncChips(tid);page=1;load()};
+    syncR18Btn();
+    $('fbR18').onclick=function(){
+      if(!r18Hide()){r18Set(true);syncR18Btn();page=1;items=[];load();return}
+      askPin(function(ok){if(!ok)return;r18Set(false);syncR18Btn();page=1;items=[];load()})};
+
     bar.className='on';
     loadCats(tid);
   }
@@ -1935,7 +2306,7 @@ $('q').addEventListener('keydown',function(e){
   if(e.key==='Enter'){
     query=$('q').value.trim();
     userNav=false;
-    ['tHome','tMov','tTv'].forEach(function(i){$(i).classList.remove('on')});
+    ['tHome','tMov','tTv','tDl'].forEach(function(i){$(i).classList.remove('on')});
     focusNext=true;
     if(!query)setTab(tab);else load();
     $('q').blur();
@@ -2009,6 +2380,8 @@ function renderContinue(){var box=$('cwRow');if(!box)return;var sec=box.parentNo
   if(tab!=='home'||query)return;
   var by={};for(var k in PRG){var p=PRG[k];if(!p||!p.m||!p.m.id)continue;if(!by[p.m.id]||by[p.m.id].ts<p.ts)by[p.m.id]=p}
   var arr=Object.keys(by).map(function(i){return by[i]}).sort(function(a,b){return b.ts-a.ts}).slice(0,10);
+  /* A title watched before this filter existed must not come back here. */
+  if(r18Hide())arr=arr.filter(function(p){return p.m&&!adultItem(p.m)});
   CWI=arr.map(function(p){return p.m});if(!arr.length)return;
   sec.style.display='';
   box.innerHTML='<div class="cwl"><span>Continue<br>watching</span><svg viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm.5 5v5.2l4.3 2.6-.8 1.3L11 13V7z"/></svg></div>'+arr.map(function(p,i){var m=p.m,pc=Math.min(100,Math.round(p.t/Math.max(1,p.d)*100));
@@ -2020,6 +2393,15 @@ function openDet(x){
   $('mDet').classList.add('on');$('bPlay').focus();updDlBtn();updPlayLbl();
   getDetail(x.id).then(function(d){
     if(cur!==x)return;det=d;if(d.detail_path)x.dp=d.detail_path;
+    /* R18 GATE: last line of defence. If /detail says this is an adult title it
+       is closed here even when it was reached from history, a cached row or a
+       deep link, and the verdict is remembered for every later list. */
+    if(r18Hide()&&d&&(adultGenre(d.genre)||adultText(d.title,d.description))){
+      r18Mark(x.id);cur=null;det=null;
+      $('mDet').classList.remove('on');
+      msg('“'+String(d.title||x.title||'').slice(0,60)+'” is hidden by the R18 filter.','bad');
+      return;
+    }
     $('dT').textContent=d.title||x.title;
     var durMin=Math.round(parseFloat(d.duration)/60);
     $('dM').textContent=[(d.release_date||'').slice(0,4),d.type,(isFinite(durMin)&&durMin>0)?durMin+' min':'',d.imdb_rating?'★ '+d.imdb_rating:'',d.genre,d.country].filter(Boolean).join(' · ');
@@ -2035,6 +2417,17 @@ function fillEp(){var s=seasons.filter(function(z){return String(z.season)===$('
 $('sSe').onchange=function(){fillEp();updPlayLbl();prefetchPlay()};
 $('sEp').addEventListener('change',function(){updPlayLbl();prefetchPlay()});$('sDub').addEventListener('change',function(){soClearStreamCache($('sDub').value);updPlayLbl();prefetchPlay()});
 $('bDClose').onclick=function(){if(window.__ANI){try{Android.close();return}catch(e){}}$('mDet').classList.remove('on');focusCard()};
+/* "Hide": the metadata is sometimes too thin to tell an adult title from a
+   normal one (the catalog ships plenty of untagged Vivamax releases). This lets
+   a parent remove one for good; it is remembered in R18_IDS and never returns. */
+$('bHideT').onclick=function(){
+  var x=cur;if(!x||!x.id)return;
+  r18Mark(x.id);r18Save(true);
+  $('mDet').classList.remove('on');cur=null;det=null;
+  lastSig='';homeT=0;try{localStorage.removeItem('mv_h3')}catch(e){}
+  msg('Hidden: "'+String(x.title||'').slice(0,50)+'" will not appear again.','ok');
+  if(homeOn()){HOME=null;load()}else{page=1;items=[];load()}
+};
 $('mDet').addEventListener('click',function(e){if(e.target===$('mDet'))$('bDClose').click()});
 function focusCard(){var i=items.indexOf(cur),b=null;if(homeOn()){b=(lastK&&$('home').querySelector('[data-k="'+lastK+'"]'))||$('home').querySelector('[data-i="'+i+'"]')}else b=$('grid').querySelector('[data-i="'+i+'"]');if(b){try{b.focus()}catch(e){}}}
 
@@ -2161,14 +2554,25 @@ function streamUrl(s,url){
      every remote stream goes through our relay that can set them. */
   return viaProxy(s,raw);
 }
+var playWatchT=0;
+function armPlayWatch(i){
+  clearTimeout(playWatchT);
+  var s=streams[i];if(!s||s.local)return;
+  playWatchT=setTimeout(function(){
+    if(!plCtx||plCtx.local||qIdx!==i)return;
+    if(V.readyState>=2||V.currentTime>0)return;
+    nextFallback(i,V.currentTime>1?V.currentTime:0);
+  },15000);
+}
 function playStream(i){
   var s=streams[i];if(!s)return;killDash();qIdx=i;spin(true);ppSt=null;
   if(NVOK&&!isDashS(s)&&nvStart(s))return;
   nvStop();
   if(s.local){V.removeAttribute('src');V.src=s.url;var p0=V.play();if(p0&&p0.catch)p0.catch(function(){});return}
+  armPlayWatch(i);
   var u=s.url,isD=/dash/i.test(s.format||'')||/\.mpd(\?|$)/i.test(u);
   if(isD){
-    var go=function(){try{dash=dashjs.MediaPlayer().create();if(dash.addRequestInterceptor)dash.addRequestInterceptor(function(r){if(r.url.indexOf(location.origin)===0||r.url.indexOf('/proxy?')===0||r.url.indexOf('apps.workbuddy.host')>0)return Promise.resolve(r);r.url=viaProxy(s,r.url);return Promise.resolve(r)});dash.initialize(HV,streamUrl(s,u),true);dash.on('error',function(){if(!proxyTried[i]){proxyTried[i]=1;playStream(i);return}nextFallback(i)})}catch(e){nextFallback(i)}};
+    var go=function(){try{dash=dashjs.MediaPlayer().create();if(dash.addRequestInterceptor)dash.addRequestInterceptor(function(r){if(r.url.indexOf(location.origin)===0||r.url.indexOf('/proxy?')===0||r.url.indexOf('apps.workbuddy.host')>0)return Promise.resolve(r);r.url=viaProxy(s,r.url);return Promise.resolve(r)});dash.initialize(HV,streamUrl(s,u),true);dash.on('error',function(){if(!NAT&&!proxyTried[i]){proxyTried[i]=1;playStream(i);return}nextFallback(i)})}catch(e){nextFallback(i)}};
     if(window.dashjs)go();else{var sc=document.createElement('script');sc.src='https://cdn.jsdelivr.net/npm/dashjs@4.7.4/dist/dash.all.min.js';sc.onload=go;sc.onerror=function(){nextFallback(i)};document.head.appendChild(sc)}
   }else{V.removeAttribute('src');V.src=streamUrl(s);var p=V.play();if(p&&p.catch)p.catch(function(){})}
 }
@@ -2180,9 +2584,9 @@ V.addEventListener('error',function(){var s=streams[qIdx];if(s&&s.local){localFa
   var t=wantT>1?wantT:lastT;
   if(t>1&&errTry<2){errTry++;retryAt=t;pm('Reconnecting…');playStream(i);resumeAt(t);return}
   if(wantT>0){errTry=0;wantT=0;spin(false);pm('Cannot seek there. Try again, or pick another quality.',true);return}
-  if(!proxyTried[i]){proxyTried[i]=1;pm('Trying another route…');playStream(i);return}
+  if(!NAT&&!proxyTried[i]){proxyTried[i]=1;pm('Trying another route…');playStream(i);return}
   errTry=0;nextFallback(i,t)});
-V.addEventListener('playing',function(){pm('');spin(false);soApplyAudio()});V.addEventListener('canplay',function(){spin(false);soApplyAudio()});
+V.addEventListener('playing',function(){clearTimeout(playWatchT);pm('');spin(false);soApplyAudio()});V.addEventListener('canplay',function(){clearTimeout(playWatchT);spin(false);soApplyAudio()});
 V.addEventListener('waiting',function(){spin(true)});V.addEventListener('seeking',function(){spin(true)});V.addEventListener('seeked',function(){wantT=0;spin(false)});
 V.addEventListener('ended',function(){saveProg(true);if(plCtx&&plCtx.tv)step(1)});
 function setP(p){$('sSeek').style.setProperty('--p',p+'%')}
@@ -2314,7 +2718,7 @@ function setSub(i,auto){
   if(!s){if(!auto)ss('mv_sub','__off');updSubBtn();return}
   subSel=i;if(!auto)ss('mv_sub',s.language||s.code||'');updSubBtn();
   var p=s.text!=null?Promise.resolve(s.text):getText(s.url).then(function(x){s.text=x;return x});
-  p.then(function(x){if(subSel!==i)return;cues=parseSubs(x);if(!cues.length)pmFlash('This subtitle file is empty or in an unsupported format',true);cueTick()})
+  p.then(function(x){if(subSel!==i)return;cues=parseSubs(x);if(!cues.length)pmFlash('This subtitle file is empty or in an unsupported format',true);cueTick();soSubsGuard()})
    .catch(function(){if(subSel===i){subSel=-1;updSubBtn();pmFlash('Could not load subtitles',true)}});
 }
 function sec(n){return n===0?'0.0':(n>0?'+':'−')+Math.abs(n).toFixed(1)}
@@ -2381,7 +2785,22 @@ function playLocalResolved(list,idx,url){
   c.cid=e.id;c.meta={id:e.id,title:e.title,cover:e.cover||'',type:e.tv?'Series':'Movie',year:e.year||'',rating:'',dp:e.dp||''};
   plCtx=c;streams=[s];V.pause();killDash();clearSubs();setTitles(c);fillQ();
   $('mDet').classList.remove('on');PL.classList.add('on');startCueTimer();playStream(0);resumeFor(c);showOv();$('bPP').focus();
-  subGet(e.key).then(function(o){if(plCtx!==c)return;if(o&&o.text){subs=[{language:o.language||'Subtitles',code:o.code||'',text:o.text}];if(ls('mv_sub','')!=='__off')setSub(0,true)}})
+  subGet(e.key).then(function(o){
+    if(plCtx!==c)return;
+    if(o&&o.text){subs=[{language:o.language||'Subtitles',code:o.code||'',text:o.text}];if(ls('mv_sub','')!=='__off')setSub(0,true);return}
+    var off=function(txt){if(plCtx!==c||!txt)return;subs=[{language:e.subLang||'Subtitles',code:'',text:txt}];if(ls('mv_sub','')!=='__off')setSub(0,true)};
+    var srtPath=e.path?e.path.replace(/\.[A-Za-z0-9]+$/,'.srt'):'';
+    var online=function(){
+      api('/api/stream/'+encodeURIComponent(e.id)+'/captions?se='+(e.se||0)+'&ep='+(e.ep||0),30000).then(function(d){
+        var arr=(d.captions||[]).filter(function(s){return s.url}),sg=null;
+        arr.forEach(function(s){if(!sg&&((e.subLang&&(s.language===e.subLang||s.code===e.subLang))||/^en/i.test(s.code||'')||/english/i.test(s.language||'')))sg=s});
+        if(!sg)return;
+        getText(sg.url).then(function(x){subPut(e.key,{language:sg.language,code:sg.code,text:x});off(x)},function(){});
+      },function(){});
+    };
+    if(srtPath)getText('file://'+srtPath.split('/').map(encodeURIComponent).join('/')).then(off,function(){online()});
+    else online();
+  })
 }
 function playLocalAt(list,idx){
   var e=list[idx];if(!e)return;
@@ -2395,7 +2814,7 @@ function playLocalAt(list,idx){
   playLocalResolved(list,idx,'file://'+e.path.split('/').map(encodeURIComponent).join('/'))
 }
 function closePlayer(){
-  saveProg();
+  clearTimeout(playWatchT);saveProg();
   if(panel){panel=null;$('pp').classList.remove('on');PL.classList.remove('pnl')}
   var loc=plCtx&&plCtx.local;
   V.pause();killDash();V.removeAttribute('src');try{V.load()}catch(e){}
@@ -2405,7 +2824,7 @@ function closePlayer(){
   if(loc){if(tab==='dl')renderDownloads()}else{$('mDet').classList.add('on');updPlayLbl();$('bPlay').focus();renderContinue()}}
 
 var NLIST=!!(window.Android&&window.Android.listDownloads);
-var REG=ls('mv_dl',{}),prog={},jobs=[],running=null,pollT=null,dlCtx=null,dlStreams=[],dlSubs=[],selEp={},dlSe=1,dlView=null,cfCb=null;
+var REG=ls('mv_dl',{}),prog={},jobs=[],running=null,pollT=null,dlCtx=null,dlStreams=[],dlSubs=[],dlSubsReady=false,selEp={},dlSe=1,dlView=null,cfCb=null;
 var ICO_DEL='<svg viewBox="0 0 24 24"><path d="M6 19c0 1.100.9 2 2 2h8c1.100 0 2-.9 2-2V7H6v12zM19 4h-3.500l-1-1h-5l-1 1H5v2h14V4z"/></svg>';
 var ICO_DLD='<svg viewBox="0 0 24 24"><path d="M5 20h14v-2H5v2zM19 9h-4V3H9v6H5l7 7 7-7z"/></svg>';
 function saveReg(){ss('mv_dl',REG)}
@@ -2468,30 +2887,56 @@ function chooseQ(list,q){if(!q)return list[0];
   var ex=list.filter(function(s){return s.quality_value===q})[0];if(ex)return ex;
   var lo=list.filter(function(s){return s.quality_value<q&&s.quality_value>0})[0];return lo||list[list.length-1]}
 function pickStream(c){
+  return pickStreams(c).then(function(list){return list[0]})}
+function pickStreams(c){
   return findStreams({id:c.id,se:c.se,ep:c.ep,dp:c.dp}).then(function(all){
     var mp4=all.filter(function(s){return !/dash/i.test(s.format||'')&&!/\.mpd(\?|$)/i.test(s.url||'')});
     if(!mp4.length)throw new Error('No downloadable MP4 (only adaptive/DASH available)');
     mp4.sort(function(a,b){return (b.quality_value||0)-(a.quality_value||0)});
-    return chooseQ(mp4,c.q)},function(e){throw new Error(errMsg(e))})}
+    var first=chooseQ(mp4,c.q),fq=first.quality_value||0,out=[first];
+    /* Fallback order: other mirrors at the chosen quality first, then lower
+       qualities, only then higher ones - a 480p pick should not silently
+       turn into an 891 MB 1080p download just because the first 480p
+       mirrors are busy. */
+    mp4.forEach(function(x){if(x!==first&&(x.quality_value||0)===fq)out.push(x)});
+    mp4.forEach(function(x){if(x!==first&&(x.quality_value||0)<fq)out.push(x)});
+    mp4.forEach(function(x){if(x!==first&&(x.quality_value||0)>fq)out.push(x)});
+    return out.slice(0,6)},function(e){throw new Error(errMsg(e))})}
+/* LetSingOke behaviour: the native downloader tries ONE source at a time, but
+   the CDNs refuse individual mirrors (426/429) while serving the same file
+   from another mirror - exactly why playback walks the list. A download now
+   does the same: on a native failure it moves to the next candidate after a
+   short backoff instead of giving up on the first 429. */
+function tryCand(j){
+  var c=j.c,e=REG[j.key],st=j.cands[j.ci];if(!st)return;
+  var q=st.quality||'auto',ext='mp4',m=(st.url||'').match(/\.(mp4|mkv|webm|m4v)(\?|$)/i);if(m)ext=m[1].toLowerCase();
+  var base=fileBase(c.title)+(c.tv?' S'+c.se+'E'+c.ep:'')+' ['+q+']',fn=base+'.'+ext,ex=nlist().filter(function(f){return f.name===fn})[0];
+  if(ex){if(ownedByOther(fn,j.key))fn=base+' #'+String(c.id).slice(-4)+'.'+ext;else try{window.Android.deleteDownload(ex.path)}catch(x){}}
+  var tot=st.size_bytes||(st.size_mb?Math.round(st.size_mb*1048576):0);
+  e.file=fn;e.quality=q;e.total=tot;e.status='downloading';if(c.sub&&!e.subFile){e.subFile=subFileName(fn,c.sub);e.subPath='pending'}j.file=fn;j.total=tot;j.last=0;j.lastGrow=Date.now();saveReg();
+  prog[j.key]={done:0,total:tot};refreshDlUi();
+  startNative(st,fn,j)}
+function dlAdvance(j,err){
+  if(!j||!j.rej)return false;
+  if(j.cands&&j.ci<j.cands.length-1&&j.ci<5){
+    j.ci++;var wait=1500*j.ci;
+    msg('Source busy - trying another mirror...','bad');
+    setTimeout(function(){if(running===j)tryCand(j)},wait);
+    return true}
+  var r=j.rej;j.rej=null;r(err||new Error('Download failed. Check your connection and try again.'));return false}
 function ownedByOther(fn,key){for(var k in REG)if(k!==key&&REG[k].file===fn)return true;return false}
 function runJob(j){
   var c=j.c,e=REG[j.key];e.status='downloading';saveReg();refreshDlUi();
-  return pickStream(c).then(function(st){
-    var q=st.quality||'auto',ext='mp4',m=(st.url||'').match(/\.(mp4|mkv|webm|m4v)(\?|$)/i);if(m)ext=m[1].toLowerCase();
-    var base=fileBase(c.title)+(c.tv?' S'+c.se+'E'+c.ep:'')+' ['+q+']',fn=base+'.'+ext,ex=nlist().filter(function(f){return f.name===fn})[0];
-    if(ex){if(ownedByOther(fn,j.key))fn=base+' #'+String(c.id).slice(-4)+'.'+ext;else try{window.Android.deleteDownload(ex.path)}catch(x){}}
-    var tot=st.size_bytes||(st.size_mb?Math.round(st.size_mb*1048576):0);
-    e.file=fn;e.quality=q;e.total=tot;j.file=fn;j.total=tot;j.last=0;j.lastGrow=Date.now();saveReg();
-    prog[j.key]={done:0,total:tot};refreshDlUi();
-    var nativeDl=!!(window.Android&&(window.Android.downloadAs||window.Android.download));
-    grabSub(c,j.key,!nativeDl);
-    return new Promise(function(res,rej){j.res=res;j.rej=rej;startNative(st,fn,j)})})}
+  grabSub(c,j.key);
+  return pickStreams(c).then(function(list){
+    j.cands=list;j.ci=0;
+    return new Promise(function(res,rej){j.res=res;j.rej=rej;tryCand(j)})})}
 function startNative(st,fn,j){
   var hl=[],src=st.headers||{};for(var k in src)hl.push(k+':'+src[k]);
   try{
     if(window.Android&&window.Android.downloadAs)window.Android.downloadAs(st.url,hl.join('\n'),st.cookie||'',fn);
     else if(window.Android&&window.Android.download)window.Android.download(st.url,hl.join('\n'),st.cookie||'');
-    else browserDl(st,fn,j)}catch(e){var r=j.rej;j.rej=null;if(r)r(e)}}
+    else browserDl(st,fn,j)}catch(e){dlAdvance(j,e)}}
 function browserDl(st,fn,j){
   if(!API){j.rej(new Error('No server and no native downloader'));return}
   var h=Object.assign({},st.headers||{});if(st.cookie)h.Cookie=st.cookie;
@@ -2532,8 +2977,9 @@ window.__dlDone=function(info){try{
   if(!e&&running)e=REG[running.key];
   if(e){completeEntry(e,info||{});if(running&&running.key===e.key&&running.res){var r=running.res;running.res=null;r()}}
   else refreshDlUi()}catch(x){}};
-window.__dlFail=function(){try{var j=running;msg('Download failed','bad');
-  if(j&&j.rej){var r=j.rej;j.rej=null;r(new Error('Download failed. Check your connection and try again.'))}else refreshDlUi()}catch(e){}};
+window.__dlFail=function(){try{var j=running;
+  if(j&&j.rej){if(dlAdvance(j,null))return;var r=j.rej;j.rej=null;r(new Error('Download failed. Check your connection and try again.'))}
+  else refreshDlUi()}catch(e){}};
 /* OPT 5: poll 700→1500ms */
 function startPoll(){if(!pollT)pollT=setInterval(poll,1500)}
 function stopPoll(){clearInterval(pollT);pollT=null;paintAll()}
@@ -2571,27 +3017,13 @@ function saveSubFile(name,text){
     setTimeout(function(){URL.revokeObjectURL(a.href);a.remove()},1500);return 'browser'
   }catch(e){return ''}
 }
-function grabSub(c,key,deferBrowser){
-  var onlyStore=!!deferBrowser;
+function grabSub(c,key){if(!c.sub)return;
   api('/api/stream/'+encodeURIComponent(c.id)+'/captions?se='+c.se+'&ep='+c.ep,30000).then(function(d){
-    var arr=(d.captions||[]).filter(function(s){return s.url}),k=-1,want=c.sub||null;
-    /* The download carries the subtitle with the video, so fall back to English
-       and then to whatever the release ships when nothing was picked here. */
-    arr.forEach(function(s,i){if(k<0&&want&&((want.code&&s.code===want.code)||s.language===want.language))k=i});
-    if(k<0)arr.forEach(function(s,i){if(k<0&&/^en([-_]|$)/i.test(String(s.code||s.language||'')))k=i});
-    if(k<0&&arr.length)k=0;
-    if(k<0)return;var s=arr[k],nm=subFileName(REG[key]&&REG[key].file,s);
-    return getText(s.url).then(function(x){
-      var out=srtText(x),pth=onlyStore?'pending':saveSubFile(nm,out);
-      return subPut(key,{language:s.language,code:s.code,text:x,file:nm,path:pth}).then(function(){
-        var store=REG[key];if(store&&onlyStore)store.subText=x;
-        var e=REG[key];if(e){e.subLang=s.language||s.code||'CC';e.subFile=nm;e.subPath=pth;saveReg();refreshDlUi()}
-        /* Deferred only so the video download gets the first gesture; save the
-           subtitle a moment later so the browser doesn't drop the second one. */
-        if(onlyStore)setTimeout(function(){flushSubtitleDownload(key)},1200)
-      })
-    })
-  }).catch(function(){})}
+    var arr=(d.captions||[]).filter(function(s){return s.url}),k=-1;
+    arr.forEach(function(s,i){if(k<0&&((c.sub.code&&s.code===c.sub.code)||s.language===c.sub.language))k=i});
+    if(k<0)return;var s=arr[k];
+    return getText(s.url).then(function(x){return subPut(key,{language:s.language,code:s.code,text:x}).then(function(){var e=REG[key];if(e){e.subLang=s.language||s.code||'CC';e.subText=x;saveReg();refreshDlUi();if(e.status==='done')flushSubtitleDownload(key)}})})
+  }).catch(function(err){try{console.log('MO_SUB_FAIL '+(err&&err.message||err))}catch(x){}})}
 function pctOf(p){return p&&p.total>0?Math.min(99,Math.floor(p.done/p.total*100)):-1}
 function progHtml(key){var e=REG[key]||{};
   return'<div class="pbar" data-p="'+esc(key)+'"><i></i></div><div class="ptxt" data-pt="'+esc(key)+'"><span></span><span></span></div>'}
@@ -2610,8 +3042,7 @@ function paintAll(){
       else if(run){a.textContent=p&&p.done?'Downloading…':'Starting…';b.textContent=p&&p.done?fmtSize(p.done):''}
       else{a.textContent='';b.textContent=''}}}
   updBadge()}
-function updBadge(){var n=jobs.length+(running?1:0),b=(document.getElementById('dlBadge'));if(!b)return;
-  if(!n){b.style.display='none';return}
+function updBadge(){var n=jobs.length+(running?1:0),b=$('dlBadge');if(!n){b.style.display='none';return}
   var pc=running?pctOf(prog[running.key]):-1;b.textContent=pc>=0?(pc+'%'+(n>1?' · '+n:'')):String(n);b.style.display='inline-block'}
 var IC_DL='<svg class="ic" viewBox="0 0 24 24"><path d="M12 3v10.17l3.59-3.58L17 11l-5 5-5-5 1.41-1.41L11 13.17V3zM5 18h14v2H5z"/></svg>',IC_OK='<svg class="ic" viewBox="0 0 24 24"><path d="M9 16.17 4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg>';
 function updDlBtn(){var b=$('bDl');if(!cur)return;
@@ -2627,7 +3058,7 @@ function epState(se,ep,nl){var key=keyOf(dlCtx.id,se,ep);
 function openDl(){
   if(!cur)return;var tv=isTvNow(),id=$('dDub').style.display==='flex'&&$('sDub').value||cur.id;
   dlCtx={id:id,title:(det&&det.title)||cur.title,tv:tv,cover:cur.cover||'',year:((det&&det.release_date)||'').slice(0,4)||cur.year||'',se:tv?(+$('sSe').value||1):0,ep:tv?(+$('sEp').value||1):0,dp:cur.dp||(det&&det.detail_path)||''};
-  dlStreams=[];dlSubs=[];selEp={};dlSe=dlCtx.se||(seasons[0]&&seasons[0].season)||1;
+  dlStreams=[];dlSubs=[];dlSubsReady=false;selEp={};dlSe=dlCtx.se||(seasons[0]&&seasons[0].season)||1;
   var nl=nlist();if(tv&&epState(dlCtx.se,dlCtx.ep,nl)==='none')selEp[dlCtx.se+':'+dlCtx.ep]=1;
   $('dlTitle').textContent=dlCtx.title;$('dlMeta').textContent=tv?'TV series':'Movie';$('dlMsg').textContent='';
   var cv=dlCtx.cover;$('dlCv').style.backgroundImage=cv?'url("'+cv.replace(/"/g,'%22')+'")':'';
@@ -2648,7 +3079,7 @@ function loadDlStreams(){
       if(dlCtx!==c)return;dlSubs=(d.captions||[]).filter(function(s){return s.url});
       var k=pickSub(dlSubs,ls('mv_sub','')),h='<option value="">None</option>';
       dlSubs.forEach(function(s,i){h+='<option value="'+i+'">'+esc(s.language||s.code||('Track '+(i+1)))+'</option>'});
-      $('sDlSub').innerHTML=h;if(k>=0)$('sDlSub').value=String(k)},function(){})})}
+      $('sDlSub').innerHTML=h;if(k>=0)$('sDlSub').value=String(k);dlSubsReady=true},function(){dlSubsReady=true})})}
 function selCount(){var n=0;for(var k in selEp)if(selEp[k])n++;return n}
 function dlRender(){
   var c=dlCtx;if(!c)return;var nl=nlist(),b=$('bDlStart');
@@ -2664,7 +3095,7 @@ function dlRender(){
   }else{
     var key=keyOf(c.id,0,0),done=isDone(c.id,c.title,false,0,0,nl),act=isActive(key),box='';
     if(done){var e=REG[key];box='<div class="okbox"><span>✓ Already downloaded</span><span class="sp"></span><button class="btn" type="button" data-mplay="1">'+(PRG[key]&&PRG[key].t>10?'▶ Resume offline '+fmt(PRG[key].t):'▶ Play offline')+'</button></div>'}
-    else if(act)box='<div class="okbox" style="background:#1e1d24;color:#fff">Already in your download queue</div>';
+    else if(act)box='<div class="okbox" style="background:#241a47;color:#fff">Already in your download queue</div>';
     $('dlMov').innerHTML=box;
     b.innerHTML=done?IC_OK+'<span>Already downloaded</span>':act?IC_DL+'<span>In download queue</span>':IC_DL+'<span>Download</span>';b.classList.toggle('dis',done||act)}
   var rows=Object.keys(REG).map(function(k){return REG[k]}).filter(function(e){return e.id===c.id&&e.status!=='done'}).sort(function(a,b){return a.se-b.se||a.ep-b.ep});
@@ -2678,21 +3109,184 @@ function selectAll(all){var nl=nlist();selEp={};
   seasons.filter(function(z){return all||z.season===dlSe}).forEach(function(z){for(var i=1;i<=z.episode_count;i++)if(epState(z.season,i,nl)==='none')selEp[z.season+':'+i]=1});dlRender()}
 $('bEpAll').onclick=function(){selectAll(false)};$('bEpAllSe').onclick=function(){selectAll(true)};$('bEpNone').onclick=function(){selEp={};dlRender()};
 $('dlMov').addEventListener('click',function(e){if(e.target.closest('[data-mplay]')){var en=entryFor(keyOf(dlCtx.id,0,0));if(en){$('mDl').classList.remove('on');playLocalAt([en],0)}}});
-/* Web downloads go straight to the browser: resolve the selected MP4 and
-   click a temporary anchor. The relay must send Content-Disposition, because
-   a cross-origin `download` attribute alone is ignored and would navigate away. */
-function downloadUrl(s,label){
-  var u=streamUrl(s);
-  try{
-    var p=new URL(u,location.href);
-    if(p.pathname==='/proxy'&&p.searchParams.get('u')){
-      var out='/proxy?u='+encodeURIComponent(p.searchParams.get('u'));
-      var h=p.searchParams.get('h');if(h)out+='&h='+encodeURIComponent(h);
-      out+='&dl=1&fn='+encodeURIComponent(safeName(label)+'.mp4');
-      return out;
-    }
-  }catch(e){}
+$('bDlStart').onclick=function(){
+  var c=dlCtx,dm=$('dlMsg');if(!c)return;dm.className='msg';
+  var q=+$('sDlQ').value||0,si=$('sDlSub').value,sub=si!==''&&dlSubs[+si]?{language:dlSubs[+si].language,code:dlSubs[+si].code}:null;
+  var base={id:c.id,title:c.title,cover:c.cover,year:c.year,dp:c.dp,tv:c.tv,q:q,sub:sub},list=[];
+  if(!c.tv){list.push(Object.assign({se:0,ep:0},base))}
+  else{for(var k in selEp)if(selEp[k]){var p=k.split(':');list.push(Object.assign({},base,{se:+p[0],ep:+p[1]}))}
+    list.sort(function(a,b){return a.se-b.se||a.ep-b.ep});
+    if(!list.length){dm.textContent='Select at least one episode first.';dm.className='msg bad';return}}
+  var r=enqueue(list);
+  if(!c.tv){dm.textContent=r.got?'✓ Already downloaded.':r.act?'Already in the download queue.':'Added to your downloads.';dm.className='msg'+(r.added||r.got?' ok':'')}
+  else{var t=[];if(r.added)t.push('Added '+r.added+' episode'+(r.added>1?'s':'')+'.');if(r.got)t.push(r.got+' already downloaded – skipped.');if(r.act)t.push(r.act+' already queued – skipped.');
+    dm.textContent=t.join(' ');dm.className='msg'+(r.added?' ok':'');selEp={}}
+  dlRender()};
+$('bDlZip').onclick=function(){
+  var c=dlCtx,dm=$('dlMsg');if(!c)return;
+  var q=+$('sDlQ').value||0;
+  dm.className='msg';dm.textContent='Preparing the .zip…';
+  if(!c.tv){
+    bundleUrlFor(c,0,0,q,c.title).then(function(u){
+      zipStart(u,c.title);dm.textContent='Your .zip is downloading — video and subtitle together.';dm.className='msg ok'},
+      function(e){dm.textContent=(e&&e.message)||'Could not build the .zip.';dm.className='msg bad'});
+    return;
+  }
+  var eps=[];for(var k in selEp)if(selEp[k]){var p=k.split(':');eps.push({se:+p[0],ep:+p[1]})}
+  eps.sort(function(a,b){return a.se-b.se||a.ep-b.ep});
+  if(!eps.length){dm.textContent='Select at least one episode first.';dm.className='msg bad';return}
+  var i=0;
+  function nextZip(){
+    if(i>=eps.length){dm.textContent='Your .zip files are downloading.';dm.className='msg ok';selEp={};dlRender();return}
+    var e=eps[i++],label=c.title+' S'+e.se+'E'+e.ep;
+    dm.textContent='Preparing '+label+'…';
+    bundleUrlFor(c,e.se,e.ep,q,label).then(function(u){
+      zipStart(u,label);setTimeout(nextZip,1200)},
+      function(err){dm.textContent=(err&&err.message)||'Download failed.';dm.className='msg bad'});
+  }
+  nextZip();
+};
+$('bDl').onclick=openDl;
+function closeDl(){$('mDl').classList.remove('on');$('mDet').classList.add('on');updDlBtn();$('bDl').focus()}
+$('bDlX').onclick=closeDl;
+var dlDown=null;$('mDl').addEventListener('pointerdown',function(e){dlDown=e.target});
+$('mDl').addEventListener('click',function(e){if(e.target===this&&dlDown===this)closeDl()});
+$('bDlTab').onclick=function(){$('mDl').classList.remove('on');$('mDet').classList.remove('on');setTab('dl')};
+function ask(t,p,ok,cb){LsoDialog.confirm(p,t,{okLabel:ok||'OK',cancelLabel:'Cancel',danger:true,icon:'\u26a0'}).then(function(y){if(y&&cb)cb()})}
+$('cfOk').onclick=function(){var f=cfCb;cfCb=null;$('mCf').classList.remove('on');if(f)f()};
+$('cfNo').onclick=function(){cfCb=null;$('mCf').classList.remove('on')};
+function bgUrl(u){return u?' style="background-image:url(\''+esc(u).replace(/'/g,'%27')+'\')"':''}
+function epLabel(e){return e.tv?'S'+e.se+':E'+e.ep:''}
+function rowHtml(e,inDlg){
+  var st=e.status,name=esc(e.title)+(e.tv?' · '+epLabel(e):''),h='<div class="drow"><div class="dthumb"'+bgUrl(e.cover)+'></div><div class="dinfo"><b>'+name+'</b>';
+  if(st==='queued'||st==='downloading'){h+='<small>'+esc(e.quality||(e.q?e.q+'p':'Best quality'))+'</small>'+progHtml(e.key)+'</div>';
+    if(st==='queued')h+='<button class="mini" type="button" data-act="unq" data-k="'+esc(e.key)+'">Remove</button>'}
+  else{h+='<small class="bad">'+(st==='incomplete'?'Interrupted – not finished':esc(e.err||'Failed'))+'</small></div><button class="mini pri" type="button" data-act="retry" data-k="'+esc(e.key)+'">Retry</button><button class="mini ico" type="button" data-act="del" data-k="'+esc(e.key)+'" aria-label="Remove">'+ICO_DEL+'</button>'}
+  return h+'</div>'}
+function reconcile(nl){var ch=false;
+  Object.keys(REG).forEach(function(k){var e=REG[k],f=findFile(e,nl);
+    if(e.status==='done'){if(!f){delete REG[k];subDel(k);ch=true}else if(e.path!==f.path||e.size!==f.size){e.path=f.path;e.size=f.size;ch=true}}
+    else if((e.status==='queued'||e.status==='downloading')&&!isActive(k)){
+      if(f&&e.total>0&&f.size>=e.total*0.999){e.status='done';e.path=f.path;e.size=f.size}else e.status='incomplete';ch=true}});
+  if(ch)saveReg()}
+function entryFor(key){var nl=nlist();reconcile(nl);return REG[key]&&REG[key].status==='done'?REG[key]:null}
+function legacyEntries(nl){return legacyFiles(nl).map(function(f){
+  var base=f.name.replace(/\.[A-Za-z0-9]+$/,''),m=base.match(/^(.*) S(\d+)E(\d+) \[[^\]]*\]$/),t,tv=false,se=0,ep=0;
+  if(m){tv=true;t=m[1];se=+m[2];ep=+m[3]}else t=base.replace(/( \[[^\]]*\])+$/,'');
+  return{key:'f:'+f.name,id:tv?'L:'+t:'f:'+f.name,title:t,tv:tv,se:se,ep:ep,cover:'',status:'done',file:f.name,path:f.path,size:f.size,ts:f.mtime||0,quality:(base.match(/\[([^\]]*)\]$/)||[])[1]||'',legacy:true}})}
+function allEntries(nl){var o=[];for(var k in REG)o.push(REG[k]);return o.concat(legacyEntries(nl))}
+function groupDone(done){var g={},order=[];
+  done.forEach(function(e){var gid=e.tv?'s:'+e.id:'m:'+e.key;if(!g[gid]){g[gid]={gid:gid,id:e.id,tv:e.tv,items:[],ts:0,size:0};order.push(g[gid])}
+    var x=g[gid];x.items.push(e);x.ts=Math.max(x.ts,e.ts||0);x.size+=e.size||0});
+  order.sort(function(a,b){return b.ts-a.ts});order.forEach(function(x){x.items.sort(function(a,b){return a.se-b.se||a.ep-b.ep})});return order}
+function cardHtml(g){var e=g.items[0],ser=g.tv,h='<div class="dc"><button type="button" class="dcb" data-act="'+(ser?'series':'play')+'" data-k="'+esc(ser?g.id:e.key)+'"><div class="dcim"'+bgUrl(e.cover)+'>';
+  if(!e.cover)h+='<div class="ph">'+esc((e.title||'?').slice(0,1).toUpperCase())+'</div>';
+  h+='<span class="dcp">'+ICO_PLAY+'</span>';
+  var gp=null;g.items.forEach(function(x){var q=PRG[keyOf(x.id,x.se,x.ep)];if(q&&q.t>10&&(!gp||q.ts>gp.ts))gp=q});
+  if(gp)h+='<span class="dpg"><u style="width:'+Math.min(100,Math.round(gp.t/Math.max(1,gp.d)*100))+'%"></u></span>';
+  if(ser)h+='<span class="dcbg">'+g.items.length+' episode'+(g.items.length>1?'s':'')+'</span>';else if(e.quality)h+='<span class="dcbg">'+esc(e.quality)+'</span>';
+  h+='</div><div class="dct"><b>'+esc(e.title)+'</b><small>'+fmtSize(g.size)+(!ser&&e.subLang?' · CC':'')+'</small>'+(gp?'<small class="rs">▶ '+(ser&&gp.se?'S'+gp.se+':E'+gp.ep+' · ':'')+'Resume '+fmt(gp.t)+'</small>':'')+'</div></button>';
+  h+='<button type="button" class="dcd" data-act="'+(ser?'delser':'del')+'" data-k="'+esc(ser?g.id:e.key)+'" aria-label="Delete">'+ICO_DEL+'</button></div>';return h}
+function epRowHtml(e,list,i){
+  var q=PRG[keyOf(e.id,e.se,e.ep)],qq=q&&q.t>10?q:null;
+  return'<div class="drow"><button type="button" class="dthumb" data-act="play" data-k="'+esc(e.key)+'"'+bgUrl(e.cover)+'><span class="dcp">'+ICO_PLAY+'</span>'+(qq?'<span class="dpg"><u style="width:'+Math.min(100,Math.round(qq.t/Math.max(1,qq.d)*100))+'%"></u></span>':'')+'</button><div class="dinfo"><b>Episode '+(e.ep||'?')+'</b><small>Season '+e.se+(e.quality?' · '+esc(e.quality):'')+' · '+fmtSize(e.size)+(e.subLang?' · CC':'')+'</small>'+(qq?'<small class="rs">▶ Resume '+fmt(qq.t)+'</small>':'')+'</div><button class="mini ico" type="button" data-act="del" data-k="'+esc(e.key)+'" aria-label="Delete">'+ICO_DEL+'</button></div>'}
+function renderDownloads(){
+  var g=$('grid');$('more').style.display='none';g.className='grid dlmode';
+  if(!NLIST){g.innerHTML='<div class="msg bad" style="padding:.6rem">Native downloads are not available here. Use the server proxy, or tap ⬇ Download on a title to save it through the browser.</div>';return}
+  var fa=document.activeElement,fk=fa&&fa.getAttribute&&fa.getAttribute('data-act')?fa.getAttribute('data-act')+'|'+fa.getAttribute('data-k'):'';
+  var nl=nlist();reconcile(nl);
+  var all=allEntries(nl),act=all.filter(function(e){return e.status==='queued'||e.status==='downloading'}).sort(function(a,b){return(a.status==='downloading'?0:1)-(b.status==='downloading'?0:1)||a.ts-b.ts}),
+      bad=all.filter(function(e){return e.status==='failed'||e.status==='incomplete'}),done=all.filter(function(e){return e.status==='done'}),groups=groupDone(done),h='<div class="dlroot">';
+  if(dlView){
+    var gr=groups.filter(function(x){return x.id===dlView})[0],pend=act.concat(bad).filter(function(e){return e.id===dlView});
+    if(!gr&&!pend.length){dlView=null;return renderDownloads()}
+    var ti=(gr?gr.items[0]:pend[0]).title;
+    h+='<div class="dlhead"><button class="btn" type="button" data-act="back">← Downloads</button><div class="dlht"><h2>'+esc(ti)+'</h2><small>'+(gr?gr.items.length+' episode'+(gr.items.length>1?'s':'')+' · '+fmtSize(gr.size):'')+'</small></div>'+(gr?'<button class="btn" type="button" data-act="delser" data-k="'+esc(dlView)+'">Delete all</button>':'')+'</div><div class="eplist">';
+    pend.forEach(function(e){h+=rowHtml(e)});if(gr)gr.items.forEach(function(e,i){h+=epRowHtml(e,gr.items,i)});h+='</div>'}
+  else{
+    if(act.length)h+='<section class="dlsec"><h3>Downloading</h3>'+act.map(function(e){return rowHtml(e)}).join('')+'</section>';
+    if(bad.length)h+='<section class="dlsec"><h3>Needs attention</h3>'+bad.map(function(e){return rowHtml(e)}).join('')+'</section>';
+    if(groups.length)h+='<section class="dlsec"><h3>My downloads</h3><div class="dgrid">'+groups.map(cardHtml).join('')+'</div></section>';
+    else if(!act.length&&!bad.length)h+='<div class="dlempty">'+ICO_DLD+'<b>No downloads yet</b>Open a movie or episode and tap ⬇ Download to watch it offline.</div>'}
+  g.innerHTML=h+'</div>';_invalidatePaint();paintAll();
+  var f=null;if(fk){var p=fk.split('|');f=g.querySelector('[data-act="'+p[0]+'"][data-k="'+p[1].replace(/"/g,'\\"')+'"]')}
+  if(!f&&(!document.activeElement||document.activeElement===document.body||!g.contains(document.activeElement)))f=g.querySelector('.dcb,[data-act]');
+  if(f&&!$('mDet').classList.contains('on')&&!$('mDl').classList.contains('on')&&!$('mSrv').classList.contains('on')&&!PL.classList.contains('on')&&!$('mCf').classList.contains('on'))f.focus()}
+function doDelete(e){var ok=true;
+  if(e.path&&window.Android&&window.Android.deleteDownload){try{ok=window.Android.deleteDownload(e.path)==='1'}catch(x){ok=false}}
+  if(ok||!e.path){delete REG[e.key];subDel(e.key);saveReg()}return ok}
+$('grid').addEventListener('click',function(ev){
+  var b=ev.target.closest('button[data-act]');if(!b||tab!=='dl')return;
+  var act=b.getAttribute('data-act'),k=b.getAttribute('data-k'),nl=nlist();reconcile(nl);
+  var all=allEntries(nl),by=function(key){return all.filter(function(e){return e.key===key})[0]};
+  if(act==='back'){dlView=null;renderDownloads()}
+  else if(act==='series'){dlView=k;renderDownloads();$('main').scrollTop=0}
+  else if(act==='play'){var e=by(k);if(!e||!e.path){msg('File not found.','bad');return}
+    var list=e.tv?all.filter(function(x){return x.status==='done'&&x.tv&&x.id===e.id}).sort(function(a,c){return a.se-c.se||a.ep-c.ep}):[e];
+    playLocalAt(list,Math.max(0,list.indexOf(e)))}
+  else if(act==='del'){var e2=by(k);if(!e2)return;
+    ask('Delete download?',e2.title+(e2.tv?' · '+epLabel(e2):'')+(e2.size?' ('+fmtSize(e2.size)+')':''),'Delete',function(){var r=doDelete(e2);msg(r?'Deleted.':'Cannot delete.',r?'ok':'bad');renderDownloads();updDlBtn()})}
+  else if(act==='delser'){var its=all.filter(function(x){return x.id===k&&x.status==='done'});if(!its.length)return;
+    ask('Delete all episodes?',its[0].title+' — '+its.length+' episode'+(its.length>1?'s':'')+'.','Delete all',function(){its.forEach(doDelete);dlView=null;msg('Deleted.','ok');renderDownloads();updDlBtn()})}
+  else if(act==='unq'){jobs=jobs.filter(function(j){return j.key!==k});delete REG[k];saveReg();refreshDlUi()}
+  else if(act==='retry'){var e3=by(k);if(!e3)return;
+    enqueue([{id:e3.id,title:e3.title,cover:e3.cover,year:e3.year,dp:e3.dp,tv:e3.tv,se:e3.se,ep:e3.ep,q:e3.q,sub:e3.sub}])}});
+function renderDownloadsLegacyGuard(){}
+if(NLIST)try{reconcile(nlist())}catch(e){}
+
+function openSrv(){$('iSrv').value=API;$('sMsg').textContent='';$('mSrv').classList.add('on');$('iSrv').focus()}
+$('bSrv').onclick=openSrv;
+$('bSClose').onclick=function(){$('mSrv').classList.remove('on');$('bSrv').focus()};
+$('bSave').onclick=function(){
+  var u=$('iSrv').value.trim().replace(/\/+$/,'');if(!u){$('sMsg').textContent='Enter the server address.';$('sMsg').className='msg bad';return}
+  if(!/^https?:\/\//i.test(u))u='http://'+u;
+  var old=API;API=u;LC={};homeT=0;$('sMsg').textContent='Testing…';$('sMsg').className='msg';
+  remote('/search?q=avatar&per_page=1',30000).then(function(){ss('mv_api',u);$('sMsg').textContent='Connected ✓';$('sMsg').className='msg ok';setTimeout(function(){$('mSrv').classList.remove('on');setTab(tab)},500)})
+   .catch(function(e){API=old;$('sMsg').textContent='Cannot connect ('+(e&&e.message||'error')+')';$('sMsg').className='msg bad'});
+}
+/* One .zip with the video and the subtitle picked next to it. /bundle on this
+   server builds it, so it arrives as a single attachment instead of a tab that
+   plays the file, and the pair always stays together. */
+function bundleSource(pick){
+  var u=streamUrl(pick);
+  try{u=new URL(u,location.href).href}catch(e){}
   return u;
+}
+/* /bundle is served by the Stream Oke site, which is not where the Android app
+   runs its pages from (file:///android_asset/...), so the base has to be spelled
+   out there. On the web the page is already on that origin. */
+function bundleBase(){return /^https?:/i.test(location.protocol)?'':'https://streamoke.vercel.app'}
+function ensureDlSubs(c){
+  if(dlSubsReady)return Promise.resolve();
+  return api('/api/stream/'+encodeURIComponent(c.id)+'/captions?se='+c.se+'&ep='+c.ep,30000).then(function(d){
+    dlSubs=(d.captions||[]).filter(function(s){return s.url});
+    var k=pickSub(dlSubs,ls('mv_sub','')),h='<option value="">None</option>';
+    dlSubs.forEach(function(s,i){h+='<option value="'+i+'">'+esc(s.language||s.code||('Track '+(i+1)))+'</option>'});
+    $('sDlSub').innerHTML=h;if(k>=0)$('sDlSub').value=String(k);
+  },function(){}).then(function(){dlSubsReady=true});
+}
+function bundleUrlFor(c,se,ep,q,label){
+  return ensureDlSubs({id:c.id,se:se,ep:ep}).then(function(){return findStreams({id:c.id,se:se,ep:ep,dp:c.dp}).then(function(all){
+    var mp4=all.filter(function(x){return !/dash/i.test(x.format||'')&&!/\.mpd(\?|$)/i.test(x.url||'')});
+    mp4.sort(function(a,b){return (b.quality_value||0)-(a.quality_value||0)});
+    var pick=(q?mp4.filter(function(x){return x.quality_value===q})[0]:null)||mp4[0];
+    if(!pick)throw new Error('No downloadable MP4 for this item');
+    var out=bundleBase()+'/bundle?v='+encodeURIComponent(bundleSource(pick))+'&n='+encodeURIComponent(safeName(label));
+    var si=parseInt(($('sDlSub')||{}).value,10);
+    var sub=isNaN(si)?null:dlSubs[si];
+    if(sub&&sub.url){
+      var su=sub.url;
+      if(API&&/^https?:/i.test(su))su=API+'/proxy?u='+encodeURIComponent(su);
+      out+='&s='+encodeURIComponent(su);
+    }
+    return out;
+  })});
+}
+function zipStart(url,label){
+  var a=document.createElement('a');
+  a.href=url;a.download=safeName(label)+'.zip';a.rel='noopener';
+  a.style.display='none';document.body.appendChild(a);a.click();
+  setTimeout(function(){a.remove()},2000);
 }
 function directDownloadOne(c,se,ep,q,label){
   return findStreams({id:c.id,se:se,ep:ep,dp:c.dp}).then(function(all){
@@ -2707,24 +3301,116 @@ function directDownloadOne(c,se,ep,q,label){
 }
 $('bDlStart').onclick=function(){
   var c=dlCtx,dm=$('dlMsg');if(!c)return;dm.className='msg';
-  var q=+$('sDlQ').value||0;
-  dm.textContent='Starting browser download…';
-  if(!c.tv){
-    directDownloadOne(c,0,0,q,c.title).then(function(){dm.textContent='Download started in your browser.';dm.className='msg ok'},
-      function(e){dm.textContent=(e&&e.message)||'Download failed.';dm.className='msg bad'});
-    return;
-  }
-  var eps=[];for(var k in selEp)if(selEp[k]){var p=k.split(':');eps.push({se:+p[0],ep:+p[1]})}
-  eps.sort(function(a,b){return a.se-b.se||a.ep-b.ep});
-  if(!eps.length){dm.textContent='Select at least one episode first.';dm.className='msg bad';return}
-  var i=0;
-  function next(){
-    if(i>=eps.length){dm.textContent='Downloads started in your browser.';dm.className='msg ok';selEp={};dlRender();return}
-    var e=eps[i++];dm.textContent='Starting S'+e.se+' E'+e.ep+'…';
-    directDownloadOne(c,e.se,e.ep,q,c.title+' S'+e.se+'E'+e.ep).then(next,function(err){
-      dm.textContent=(err&&err.message)||'Download failed.';dm.className='msg bad'})
-  }
-  next()};
+  var q=+$('sDlQ').value||0,si=$('sDlSub').value,sub=si!==''&&dlSubs[+si]?{language:dlSubs[+si].language,code:dlSubs[+si].code}:null;
+  var base={id:c.id,title:c.title,cover:c.cover,year:c.year,dp:c.dp,tv:c.tv,q:q,sub:sub},list=[];
+  if(!c.tv){list.push(Object.assign({se:0,ep:0},base))}
+  else{for(var k in selEp)if(selEp[k]){var p=k.split(':');list.push(Object.assign({},base,{se:+p[0],ep:+p[1]}))}
+    list.sort(function(a,b){return a.se-b.se||a.ep-b.ep});
+    if(!list.length){dm.textContent='Select at least one episode first.';dm.className='msg bad';return}}
+  var r=enqueue(list);
+  if(!c.tv){dm.textContent=r.got?'✓ Already downloaded.':r.act?'Already in the download queue.':'Added to your downloads.';dm.className='msg'+(r.added||r.got?' ok':'')}
+  else{var t=[];if(r.added)t.push('Added '+r.added+' episode'+(r.added>1?'s':'')+'.');if(r.got)t.push(r.got+' already downloaded – skipped.');if(r.act)t.push(r.act+' already queued – skipped.');
+    dm.textContent=t.join(' ');dm.className='msg'+(r.added?' ok':'');selEp={}}
+  dlRender()};
+$('bDl').onclick=openDl;
+function closeDl(){$('mDl').classList.remove('on');$('mDet').classList.add('on');updDlBtn();$('bDl').focus()}
+$('bDlX').onclick=closeDl;
+var dlDown=null;$('mDl').addEventListener('pointerdown',function(e){dlDown=e.target});
+$('mDl').addEventListener('click',function(e){if(e.target===this&&dlDown===this)closeDl()});
+$('bDlTab').onclick=function(){$('mDl').classList.remove('on');$('mDet').classList.remove('on');setTab('dl')};
+function ask(t,p,ok,cb){LsoDialog.confirm(p,t,{okLabel:ok||'OK',cancelLabel:'Cancel',danger:true,icon:'\u26a0'}).then(function(y){if(y&&cb)cb()})}
+$('cfOk').onclick=function(){var f=cfCb;cfCb=null;$('mCf').classList.remove('on');if(f)f()};
+$('cfNo').onclick=function(){cfCb=null;$('mCf').classList.remove('on')};
+function bgUrl(u){return u?' style="background-image:url(\''+esc(u).replace(/'/g,'%27')+'\')"':''}
+function epLabel(e){return e.tv?'S'+e.se+':E'+e.ep:''}
+function rowHtml(e,inDlg){
+  var st=e.status,name=esc(e.title)+(e.tv?' · '+epLabel(e):''),h='<div class="drow"><div class="dthumb"'+bgUrl(e.cover)+'></div><div class="dinfo"><b>'+name+'</b>';
+  if(st==='queued'||st==='downloading'){h+='<small>'+esc(e.quality||(e.q?e.q+'p':'Best quality'))+'</small>'+progHtml(e.key)+'</div>';
+    if(st==='queued')h+='<button class="mini" type="button" data-act="unq" data-k="'+esc(e.key)+'">Remove</button>'}
+  else{h+='<small class="bad">'+(st==='incomplete'?'Interrupted – not finished':esc(e.err||'Failed'))+'</small></div><button class="mini pri" type="button" data-act="retry" data-k="'+esc(e.key)+'">Retry</button><button class="mini ico" type="button" data-act="del" data-k="'+esc(e.key)+'" aria-label="Remove">'+ICO_DEL+'</button>'}
+  return h+'</div>'}
+function reconcile(nl){var ch=false;
+  Object.keys(REG).forEach(function(k){var e=REG[k],f=findFile(e,nl);
+    if(e.status==='done'){if(!f){delete REG[k];subDel(k);ch=true}else if(e.path!==f.path||e.size!==f.size){e.path=f.path;e.size=f.size;ch=true}}
+    else if((e.status==='queued'||e.status==='downloading')&&!isActive(k)){
+      if(f&&e.total>0&&f.size>=e.total*0.999){e.status='done';e.path=f.path;e.size=f.size}else e.status='incomplete';ch=true}});
+  if(ch)saveReg()}
+function entryFor(key){var nl=nlist();reconcile(nl);return REG[key]&&REG[key].status==='done'?REG[key]:null}
+function legacyEntries(nl){return legacyFiles(nl).map(function(f){
+  var base=f.name.replace(/\.[A-Za-z0-9]+$/,''),m=base.match(/^(.*) S(\d+)E(\d+) \[[^\]]*\]$/),t,tv=false,se=0,ep=0;
+  if(m){tv=true;t=m[1];se=+m[2];ep=+m[3]}else t=base.replace(/( \[[^\]]*\])+$/,'');
+  return{key:'f:'+f.name,id:tv?'L:'+t:'f:'+f.name,title:t,tv:tv,se:se,ep:ep,cover:'',status:'done',file:f.name,path:f.path,size:f.size,ts:f.mtime||0,quality:(base.match(/\[([^\]]*)\]$/)||[])[1]||'',legacy:true}})}
+function allEntries(nl){var o=[];for(var k in REG)o.push(REG[k]);return o.concat(legacyEntries(nl))}
+function groupDone(done){var g={},order=[];
+  done.forEach(function(e){var gid=e.tv?'s:'+e.id:'m:'+e.key;if(!g[gid]){g[gid]={gid:gid,id:e.id,tv:e.tv,items:[],ts:0,size:0};order.push(g[gid])}
+    var x=g[gid];x.items.push(e);x.ts=Math.max(x.ts,e.ts||0);x.size+=e.size||0});
+  order.sort(function(a,b){return b.ts-a.ts});order.forEach(function(x){x.items.sort(function(a,b){return a.se-b.se||a.ep-b.ep})});return order}
+function cardHtml(g){var e=g.items[0],ser=g.tv,h='<div class="dc"><button type="button" class="dcb" data-act="'+(ser?'series':'play')+'" data-k="'+esc(ser?g.id:e.key)+'"><div class="dcim"'+bgUrl(e.cover)+'>';
+  if(!e.cover)h+='<div class="ph">'+esc((e.title||'?').slice(0,1).toUpperCase())+'</div>';
+  h+='<span class="dcp">'+ICO_PLAY+'</span>';
+  var gp=null;g.items.forEach(function(x){var q=PRG[keyOf(x.id,x.se,x.ep)];if(q&&q.t>10&&(!gp||q.ts>gp.ts))gp=q});
+  if(gp)h+='<span class="dpg"><u style="width:'+Math.min(100,Math.round(gp.t/Math.max(1,gp.d)*100))+'%"></u></span>';
+  if(ser)h+='<span class="dcbg">'+g.items.length+' episode'+(g.items.length>1?'s':'')+'</span>';else if(e.quality)h+='<span class="dcbg">'+esc(e.quality)+'</span>';
+  h+='</div><div class="dct"><b>'+esc(e.title)+'</b><small>'+fmtSize(g.size)+(!ser&&e.subLang?' · CC':'')+'</small>'+(gp?'<small class="rs">▶ '+(ser&&gp.se?'S'+gp.se+':E'+gp.ep+' · ':'')+'Resume '+fmt(gp.t)+'</small>':'')+'</div></button>';
+  h+='<button type="button" class="dcd" data-act="'+(ser?'delser':'del')+'" data-k="'+esc(ser?g.id:e.key)+'" aria-label="Delete">'+ICO_DEL+'</button></div>';return h}
+function epRowHtml(e,list,i){
+  var q=PRG[keyOf(e.id,e.se,e.ep)],qq=q&&q.t>10?q:null;
+  return'<div class="drow"><button type="button" class="dthumb" data-act="play" data-k="'+esc(e.key)+'"'+bgUrl(e.cover)+'><span class="dcp">'+ICO_PLAY+'</span>'+(qq?'<span class="dpg"><u style="width:'+Math.min(100,Math.round(qq.t/Math.max(1,qq.d)*100))+'%"></u></span>':'')+'</button><div class="dinfo"><b>Episode '+(e.ep||'?')+'</b><small>Season '+e.se+(e.quality?' · '+esc(e.quality):'')+' · '+fmtSize(e.size)+(e.subLang?' · CC':'')+'</small>'+(qq?'<small class="rs">▶ Resume '+fmt(qq.t)+'</small>':'')+'</div><button class="mini ico" type="button" data-act="del" data-k="'+esc(e.key)+'" aria-label="Delete">'+ICO_DEL+'</button></div>'}
+function renderDownloads(){
+  var g=$('grid');$('more').style.display='none';g.className='grid dlmode';
+  if(!NLIST){g.innerHTML='<div class="msg bad" style="padding:.6rem">Native downloads are not available here. Use the server proxy, or tap ⬇ Download on a title to save it through the browser.</div>';return}
+  var fa=document.activeElement,fk=fa&&fa.getAttribute&&fa.getAttribute('data-act')?fa.getAttribute('data-act')+'|'+fa.getAttribute('data-k'):'';
+  var nl=nlist();reconcile(nl);
+  var all=allEntries(nl),act=all.filter(function(e){return e.status==='queued'||e.status==='downloading'}).sort(function(a,b){return(a.status==='downloading'?0:1)-(b.status==='downloading'?0:1)||a.ts-b.ts}),
+      bad=all.filter(function(e){return e.status==='failed'||e.status==='incomplete'}),done=all.filter(function(e){return e.status==='done'}),groups=groupDone(done),h='<div class="dlroot">';
+  if(dlView){
+    var gr=groups.filter(function(x){return x.id===dlView})[0],pend=act.concat(bad).filter(function(e){return e.id===dlView});
+    if(!gr&&!pend.length){dlView=null;return renderDownloads()}
+    var ti=(gr?gr.items[0]:pend[0]).title;
+    h+='<div class="dlhead"><button class="btn" type="button" data-act="back">← Downloads</button><div class="dlht"><h2>'+esc(ti)+'</h2><small>'+(gr?gr.items.length+' episode'+(gr.items.length>1?'s':'')+' · '+fmtSize(gr.size):'')+'</small></div>'+(gr?'<button class="btn" type="button" data-act="delser" data-k="'+esc(dlView)+'">Delete all</button>':'')+'</div><div class="eplist">';
+    pend.forEach(function(e){h+=rowHtml(e)});if(gr)gr.items.forEach(function(e,i){h+=epRowHtml(e,gr.items,i)});h+='</div>'}
+  else{
+    if(act.length)h+='<section class="dlsec"><h3>Downloading</h3>'+act.map(function(e){return rowHtml(e)}).join('')+'</section>';
+    if(bad.length)h+='<section class="dlsec"><h3>Needs attention</h3>'+bad.map(function(e){return rowHtml(e)}).join('')+'</section>';
+    if(groups.length)h+='<section class="dlsec"><h3>My downloads</h3><div class="dgrid">'+groups.map(cardHtml).join('')+'</div></section>';
+    else if(!act.length&&!bad.length)h+='<div class="dlempty">'+ICO_DLD+'<b>No downloads yet</b>Open a movie or episode and tap ⬇ Download to watch it offline.</div>'}
+  g.innerHTML=h+'</div>';_invalidatePaint();paintAll();
+  var f=null;if(fk){var p=fk.split('|');f=g.querySelector('[data-act="'+p[0]+'"][data-k="'+p[1].replace(/"/g,'\\"')+'"]')}
+  if(!f&&(!document.activeElement||document.activeElement===document.body||!g.contains(document.activeElement)))f=g.querySelector('.dcb,[data-act]');
+  if(f&&!$('mDet').classList.contains('on')&&!$('mDl').classList.contains('on')&&!$('mSrv').classList.contains('on')&&!PL.classList.contains('on')&&!$('mCf').classList.contains('on'))f.focus()}
+function doDelete(e){var ok=true;
+  if(e.path&&window.Android&&window.Android.deleteDownload){try{ok=window.Android.deleteDownload(e.path)==='1'}catch(x){ok=false}}
+  if(ok||!e.path){delete REG[e.key];subDel(e.key);saveReg()}return ok}
+$('grid').addEventListener('click',function(ev){
+  var b=ev.target.closest('button[data-act]');if(!b||tab!=='dl')return;
+  var act=b.getAttribute('data-act'),k=b.getAttribute('data-k'),nl=nlist();reconcile(nl);
+  var all=allEntries(nl),by=function(key){return all.filter(function(e){return e.key===key})[0]};
+  if(act==='back'){dlView=null;renderDownloads()}
+  else if(act==='series'){dlView=k;renderDownloads();$('main').scrollTop=0}
+  else if(act==='play'){var e=by(k);if(!e||!e.path){msg('File not found.','bad');return}
+    var list=e.tv?all.filter(function(x){return x.status==='done'&&x.tv&&x.id===e.id}).sort(function(a,c){return a.se-c.se||a.ep-c.ep}):[e];
+    playLocalAt(list,Math.max(0,list.indexOf(e)))}
+  else if(act==='del'){var e2=by(k);if(!e2)return;
+    ask('Delete download?',e2.title+(e2.tv?' · '+epLabel(e2):'')+(e2.size?' ('+fmtSize(e2.size)+')':''),'Delete',function(){var r=doDelete(e2);msg(r?'Deleted.':'Cannot delete.',r?'ok':'bad');renderDownloads();updDlBtn()})}
+  else if(act==='delser'){var its=all.filter(function(x){return x.id===k&&x.status==='done'});if(!its.length)return;
+    ask('Delete all episodes?',its[0].title+' — '+its.length+' episode'+(its.length>1?'s':'')+'.','Delete all',function(){its.forEach(doDelete);dlView=null;msg('Deleted.','ok');renderDownloads();updDlBtn()})}
+  else if(act==='unq'){jobs=jobs.filter(function(j){return j.key!==k});delete REG[k];saveReg();refreshDlUi()}
+  else if(act==='retry'){var e3=by(k);if(!e3)return;
+    enqueue([{id:e3.id,title:e3.title,cover:e3.cover,year:e3.year,dp:e3.dp,tv:e3.tv,se:e3.se,ep:e3.ep,q:e3.q,sub:e3.sub}])}});
+function renderDownloadsLegacyGuard(){}
+if(NLIST)try{reconcile(nlist())}catch(e){}
+
+function openSrv(){$('iSrv').value=API;$('sMsg').textContent='';$('mSrv').classList.add('on');$('iSrv').focus()}
+$('bSrv').onclick=openSrv;
+$('bSClose').onclick=function(){$('mSrv').classList.remove('on');$('bSrv').focus()};
+$('bSave').onclick=function(){
+  var u=$('iSrv').value.trim().replace(/\/+$/,'');if(!u){$('sMsg').textContent='Enter the server address.';$('sMsg').className='msg bad';return}
+  if(!/^https?:\/\//i.test(u))u='http://'+u;
+  var old=API;API=u;LC={};homeT=0;$('sMsg').textContent='Testing…';$('sMsg').className='msg';
+  remote('/search?q=avatar&per_page=1',30000).then(function(){ss('mv_api',u);$('sMsg').textContent='Connected ✓';$('sMsg').className='msg ok';setTimeout(function(){$('mSrv').classList.remove('on');setTab(tab)},500)})
+   .catch(function(e){API=old;$('sMsg').textContent='Cannot connect ('+(e&&e.message||'error')+')';$('sMsg').className='msg bad'});
+};
+$('bDlTab').onclick=function(){$('mDl').classList.remove('on');$('mDet').classList.remove('on');setTab('dl')};
 $('bDl').onclick=openDl;
 function closeDl(){$('mDl').classList.remove('on');$('mDet').classList.add('on');updDlBtn();$('bDl').focus()}
 $('bDlX').onclick=closeDl;
@@ -2843,7 +3529,13 @@ $('grid').addEventListener('change',function(ev){if(ev.target&&ev.target.id==='d
 function renderDownloadsLegacyGuard(){}
 try{reconcile(nlist())}catch(e){}
 
-function openSrv(){$('iSrv').value=API;$('sMsg').textContent='';$('mSrv').classList.add('on');$('iSrv').focus()}
+function openSrv(){$('iSrv').value=API;$('sMsg').textContent='';$('mSrv').classList.add('on');$('iSrv').focus();
+  $('iR18').checked=r18Hide();
+  $('iR18').onchange=function(){
+    var self=this;
+    if(self.checked){r18Set(true);page=1;items=[];load();return}
+    self.checked=true;
+    askPin(function(ok){self.checked=!ok;if(!ok)return;r18Set(false);page=1;items=[];load()})}}
 $('bSrv').onclick=openSrv;
 $('bSClose').onclick=function(){$('mSrv').classList.remove('on');$('bSrv').focus()};
 $('bSave').onclick=function(){
@@ -2902,15 +3594,39 @@ function vis(el){return el&&!el.disabled&&el.getClientRects().length}
    resort for a browser that offers none of them. */
 function soFsEl(){return document.fullscreenElement||document.webkitFullscreenElement||document.webkitCurrentFullScreenElement||null}
 function soFsOn(){var v=$('v');return !!soFsEl()||!!(v&&v.webkitPresentationMode==='fullscreen')||!!($('pl')&&$('pl').classList.contains('fsx'))}
+/* A subtitle counts as live once a track is selected and its cues are parsed. */
+function soSubsLive(){return subSel>=0&&cues.length>0}
+function soPmHint(){
+  var alone=false;
+  try{alone=!!(navigator.standalone||matchMedia('(display-mode:standalone)').matches||matchMedia('(display-mode:fullscreen)').matches)}catch(e){}
+  pmFlash(alone?'Already full screen · subtitles stay on':'Fullscreen · subtitles stay on');
+}
 function soFsEnter(){
   var el=$('pl'),v=$('v');
   var rq=el&&(el.requestFullscreen||el.webkitRequestFullscreen||el.webkitRequestFullScreen||el.mozRequestFullScreen||el.msRequestFullscreen);
   if(rq){try{rq.call(el);return true}catch(e){}}
+  /* iPadOS has no element Fullscreen API, so the video presentation mode is all
+     that is left — and it hands the video to the system player, which replaces
+     every DOM layer. #cues lives in the DOM, so subtitles disappear the moment
+     that mode takes over: exactly the bug reported for the home-screen web app.
+     When a subtitle is on, keep the video in the page instead. #pl is already
+     fixed at inset:0 and fills the screen, so nothing is actually lost. */
+  if(soSubsLive()){soCssFs(el,v);soPmHint();return true}
   if(v&&v.webkitSupportsPresentationMode&&typeof v.webkitSetPresentationMode==='function'){
     try{v.webkitSetPresentationMode('fullscreen');return true}catch(e){}
   }
   if(v&&v.webkitEnterFullscreen){try{v.webkitEnterFullscreen();return true}catch(e){}}
   return false;
+}
+/* Turning subtitles on while the system player already owns the video: take the
+   video back and switch to the in-page fullscreen layout so the cues are drawn. */
+function soSubsGuard(){
+  var v=$('v'),el=$('pl');
+  if(!v||!el||!soSubsLive())return;
+  if(v.webkitPresentationMode==='fullscreen'){
+    try{v.webkitSetPresentationMode('inline')}catch(e){}
+    soCssFs(el,v);soPmHint();
+  }
 }
 function soFsExit(){
   var v=$('v');
@@ -3063,7 +3779,7 @@ function autoFocusHome(){
 function renderHome(){
   if(rowView)return;
   var H=HOME||{hero:[],rows:[]},box=$('home'),sig=homeSig(H);
-  if(sig===lastSig&&box.querySelector('.hsec')&&!box.querySelector('.sk')){renderContinue();return}
+  if(sig===lastSig&&box.querySelector('.hsec')&&!box.querySelector('.sk')){renderContinue();r18ScanHome();return}
   lastSig=sig;
   var ae=document.activeElement,ak=(ae&&box.contains(ae))?ae.getAttribute('data-k'):null,st=$('main').scrollTop,sl=[].map.call(box.querySelectorAll('.rs'),function(r){return r.scrollLeft});
   idx={};items=[];
@@ -3083,7 +3799,41 @@ function renderHome(){
   $('main').scrollTop=st;[].forEach.call(box.querySelectorAll('.rs'),function(r,i){if(sl[i])r.scrollLeft=sl[i]});
   var done=false;
   if(ak){var b=box.querySelector('[data-k="'+ak+'"]');if(b){try{b.focus({preventScroll:true});done=true}catch(e){}}}
-  if(!done)autoFocusHome()}
+  if(!done)autoFocusHome();
+  r18ScanHome()}
+/* The shelves paint straight from the cached payload, so the adult check runs
+   afterwards: any title /detail marks as adult is dropped and the home is
+   redrawn once. Everything found here is remembered in R18_IDS, so a launch
+   after this one never shows it again. */
+var r18ScanT=0;
+function r18ScanHome(){
+  if(!r18Hide()||!homeOn()||!HOME)return;
+  clearTimeout(r18ScanT);
+  r18ScanT=setTimeout(function(){
+    if(!r18Hide()||!homeOn()||!HOME)return;
+    var H=HOME,seen={},list=[];
+    function take(a){(a||[]).forEach(function(x){if(x&&x.id&&!seen[x.id]&&!adultItem(x)&&!ecchiItem(x)){seen[x.id]=1;list.push(x)}})}
+    take(H.hero);H.rows.forEach(function(r){take(r.items)});
+    r18Verify(list,180).then(function(clean){
+      if(!homeOn()||HOME!==H)return;
+      var ok={};clean.forEach(function(x){ok[x.id]=1});
+      var changed=false;
+      /* No id means it cannot be screened - keep it rather than blank a shelf.
+         Everything that was screened and failed is dropped here, which also
+         removes titles adultItem() had already condemned before the scan. */
+      function keep(a){return (a||[]).filter(function(x){
+        if(!x)return false;
+        if(!x.id)return true;
+        if(ok[x.id])return true;
+        changed=true;return false})}
+      H.hero=keep(H.hero);
+      H.rows.forEach(function(r){r.items=keep(r.items);r.all=keep(r.all)});
+      H.rows=H.rows.filter(function(r){return r.items.length>0});
+      if(!changed)return;
+      if(!H.hero.length&&H.rows.length)H.hero=H.rows[0].items.slice(0,10);
+      lastSig='';ss('mv_h3',slimHome(H));renderHome();
+    });
+  },400)}
 var rowView=null,ROWPAGE=24;
 function renderRowBar(){var bar=$('rowbar');if(!bar)return;
   if(rowView){var h='<button type="button" class="btn" id="rvBack"><svg viewBox="0 0 24 24" aria-hidden="true" style="width:1rem;height:1rem"><path d="M15.41 7.41 14 6l-6 6 6 6 1.41-1.41L10.83 12z"/></svg><span>Home</span></button><h3>'+esc(rowView.t)+'</h3>';
@@ -3138,9 +3888,16 @@ function rvCan(v){return v.pos<v.list.length||(v.src&&v.src.k<v.src.tids.length)
 function rvUpd(){var v=rowView,b=$('more');if(!v||!b)return;
   b.style.display=(v.busy||rvCan(v))?'block':'none';b.disabled=!!v.busy;b.textContent=v.busy?'Loading…':'Load more'}
 function rvReg(a){return a.map(function(x){if(idx[x.id]==null){idx[x.id]=items.length;items.push(x)}return items[idx[x.id]]})}
-function rvShow(arr,first){var add=rvReg(arr);if(!add.length)return;draw(add,true);
-  var c=$('grid').querySelectorAll('.pc'),f=c[first?0:c.length-add.length];
-  if(f&&!document.querySelector('.modal.on')){try{f.focus()}catch(e){}}}
+function rvShow(arr,first){
+  var add=rvReg(arr);if(!add.length)return;
+  if(r18Hide()&&first)msg('Filtering…');
+  r18Verify(add,40).then(function(clean){
+    add=clean;
+    if(!add.length){rvUpd();if(first)msg('');return}
+    draw(add,true);
+    var c=$('grid').querySelectorAll('.pc'),f=c[first?0:c.length-add.length];
+    if(f&&!document.querySelector('.modal.on')){try{f.focus()}catch(e){}}
+  })}
 function rvMore(first){
   var v=rowView;if(!v||v.busy)return;
   if(v.pos<v.list.length){var nx=v.list.slice(v.pos,v.pos+ROWPAGE);v.pos+=nx.length;rvShow(nx,first);rvUpd();return}

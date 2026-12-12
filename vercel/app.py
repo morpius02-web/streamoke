@@ -1351,11 +1351,11 @@ def fallback(full_path: str, request: Request):
         return JSONResponse({
             "version": "1.0.7",
             "apk": "https://streamoke.vercel.app/StreamOke.apk",
-            "notes": "Version 1.0.7: rebuilt Movie Oke UI (same in app and web), smoother detail view",
+            "notes": "Version 1.0.7: rebuilt Movie Oke UI (same in app and web), smoother detail view. NEW SIGNATURE: please uninstall the old app first, then install this update.",
         }, headers=CORS)
     if norm == "version.js":
         return Response(
-            content='window.SO_UPDATE={"version":"1.0.7","apk":"https://streamoke.vercel.app/StreamOke.apk","notes":"Version 1.0.7: rebuilt Movie Oke UI (same in app and web), smoother detail view"};',
+            content='window.SO_UPDATE={"version":"1.0.7","apk":"https://streamoke.vercel.app/StreamOke.apk","notes":"Version 1.0.7: rebuilt Movie Oke UI (same in app and web), smoother detail view. NEW SIGNATURE: please uninstall the old app first, then install this update."};',
             media_type="application/javascript", headers=CORS)
     if not norm.startswith(".."):
         candidate = os.path.join(PUBLIC, norm)

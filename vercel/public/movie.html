@@ -1548,15 +1548,102 @@ var R18_CERT=/\b(r\s*[- ]?\s*18|18\s*\+|nc\s*[- ]?\s*17|adults?\s+only|mature\s+
 var R18_TEXT=/\b(pornographic|hardcore|sex\s+scene|sexual\s+intercourse|erotic|erotica|nudity|nude|naked|orgy|bdsm|fetish|escort|prostitut\w*|stripper|onlyfans|kamasutra|hubad|kalas|vivamax|vmx)\b/i;
 
 function adultGenre(g){return ADULT_GENRE.test(String(g||''))}
+var ANIME_ADULT=/\b(hentai|ecchi|oppai|bakunyuu|kyonyuu|chichii|chichi|busty|big\s+breasts|ahegao|futanari|netorare|ntr|doujin\w*|eroge|chikan|goukan|ryoujoku|inkou|onaho|shota|loli\w*|pantsu|buruma|sukebe|nympho\w*|shemale|dickgirl|milf\w*|incest|orgy|threesome|orgasm\w*|masturbat\w*|fellatio|cunnilingus|penetrat\w*|creampie|bukkake|nakadashi|harem\s+king|pervert\w*|sexual\s+pursuit|sex\s+vol|all\s+sex|hot\s+anime)\b/i;
+var ECCHI_TITLE=/\b(big\s+girls?|big\s+boobs?|big\s+tits?|busty|oppai|giantess|perfect\s+prince\s+loves\s+me|side\s+character\?|hot\s+anime|ecchi|hentai)\b/i;
+var ANIME_SOFT=/(^|[,;|/\s])(harem|shounen ai|shoujo ai|yaoi|yuri|shounen-ai)([,;|/\s]|$)/i;
+var ANIME_STRICT=/(^|[,;|/\s])(romance|drama|mature|ecchi)([,;|/\s]|$)/i;
+var SOFT_GENRE=/(^|[,;|/\s])(romance|drama)([,;|/\s]|$)/i;
+var SAFE_GENRE=/(^|[,;|/\s])(animation|anime|family|kids|documentary|music|short|sport|reality|biography|history|war|western)([,;|/\s]|$)/i;
+function ecchiItem(x){return ECCHI_TITLE.test(String((x&&(x.title||x.name))||''))}
+function animeBad(g,text){
+  var G=String(g||''),T=String(text||'');
+  if(ANIME_ADULT.test(T))return true;
+  if(!G)return false;
+  if(ADULT_GENRE.test(G))return true;
+  if(ANIME_SOFT.test(G)&&(ANIME_STRICT.test(G)||ANIME_ADULT.test(T)))return true;
+  return false;
+}
+function isPh(c){return /philippin/i.test(String(c||''))}
+function isSeriesOf(x){
+  if(!x)return false;
+  var st=x.subject_type!=null?x.subject_type:x.subjectType;
+  return st===2||String(x.type||'')==='Series';
+}
+function boldPh(d){
+  if(!d||!isPh(d.country||d.countryName))return false;
+  if(isSeriesOf(d))return false;
+  var g=String(d.genre||'');
+  if(!g)return true;
+  if(SAFE_GENRE.test(g))return false;
+  return SOFT_GENRE.test(g);
+}
+function boldItem(x){
+  if(!x||!isPh(x.country||x.countryName))return false;
+  if(isSeriesOf(x))return false;
+  var g=String(x.genre||'');
+  if(!g)return false;
+  if(SAFE_GENRE.test(g))return false;
+  return SOFT_GENRE.test(g);
+}
+function adultText(){
+  var s=Array.prototype.join.call(arguments,' ');
+  return ADULT_TEXT.test(s)||R18_TEXT.test(s);
+}
+function r18Check(id){
+  id=String(id||'');if(!id)return Promise.resolve(false);
+  if(r18Known(id))return Promise.resolve(true);
+  return getDetail(id).then(function(d){
+    if(!d)return false;
+    var bad=adultGenre(d.genre)||boldPh(d)||ecchiItem(d)||animeBad(d.genre,[d.title,d.description,d.overview].join(' '))||adultText(d.title,d.description,d.overview)||KID_UNSAFE.test([d.title,d.description,d.overview].join(' '));
+    if(bad)r18Mark(id);
+    return bad;
+  },function(){return false});
+}
+function r18Verify(list,cap){
+  if(!r18Hide()||!list||!list.length)return Promise.resolve(list||[]);
+  var out=[],work=[];
+  list.forEach(function(x){if(x&&!adultItem(x)){out.push(x);work.push(x)}});
+  if(!work.length)return Promise.resolve(out);
+  var n=Math.min(work.length,cap||40),i=0,gone={};
+  return new Promise(function(res){
+    var live=0,settled=false;
+    function finish(){if(settled)return;settled=true;res(out.filter(function(x){return !gone[x.id]}))}
+    function next(){
+      if(settled)return;
+      if(i>=n){if(live===0)finish();return}
+      while(live<R18_POOL&&i<n){
+        live++;
+        (function(x){
+          r18Check(x.id).then(function(hit){live--;if(hit)gone[x.id]=1;next()},function(){live--;next()})
+        })(work[i++]);
+      }
+    }
+    next();
+  });
+}
+var R18_IDS=(function(){try{var o=JSON.parse(localStorage.getItem(R18_IDS_KEY)||'{}');return o&&typeof o==='object'?o:{}}catch(e){return{}}})();
+var r18SaveT=0;
+function r18Save(now){clearTimeout(r18SaveT);
+  var w=function(){try{localStorage.setItem(R18_IDS_KEY,JSON.stringify(R18_IDS))}catch(e){}};
+  if(now)w();else r18SaveT=setTimeout(w,900)}
+function r18Known(id){return !!(id&&R18_IDS[String(id)])}
+function r18Mark(id){if(!id)return;var k=String(id);if(R18_IDS[k])return;R18_IDS[k]=1;r18Save()}
+
+var R18_IDS_KEY='mv_r18_ids';
+var R18_POOL=6;
 function adultItem(x){
   if(!r18Hide())return false;
   if(!x)return false;
+  var id=x.id||x.subject_id||x.subjectId;
+  if(r18Known(id))return true;
   if(x.adult===true||x.isAdult===true||x.adult_content===true||x.restricted===true)return true;
   if(adultGenre(x.genre))return true;
+  if(boldItem(x))return true;
+  if(ecchiItem(x))return true;
+  if(animeBad(x.genre,[x.title,x.name,x.description,x.overview].join(' ')))return true;
   var cert=[x.certificate,x.contentRating,x.parentalRating,x.ageRating,x.classification,x.rated,x.cert].join(' ');
   if(R18_CERT.test(cert))return true;
-  var s=[x.title,x.name,x.genre,x.country,x.language,x.description,x.overview,x.detail_path].join(' ');
-  return ADULT_TEXT.test(s)||R18_TEXT.test(s);
+  return adultText(x.title,x.name,x.genre,x.country,x.language,x.description,x.overview,x.detail_path);
 }
 function listItem(s){var du=String(s.detailUrl||''),dp=du.indexOf('/')>=0?du.split('/').pop():String(s.detailPath||'');
   return{subject_id:String(s.subjectId||''),title:s.title||'',cover:cov(s),imdb_rating:s.imdbRatingValue||'',
@@ -1687,11 +1774,11 @@ function soForeignItem(x){return !soForeign((x&&(x.title+' '+(x.genre||'')))||''
 var KID_UNSAFE=/\b(adult|erotic|erotica|erotik|porn|porno|xxx|hentai|nsfw|18\+|sex|sexual|sexiest|sexy|nude|naked|nudit\w*|orgasm|orgy|bdsm|fetish|escort|onlyfans|kamasutra|hubad|kalas|pinay|vivamax|vmx|hottie|spiciest|sizzling|strip[-\s]?teas\w*|stripper|robb guinto|jenn rosa|angeli khang|yen durano|ariane moreno|denise esteban|joy basa|makaveli|seduc\w*|sensual\w*|passionate|intimat\w*|fantas\w*|prostitute|one[- ]night stand|hook[- ]?up|affairs?|extramarital|performance problem|massage parlor|playboy)\b/i;
 function screenKids(items){
   return Promise.all(items.map(function(x){
-    if(!x||!x.id||adultItem(x))return Promise.resolve(null);
+    if(!x||!x.id||adultItem(x)||ecchiItem(x))return Promise.resolve(null);
     return api('/detail/'+encodeURIComponent(x.id)).then(function(d){
       if(!d||!d.title)return null;
       var s=[d.description||'',d.genre||'',d.title||'',d.overview||''].join(' ');
-      return (adultGenre(d.genre)||KID_UNSAFE.test(s))?null:x;
+      return (adultGenre(d.genre)||boldPh(d)||KID_UNSAFE.test(s))?null:x;
     },function(){return null});
   })).then(function(a){return a.filter(Boolean)});
 }
@@ -1723,7 +1810,7 @@ function soPhilippineNew(){
         var country=String(d.country||d.countryName||x.country||'');
         if(!/philippin/i.test(country))return null;
         var s=[d.description||'',d.genre||'',d.title||'',d.overview||''].join(' ');
-        if(adultGenre(d.genre)||KID_UNSAFE.test(s))return null;
+        if(adultGenre(d.genre)||boldPh(d)||KID_UNSAFE.test(s))return null;
         x.country=country;x.genre=d.genre||x.genre;x.description=d.description||'';
         return x;
       },function(){return null});
@@ -1749,7 +1836,9 @@ function soTrendRows(){
       r=r.filter(notPromo).filter(soForeignItem).sort(freshFirst);
       var seen={},out=[];
       r.forEach(function(x){if(x.id&&!seen[x.id]){seen[x.id]=1;out.push(x)}});
-      return {t:p[0],items:out.slice(0,20),all:out.slice(0,60)};
+      return r18Verify(out.slice(0,24),48).then(function(clean){
+        return {t:p[0],items:clean.slice(0,20),all:clean.slice(0,60)};
+      });
     },function(){return {t:p[0],items:[],all:[]}});
   }).concat([soPhilippineNew()])).then(function(rows){
     var out=[];
@@ -2433,7 +2522,7 @@ function closePlayer(){
   if(loc){if(tab==='dl')renderDownloads()}else{$('mDet').classList.add('on');updPlayLbl();$('bPlay').focus();renderContinue()}}
 
 var NLIST=!!(window.Android&&window.Android.listDownloads);
-var REG=ls('mv_dl',{}),prog={},jobs=[],running=null,pollT=null,dlCtx=null,dlStreams=[],dlSubs=[],selEp={},dlSe=1,dlView=null,cfCb=null;
+var REG=ls('mv_dl',{}),prog={},jobs=[],running=null,pollT=null,dlCtx=null,dlStreams=[],dlSubs=[],dlSubsReady=false,selEp={},dlSe=1,dlView=null,cfCb=null;
 var ICO_DEL='<svg viewBox="0 0 24 24"><path d="M6 19c0 1.100.9 2 2 2h8c1.100 0 2-.9 2-2V7H6v12zM19 4h-3.500l-1-1h-5l-1 1H5v2h14V4z"/></svg>';
 var ICO_DLD='<svg viewBox="0 0 24 24"><path d="M5 20h14v-2H5v2zM19 9h-4V3H9v6H5l7 7 7-7z"/></svg>';
 function saveReg(){ss('mv_dl',REG)}
@@ -2655,7 +2744,7 @@ function epState(se,ep,nl){var key=keyOf(dlCtx.id,se,ep);
 function openDl(){
   if(!cur)return;var tv=isTvNow(),id=$('dDub').style.display==='flex'&&$('sDub').value||cur.id;
   dlCtx={id:id,title:(det&&det.title)||cur.title,tv:tv,cover:cur.cover||'',year:((det&&det.release_date)||'').slice(0,4)||cur.year||'',se:tv?(+$('sSe').value||1):0,ep:tv?(+$('sEp').value||1):0,dp:cur.dp||(det&&det.detail_path)||''};
-  dlStreams=[];dlSubs=[];selEp={};dlSe=dlCtx.se||(seasons[0]&&seasons[0].season)||1;
+  dlStreams=[];dlSubs=[];dlSubsReady=false;selEp={};dlSe=dlCtx.se||(seasons[0]&&seasons[0].season)||1;
   var nl=nlist();if(tv&&epState(dlCtx.se,dlCtx.ep,nl)==='none')selEp[dlCtx.se+':'+dlCtx.ep]=1;
   $('dlTitle').textContent=dlCtx.title;$('dlMeta').textContent=tv?'TV series':'Movie';$('dlMsg').textContent='';
   var cv=dlCtx.cover;$('dlCv').style.backgroundImage=cv?'url("'+cv.replace(/"/g,'%22')+'")':'';
@@ -2676,7 +2765,7 @@ function loadDlStreams(){
       if(dlCtx!==c)return;dlSubs=(d.captions||[]).filter(function(s){return s.url});
       var k=pickSub(dlSubs,ls('mv_sub','')),h='<option value="">None</option>';
       dlSubs.forEach(function(s,i){h+='<option value="'+i+'">'+esc(s.language||s.code||('Track '+(i+1)))+'</option>'});
-      $('sDlSub').innerHTML=h;if(k>=0)$('sDlSub').value=String(k)},function(){})})}
+      $('sDlSub').innerHTML=h;if(k>=0)$('sDlSub').value=String(k);dlSubsReady=true},function(){dlSubsReady=true})})}
 function selCount(){var n=0;for(var k in selEp)if(selEp[k])n++;return n}
 function dlRender(){
   var c=dlCtx;if(!c)return;var nl=nlist(),b=$('bDlStart');
@@ -2737,8 +2826,17 @@ function bundleSource(pick){
    runs its pages from (file:///android_asset/...), so the base has to be spelled
    out there. On the web the page is already on that origin. */
 function bundleBase(){return /^https?:/i.test(location.protocol)?'':'https://streamoke.vercel.app'}
+function ensureDlSubs(c){
+  if(dlSubsReady)return Promise.resolve();
+  return api('/api/stream/'+encodeURIComponent(c.id)+'/captions?se='+c.se+'&ep='+c.ep,30000).then(function(d){
+    dlSubs=(d.captions||[]).filter(function(s){return s.url});
+    var k=pickSub(dlSubs,ls('mv_sub','')),h='<option value="">None</option>';
+    dlSubs.forEach(function(s,i){h+='<option value="'+i+'">'+esc(s.language||s.code||('Track '+(i+1)))+'</option>'});
+    $('sDlSub').innerHTML=h;if(k>=0)$('sDlSub').value=String(k);
+  },function(){}).then(function(){dlSubsReady=true});
+}
 function bundleUrlFor(c,se,ep,q,label){
-  return findStreams({id:c.id,se:se,ep:ep,dp:c.dp}).then(function(all){
+  return ensureDlSubs({id:c.id,se:se,ep:ep}).then(function(){return findStreams({id:c.id,se:se,ep:ep,dp:c.dp}).then(function(all){
     var mp4=all.filter(function(x){return !/dash/i.test(x.format||'')&&!/\.mpd(\?|$)/i.test(x.url||'')});
     mp4.sort(function(a,b){return (b.quality_value||0)-(a.quality_value||0)});
     var pick=(q?mp4.filter(function(x){return x.quality_value===q})[0]:null)||mp4[0];
@@ -2752,7 +2850,7 @@ function bundleUrlFor(c,se,ep,q,label){
       out+='&s='+encodeURIComponent(su);
     }
     return out;
-  });
+  })});
 }
 function zipStart(url,label){
   var a=document.createElement('a');
@@ -3175,10 +3273,38 @@ function autoFocusHome(){
   if(userNav||PL.classList.contains('on')||document.querySelector('.modal.on'))return;
   var ae=document.activeElement;if(ae&&ae!==document.body&&ae!==$('tHome'))return;
   var f=$('home').querySelector('.hs,.hc');if(f){try{f.focus({preventScroll:true})}catch(e){}}}
+function r18ScanHome(){
+  if(!r18Hide()||!homeOn()||!HOME)return;
+  clearTimeout(r18ScanT);
+  r18ScanT=setTimeout(function(){
+    if(!r18Hide()||!homeOn()||!HOME)return;
+    var H=HOME,seen={},list=[];
+    function take(a){(a||[]).forEach(function(x){if(x&&x.id&&!seen[x.id]&&!adultItem(x)&&!ecchiItem(x)){seen[x.id]=1;list.push(x)}})}
+    take(H.hero);H.rows.forEach(function(r){take(r.items)});
+    r18Verify(list,180).then(function(clean){
+      if(!homeOn()||HOME!==H)return;
+      var ok={};clean.forEach(function(x){ok[x.id]=1});
+      var changed=false;
+      /* No id means it cannot be screened - keep it rather than blank a shelf.
+         Everything that was screened and failed is dropped here, which also
+         removes titles adultItem() had already condemned before the scan. */
+      function keep(a){return (a||[]).filter(function(x){
+        if(!x)return false;
+        if(!x.id)return true;
+        if(ok[x.id])return true;
+        changed=true;return false})}
+      H.hero=keep(H.hero);
+      H.rows.forEach(function(r){r.items=keep(r.items);r.all=keep(r.all)});
+      H.rows=H.rows.filter(function(r){return r.items.length>0});
+      if(!changed)return;
+      if(!H.hero.length&&H.rows.length)H.hero=H.rows[0].items.slice(0,10);
+      lastSig='';ss('mv_h3',slimHome(H));renderHome();
+    });
+  },400)}
 function renderHome(){
   if(rowView)return;
   var H=HOME||{hero:[],rows:[]},box=$('home'),sig=homeSig(H);
-  if(sig===lastSig&&box.querySelector('.hsec')&&!box.querySelector('.sk')){renderContinue();return}
+  if(sig===lastSig&&box.querySelector('.hsec')&&!box.querySelector('.sk')){renderContinue();r18ScanHome();return}
   lastSig=sig;
   var ae=document.activeElement,ak=(ae&&box.contains(ae))?ae.getAttribute('data-k'):null,st=$('main').scrollTop,sl=[].map.call(box.querySelectorAll('.rs'),function(r){return r.scrollLeft});
   idx={};items=[];
@@ -3198,7 +3324,7 @@ function renderHome(){
   $('main').scrollTop=st;[].forEach.call(box.querySelectorAll('.rs'),function(r,i){if(sl[i])r.scrollLeft=sl[i]});
   var done=false;
   if(ak){var b=box.querySelector('[data-k="'+ak+'"]');if(b){try{b.focus({preventScroll:true});done=true}catch(e){}}}
-  if(!done)autoFocusHome()}
+  if(!done)autoFocusHome();r18ScanHome()}
 var rowView=null,ROWPAGE=24;
 function renderRowBar(){var bar=$('rowbar');if(!bar)return;
   if(rowView){var h='<button type="button" class="btn" id="rvBack"><svg viewBox="0 0 24 24" aria-hidden="true" style="width:1rem;height:1rem"><path d="M15.41 7.41 14 6l-6 6 6 6 1.41-1.41L10.83 12z"/></svg><span>Home</span></button><h3>'+esc(rowView.t)+'</h3>';

@@ -1,5 +1,6 @@
 """Stream Oke Vercel backend: FastAPI app for music, HLS relay, and Movie Oke relay."""
 import base64
+import gzip
 import hashlib
 import json
 import os
@@ -630,6 +631,53 @@ class _ZipPipe:
         pass
 
 
+# The app fetches its homepage straight from the PH-localized h5 mirrors
+# (host=moviebox.ph). The generic upstream behind /home serves a different,
+# global section list, which is why the web homepage looked nothing like the
+# app's. Mirror the app: try the same bases, keep a short-lived cache.
+_PH_HOME_BASES = [
+    "https://h5-api.aoneroom.com/wefeed-h5api-bff",
+    "https://123moviesfree.club/wefeed-h5api-bff",
+    "https://movie-box.co/wefeed-h5api-bff",
+    "https://movieboxonline.net/wefeed-h5api-bff",
+    "https://netnaija.film/wefeed-h5api-bff",
+    "https://movieboxhd.net/wefeed-h5api-bff",
+]
+_PH_HOME_CACHE = {"t": 0.0, "body": b""}
+
+
+def _ph_home_feed() -> bytes:
+    now = time.time()
+    if _PH_HOME_CACHE["body"] and now - _PH_HOME_CACHE["t"] < 120:
+        return _PH_HOME_CACHE["body"]
+    for base in _PH_HOME_BASES:
+        try:
+            req = urllib.request.Request(
+                base + "/home?host=moviebox.ph",
+                headers={
+                    "User-Agent": "Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/154.0.0.0 Mobile Safari/537.36",
+                    "Referer": "https://moviebox.ph/",
+                    "Accept": "application/json",
+                    "Accept-Encoding": "gzip",
+                },
+            )
+            with urllib.request.urlopen(req, timeout=25) as resp:
+                body = resp.read()
+            if body[:2] == b"\x1f\x8b":
+                body = gzip.decompress(body)
+            doc = json.loads(body.decode("utf-8", "replace"))
+            data = doc.get("data") if isinstance(doc, dict) else None
+            if isinstance(data, dict) and ("operatingList" in data or "items" in data):
+                _PH_HOME_CACHE.update(t=now, body=body)
+                return body
+            if isinstance(doc, dict) and "operatingList" in doc:
+                _PH_HOME_CACHE.update(t=now, body=body)
+                return body
+        except Exception:
+            continue
+    return _PH_HOME_CACHE["body"]
+
+
 def _bundle_headers(request: Request) -> dict:
     """Same header contract as /proxy: a base64 JSON blob plus an optional cookie."""
     headers = {}
@@ -713,14 +761,25 @@ def bundle(request: Request):
 
     sub_name, sub_body = "", b""
     if sub_url:
+        # The browser hands us its own /proxy-wrapped subtitle URL; if that
+        # round-trip fails, unwrap it and fetch the caption CDN directly.
+        sub_urls = [sub_url]
         try:
-            sreq = urllib.request.Request(sub_url, headers=headers)
-            with urllib.request.urlopen(sreq, timeout=45) as sresp:
-                sub_body = sresp.read(4 * 1024 * 1024)
-            if sub_body:
-                sub_name = "%s.%s" % (name, _sub_ext(sub_url, sub_body))
+            qs = urllib.parse.parse_qs(urllib.parse.urlsplit(sub_url).query)
+            if qs.get("u"):
+                sub_urls.append(qs["u"][-1])
         except Exception:
-            sub_body = b""
+            pass
+        for su in sub_urls:
+            try:
+                sreq = urllib.request.Request(su, headers=headers)
+                with urllib.request.urlopen(sreq, timeout=45) as sresp:
+                    sub_body = sresp.read(4 * 1024 * 1024)
+                if sub_body:
+                    sub_name = "%s.%s" % (name, _sub_ext(su, sub_body))
+                    break
+            except Exception:
+                sub_body = b""
 
     video_name = "%s.%s" % (name, _bundle_ext(video, ctype))
     sink: "queue.Queue" = queue.Queue(maxsize=8)
@@ -1314,6 +1373,10 @@ def fallback(full_path: str, request: Request):
         return RedirectResponse("/", status_code=302)
     if not API_RE.match(path):
         return JSONResponse({"error": "not found"}, status_code=404, headers=CORS)
+    if norm == "home":
+        ph_body = _ph_home_feed()
+        if ph_body:
+            return Response(content=ph_body, media_type="application/json", headers=CORS)
     url = UPSTREAM + path
     if request.url.query:
         url += "?" + request.url.query

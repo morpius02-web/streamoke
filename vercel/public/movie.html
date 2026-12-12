@@ -1865,6 +1865,25 @@ function endpoint(){
   return '/home'}
 var rq=0,userNav=false,focusNext=false,CK=function(){return 'mv_c_'+fKey()};
 function saveCache(){if(query||!items.length)return;ss(CK(),items.slice(0,40).map(function(x){return{id:x.id,title:x.title,cover:x.cover,rating:x.rating,year:x.year,type:x.type,dp:x.dp}}))}
+/* Same homepage feed the app uses: fetch the PH-localized h5 home directly
+   from the visitor's browser (the mirrors send CORS headers for any origin).
+   The server /home endpoint is the fallback when every mirror fails. */
+var PH_HOME_BASES=['https://h5-api.aoneroom.com/wefeed-h5api-bff','https://123moviesfree.club/wefeed-h5api-bff','https://movie-box.co/wefeed-h5api-bff','https://movieboxonline.net/wefeed-h5api-bff','https://netnaija.film/wefeed-h5api-bff','https://movieboxhd.net/wefeed-h5api-bff'];
+function phHome(){
+  var i=0;
+  function go(){
+    if(i>=PH_HOME_BASES.length)return Promise.reject(new Error('ph home fail'));
+    return fetch(PH_HOME_BASES[i++]+'/home?host=moviebox.ph',{headers:{'Accept':'application/json'}}).then(function(r){
+      if(!r.ok)throw new Error('HTTP '+r.status);
+      return r.json().then(function(j){
+        var d=j&&(j.data||j);
+        if(!d||!(d.operatingList||d.items))throw new Error('bad home payload');
+        return j;
+      });
+    }).catch(function(){return go()});
+  }
+  return go();
+}
 function load(more){
   if(query&&rowView){rowView=null;renderRowBar()}
   if(more&&loading)return;
@@ -1879,7 +1898,7 @@ function load(more){
   if(!cached&&!more&&!query&&!hm){var sk='';for(var s=0;s<12;s++)sk+='<div class="pc sk"><div class="im"></div><div class="tt"><b>.</b><small>.</small></div></div>';$('grid').innerHTML=sk}
   if(cached)renderContinue();
   msg(cached?'Updating…':'Loading…');
-  api(endpoint()).then(function(d){
+  (hm&&!more?phHome().catch(function(){return api(endpoint())}):api(endpoint())).then(function(d){
     if(my!==rq)return;
     var r=[];
     if(d&&Array.isArray(d.results))r=d.results.map(norm);

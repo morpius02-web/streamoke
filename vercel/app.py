@@ -1359,13 +1359,13 @@ def fallback(full_path: str, request: Request):
     norm = os.path.normpath(rel).replace("\\", "/").lstrip("/")
     if norm == "version.json":
         return JSONResponse({
-            "version": "1.0.7",
+            "version": "1.0.8",
             "apk": APP_APK_URL,
-            "notes": "Version 1.0.7: rebuilt Movie Oke UI (same in app and web), smoother detail view. NEW SIGNATURE: please uninstall the old app first, then install this update.",
+            "notes": "Version 1.0.8: Movie Oke streaming is faster - it preconnects to the relay, picks a quality your line can carry, and steps down instead of buffering forever. Same signature, installs over 1.0.7.",
         }, headers=CORS)
     if norm == "version.js":
         return Response(
-            content='window.SO_UPDATE={"version":"1.0.7","apk":' + json.dumps(APP_APK_URL) + ',"notes":"Version 1.0.7: rebuilt Movie Oke UI (same in app and web), smoother detail view. NEW SIGNATURE: please uninstall the old app first, then install this update."};',
+            content='window.SO_UPDATE={"version":"1.0.8","apk":' + json.dumps(APP_APK_URL) + ',"notes":"Version 1.0.8: Movie Oke streaming is faster - it preconnects to the relay, picks a quality your line can carry, and steps down instead of buffering forever. Same signature, installs over 1.0.7."};',
             media_type="application/javascript", headers=CORS)
     if not norm.startswith(".."):
         candidate = os.path.join(PUBLIC, norm)

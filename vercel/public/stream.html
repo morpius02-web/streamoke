@@ -710,9 +710,9 @@ textarea:focus,textarea:focus-visible,[role=button]:focus,[role=button]:focus-vi
   <section class="so-hero">
     <h1>Pick a screen.</h1>
     <p>Live TV, movies and anime. One place, three ways in.</p>
-    <a class="so-dl" href="StreamOke.apk" download>
+    <a class="so-dl" href="https://streamoke.vercel.app/download.html">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v10.17l3.59-3.58L17 11l-5 5-5-5 1.41-1.41L11 13.17V3zM5 18h14v2H5z"/></svg>
-      <span>Download APK</span>
+      <span>Get the Android app</span>
     </a>
 
     <svg class="mark" viewBox="0 0 200 200" aria-hidden="true">
@@ -898,9 +898,6 @@ document.addEventListener('keydown',function(e){
 </div>
 <script id="so-update">
 (function(){
-  if(location.protocol==='file:'){
-    document.querySelectorAll('a[href="StreamOke.apk"]').forEach(function(a){a.href='https://streamoke.vercel.app/StreamOke.apk'});
-  }
   if(!window.Android||!Android.version)return;
   function cmp(a,b){
     var x=String(a||'0').split('.').map(Number),y=String(b||'0').split('.').map(Number);
@@ -916,7 +913,7 @@ document.addEventListener('keydown',function(e){
     document.getElementById('soUpdateGo').onclick=function(){
       if(!Android.update)return;
       this.textContent='Downloading...';this.disabled=true;
-      Android.update(d.apk||'https://streamoke.vercel.app/StreamOke.apk');
+      Android.update(d.apk||'https://github.com/morpius02-web/streamoke/releases/latest/download/StreamOke.apk');
     };
     document.getElementById('soUpdateLater').onclick=function(){box.hidden=true};
   }

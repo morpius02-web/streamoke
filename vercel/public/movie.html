@@ -1,5 +1,7 @@
 <!doctype html>
 <html lang="en"><head>
+<link rel="preconnect" href="https://wbapp-tx194n3j3wnjuvzpejp2zo.apps.workbuddy.host" crossorigin>
+<link rel="dns-prefetch" href="https://wbapp-tx194n3j3wnjuvzpejp2zo.apps.workbuddy.host">
 <script id="so-web-bridge">
 /* Web fallback for the Android JavaScript bridge. No Android.http is defined,
    so the pages stay in pure-browser mode and use the same-origin API proxy. */
@@ -1514,8 +1516,30 @@ function capLabel(){return DEV.low?'low RAM':(DEV.tv?'Android TV':'phone')}
    Adaptive DASH is skipped on the first pass for every device — the WebView player only
    handles it through dash.js (flaky) and the native player refuses it outright — so it is
    used only when a title has no fixed-resolution source at all. */
+/* WEB SPEED CAP: the movie CDNs only answer when the request carries their
+   own Referer, which a browser cannot send, so every web stream goes through
+   the relay. When that relay line is slow, a 1080p file spends more time
+   buffering than playing. Probe it once per session and cap the automatic
+   pick to what the line can actually sustain; an explicit quality choice in
+   the sheet (mv_cap) always wins. */
+var NET_CAP=!NAT?720:0,NET_KBPS=0,NET_PROBED=false;
+function probeSpeed(s){
+  if(NET_PROBED||NAT||!s||s.local||!window.fetch)return;
+  NET_PROBED=true;
+  var h={},src=s.headers||{};for(var k in src)h[k]=src[k];if(s.cookie)h.Cookie=s.cookie;
+  var q=encodeURIComponent(s.url)+(Object.keys(h).length?'&h='+b64u(h):'');
+  var t0=Date.now(),ctl=window.AbortController?new AbortController():null;
+  var to=ctl?setTimeout(function(){ctl.abort()},8000):0;
+  fetch(MEDIA_RELAY+q,{headers:{Range:'bytes=0-262143'},signal:ctl?ctl.signal:undefined}).then(function(r){
+    return r.arrayBuffer()}).then(function(b){
+    clearTimeout(to);var kbps=Math.round((b.byteLength||1)*8/Math.max(1,Date.now()-t0));
+    NET_KBPS=kbps;
+    if(!(+ls('mv_cap',0)||0))NET_CAP=kbps<1800?480:(kbps<3200?720:1080);
+  }).catch(function(){clearTimeout(to)});
+}
 function pickIdx(list){
   list=list||[];var cap=capFor();
+  if(NET_CAP&&!(+ls('mv_cap',0)||0))cap=Math.min(cap,NET_CAP);
   function pass(skipDash){
     var best=-1,low=-1;
     for(var i=0;i<list.length;i++){
@@ -2370,7 +2394,7 @@ function updPlayLbl(){if(!cur)return;var k=plKey(),lbl='Play',res=false;
   if(!(k.tv&&$('dSe').style.display!=='flex')){var p=PRG[k.id+'|'+k.se+'|'+k.ep];if(p&&p.t>10){lbl='Resume '+fmt(p.t);res=true}}
   $('bPlay').innerHTML=(res?IC_RES:IC_PLAY)+'<span>'+lbl+'</span>';renderEpGrid()}
 function prefetchPlay(){clearTimeout(pfP);pfP=setTimeout(function(){if(!cur||!det||!$('mDet').classList.contains('on'))return;var k=plKey();
-  findStreams({id:k.id,se:k.se,ep:k.ep,dub:k.id!==cur.id?1:0,dp:cur.dp||(det&&det.detail_path)||''}).catch(function(){})},600)}
+  findStreams({id:k.id,se:k.se,ep:k.ep,dub:k.id!==cur.id?1:0,dp:cur.dp||(det&&det.detail_path)||''}).then(function(list){probeSpeed(list&&list[0])}).catch(function(){})},600)}
 function restoreLast(x){var le=LASTEP[x.id];if(!le||!seasons.length)return;var se=le.se,ep=le.ep,s=seasons.filter(function(z){return String(z.season)===String(se)})[0];if(!s)return;
   if(le.fin){if(ep<s.episode_count)ep++;else{var ns=seasons.filter(function(z){return z.season>se})[0];if(ns){se=ns.season;ep=1}}}
   $('sSe').value=String(se);fillEp();var n=$('sEp').options.length;$('sEp').value=String(Math.max(1,Math.min(ep,n)))}
@@ -2562,10 +2586,11 @@ function armPlayWatch(i){
     if(!plCtx||plCtx.local||qIdx!==i)return;
     if(V.readyState>=2||V.currentTime>0)return;
     nextFallback(i,V.currentTime>1?V.currentTime:0);
-  },15000);
+  },10000);
 }
 function playStream(i){
   var s=streams[i];if(!s)return;killDash();qIdx=i;spin(true);ppSt=null;
+  try{V.preload='auto'}catch(e){}
   if(NVOK&&!isDashS(s)&&nvStart(s))return;
   nvStop();
   if(s.local){V.removeAttribute('src');V.src=s.url;var p0=V.play();if(p0&&p0.catch)p0.catch(function(){});return}
@@ -2586,8 +2611,21 @@ V.addEventListener('error',function(){var s=streams[qIdx];if(s&&s.local){localFa
   if(wantT>0){errTry=0;wantT=0;spin(false);pm('Cannot seek there. Try again, or pick another quality.',true);return}
   if(!NAT&&!proxyTried[i]){proxyTried[i]=1;pm('Trying another route…');playStream(i);return}
   errTry=0;nextFallback(i,t)});
-V.addEventListener('playing',function(){clearTimeout(playWatchT);pm('');spin(false);soApplyAudio()});V.addEventListener('canplay',function(){clearTimeout(playWatchT);spin(false);soApplyAudio()});
-V.addEventListener('waiting',function(){spin(true)});V.addEventListener('seeking',function(){spin(true)});V.addEventListener('seeked',function(){wantT=0;spin(false)});
+var stallT=0;
+function clearStall(){clearTimeout(stallT)}
+V.addEventListener('playing',function(){clearTimeout(playWatchT);clearStall();pm('');spin(false);soApplyAudio()});V.addEventListener('canplay',function(){clearTimeout(playWatchT);clearStall();spin(false);soApplyAudio()});
+/* A 1080p file on a relay line that cannot carry it buffers forever. After 9s
+   of waiting, step down to the next lower fixed-resolution source and resume
+   where the viewer was instead of leaving the spinner up. */
+V.addEventListener('waiting',function(){spin(true);clearStall();
+  stallT=setTimeout(function(){
+    if(V.readyState>=3||!streams.length)return;
+    var c=streams[qIdx]||{},q=+c.quality_value||0,best=-1;
+    for(var i=0;i<streams.length;i++){var s=streams[i];if(isDashS(s)||s.local)continue;var v=+s.quality_value||0;if(v&&v<q&&(best<0||v>(+streams[best].quality_value||0)))best=i}
+    if(best>=0){var t=V.currentTime||lastT||0;pm('Slow line - switching to '+((streams[best].quality)||'a lower')+' quality…');playStream(best);resumeAt(t)}
+  },9000);
+});
+V.addEventListener('seeking',function(){spin(true)});V.addEventListener('seeked',function(){wantT=0;spin(false)});
 V.addEventListener('ended',function(){saveProg(true);if(plCtx&&plCtx.tv)step(1)});
 function setP(p){$('sSeek').style.setProperty('--p',p+'%')}
 function syncUi(){

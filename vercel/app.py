@@ -21,6 +21,10 @@ ROOT = os.path.dirname(os.path.abspath(__file__))
 PUBLIC = os.path.join(ROOT, "public")
 UPSTREAM = "https://wbapp-0hvf1672tfnoyqevloztwf.apps.workbuddy.host"
 SHARE_CODE = "X4TVVLNXXC"
+# The APK is distributed from the GitHub release, not from this deployment.
+# Hosting an installable APK on the same domain made Safari and Chrome show
+# their deceptive-site warning ("may trick you into installing software").
+APP_APK_URL = "https://github.com/morpius02-web/streamoke/releases/latest/download/StreamOke.apk"
 API_RE = re.compile(r"^/(?:home|filter|movies|tv-series|cats|search|detail/|episodes/|api/|wefeed-)")
 
 HLS_HOSTS = {
@@ -579,6 +583,9 @@ def proxy(request: Request):
             for k in ("Content-Range", "Accept-Ranges", "Content-Length"):
                 if resp.headers.get(k):
                     hdrs[k] = resp.headers[k]
+            # A range request is a slice of an immutable media file: let the
+            # browser keep it so a seek or replay does not cross the relay again.
+            hdrs["Cache-Control"] = "public, max-age=86400" if rng else "public, max-age=600"
             if is_download:
                 hdrs["Content-Disposition"] = 'attachment; filename="%s"' % dl_name
             return StreamingResponse(_h2_body(resp), status_code=resp.status_code,
@@ -597,6 +604,7 @@ def proxy(request: Request):
         for k in ("Content-Range", "Accept-Ranges", "Content-Length"):
             if resp.headers.get(k):
                 hdrs[k] = resp.headers[k]
+        hdrs["Cache-Control"] = "public, max-age=86400" if rng else "public, max-age=600"
         if is_download:
             hdrs["Content-Disposition"] = 'attachment; filename="%s"' % dl_name
         return StreamingResponse(stream_body(resp, hdrs), status_code=resp.status,
@@ -906,11 +914,13 @@ def hls(rest: str, request: Request):
             body = ("\n".join(lines) + "\n").encode("utf-8")
             hdrs = dict(CORS)
             hdrs["Content-Length"] = str(len(body))
+            hdrs["Cache-Control"] = "no-cache"
             return Response(content=body, media_type="application/vnd.apple.mpegurl", headers=hdrs)
         hdrs = dict(CORS)
         for k in ("Content-Range", "Accept-Ranges"):
             if resp.headers.get(k):
                 hdrs[k] = resp.headers[k]
+        hdrs["Cache-Control"] = "public, max-age=86400"
         return StreamingResponse(stream_body(resp, hdrs), status_code=resp.status,
                                   media_type=ctype, headers=hdrs)
     except Exception as e:
@@ -1350,12 +1360,12 @@ def fallback(full_path: str, request: Request):
     if norm == "version.json":
         return JSONResponse({
             "version": "1.0.7",
-            "apk": "https://streamoke.vercel.app/StreamOke.apk",
+            "apk": APP_APK_URL,
             "notes": "Version 1.0.7: rebuilt Movie Oke UI (same in app and web), smoother detail view. NEW SIGNATURE: please uninstall the old app first, then install this update.",
         }, headers=CORS)
     if norm == "version.js":
         return Response(
-            content='window.SO_UPDATE={"version":"1.0.7","apk":"https://streamoke.vercel.app/StreamOke.apk","notes":"Version 1.0.7: rebuilt Movie Oke UI (same in app and web), smoother detail view. NEW SIGNATURE: please uninstall the old app first, then install this update."};',
+            content='window.SO_UPDATE={"version":"1.0.7","apk":' + json.dumps(APP_APK_URL) + ',"notes":"Version 1.0.7: rebuilt Movie Oke UI (same in app and web), smoother detail view. NEW SIGNATURE: please uninstall the old app first, then install this update."};',
             media_type="application/javascript", headers=CORS)
     if not norm.startswith(".."):
         candidate = os.path.join(PUBLIC, norm)

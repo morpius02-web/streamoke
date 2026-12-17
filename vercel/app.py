@@ -120,7 +120,8 @@ YT_PLAYERS = [
 ]
 
 app = FastAPI()
-CORS = {"Access-Control-Allow-Origin": "*", "Cache-Control": "no-store"}
+CORS = {"Access-Control-Allow-Origin": "*", "Cache-Control": "no-store",
+        "X-Content-Type-Options": "nosniff"}
 
 
 def safe_range(value):
@@ -131,6 +132,20 @@ def safe_range(value):
         start = int(m.group(1))
         return "bytes=%d-%d" % (start, start + 1048575)
     return value
+
+
+def relay_blocked(ctype, is_download=False):
+    """True when a relayed response is a document, not media.
+
+    /proxy and /hls accept an arbitrary target URL. If they also returned
+    HTML or scripts, anyone could serve a phishing page from this domain --
+    exactly what the browsers' deceptive-site warning is about. Media,
+    playlists, subtitles and binary downloads still pass.
+    """
+    if is_download:
+        return False
+    c = (ctype or "").lower()
+    return c.startswith("text/html") or "javascript" in c
 
 
 def yt_post(path, payload, ua=None):
@@ -579,6 +594,12 @@ def proxy(request: Request):
             req = client.build_request("GET", target, headers=headers)
             resp = client.send(req, stream=True)
             ctype = resp.headers.get("Content-Type", "application/octet-stream")
+            if relay_blocked(ctype, is_download):
+                try:
+                    resp.close()
+                except Exception:
+                    pass
+                return JSONResponse({"error": "media relay only"}, status_code=403, headers=CORS)
             hdrs = dict(CORS)
             for k in ("Content-Range", "Accept-Ranges", "Content-Length"):
                 if resp.headers.get(k):
@@ -600,6 +621,12 @@ def proxy(request: Request):
         except urllib.error.HTTPError as e:
             resp = e
         ctype = resp.headers.get("Content-Type", "application/octet-stream")
+        if relay_blocked(ctype, is_download):
+            try:
+                resp.close()
+            except Exception:
+                pass
+            return JSONResponse({"error": "media relay only"}, status_code=403, headers=CORS)
         hdrs = dict(CORS)
         for k in ("Content-Range", "Accept-Ranges", "Content-Length"):
             if resp.headers.get(k):
@@ -916,6 +943,12 @@ def hls(rest: str, request: Request):
             hdrs["Content-Length"] = str(len(body))
             hdrs["Cache-Control"] = "no-cache"
             return Response(content=body, media_type="application/vnd.apple.mpegurl", headers=hdrs)
+        if relay_blocked(ctype):
+            try:
+                resp.close()
+            except Exception:
+                pass
+            return JSONResponse({"error": "media relay only"}, status_code=403, headers=CORS)
         hdrs = dict(CORS)
         for k in ("Content-Range", "Accept-Ranges"):
             if resp.headers.get(k):

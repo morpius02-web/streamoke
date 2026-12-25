@@ -1670,7 +1670,7 @@ function eStreams(id,se,ep,dp){
   return pre.then(function(dpath){return bootstrap().then(function(tk){
     var webs=WEBD.map(function(dom){var url=dom+'/wefeed-h5api-bff/subject/play?subjectId='+id+'&se='+se+'&ep='+ep+'&detailPath='+dpath+'&streamSignType=1&supportCodecs%5Bhevc%5D=1&supportCodecs%5Bh264%5D=1';
       var ref=dom+'/movies/'+dpath+'?id='+id+'&type=/movie/detail&detailSe=&detailEp=&lang=en';
-      return nat(url,{'User-Agent':WEB_UA,'Referer':ref,'Accept':'application/json','x-client-info':'{"timezone":"Asia/Calcutta"}','x-request-lang':'en','x-vip-restrict':'0','x-no-high-risk-restrict':'0','x-source':'moviebox','Authorization':'Bearer '+tk},'')
+      return nat(url,{'User-Agent':WEB_UA,'Referer':ref,'Accept':'application/json','x-fetc-url':'h5sec\u00a0','x-fetch-thief':'everyday\u00a0','x-client-info':'{"timezone":"Asia/Calcutta"}','x-request-lang':'en','x-vip-restrict':'0','x-no-high-risk-restrict':'0','x-source':'moviebox','Authorization':'Bearer '+tk},'')
         .then(function(r){if(r.status!==200)return null;var j=jparse(r.text);if(!j||!j.data)return null;var d=j.data||{};if(!((d.streams||[]).length||(d.dash||[]).length))return null;return{dom:dom,d:d}},function(){return null})});
     var natP=mreq('GET','/wefeed-mobile-bff/subject-api/play-info?subjectId='+id+'&se='+se+'&ep='+ep).then(function(r){return r.data||{}},function(){return{}});
     return Promise.all([Promise.all(webs),natP]).then(function(x){var out=[],seen={};

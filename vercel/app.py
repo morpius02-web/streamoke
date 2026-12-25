@@ -1367,6 +1367,147 @@ async def deezer_media(request: Request):
     return Response(content=body, status_code=206, media_type=media_type or "audio/mpeg", headers=out_headers)
 
 
+# --- Movie streams: H5 web-player resolver -----------------------------------
+#
+# The upstream MovieBox API started returning a 23-second "Update now. Keep
+# watching." notice video for every /api/stream/{id} request. That notice is
+# also what its own native and web play endpoints return unless the request
+# carries the two anti-bot headers the official H5 web player sends ("h5sec "
+# and "everyday ", each ending in a non-breaking space) plus a Referer that
+# includes the title's detailPath. Reproduce those headers here and decode the
+# real streams from the H5 /subject/play endpoint, then fall back to the old
+# upstream if no usable stream can be resolved.
+H5_PLAY_HOSTS = [
+    "https://h5-api.aoneroom.com",
+    "https://123moviesfree.club",
+    "https://netnaija.film",
+    "https://movieboxhd.net",
+]
+H5_ANTIBOT = {"x-fetc-url": "h5sec\u00a0", "x-fetch-thief": "everyday\u00a0"}
+WEB_UA = ("Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 "
+          "(KHTML, like Gecko) Chrome/154.0.0.0 Mobile Safari/537.36")
+UPGRADE_NOTICE = "80da52722ee7de7a4303290af6783424"
+_DP_CACHE = {}
+
+
+def _h5_json(url, headers):
+    h = {"User-Agent": WEB_UA, "Accept": "application/json",
+         "Accept-Encoding": "identity"}
+    h.update(headers)
+    with urllib.request.urlopen(urllib.request.Request(url, headers=h), timeout=25) as r:
+        return json.loads(r.read().decode("utf-8", "replace"))
+
+
+def _detail_path(subject_id):
+    cached = _DP_CACHE.get(subject_id)
+    if cached and time.time() - cached[0] < 3600:
+        return cached[1]
+    # The upstream /detail route leaves detail_path empty; the H5 detail feed
+    # carries the real slug the /subject/play endpoint expects.
+    for url, hdrs in (
+        ("https://h5-api.aoneroom.com/wefeed-h5api-bff/detail?subject_id="
+         + urllib.parse.quote(subject_id, safe=""), {"Referer": "https://123moviesfree.club/"}),
+        (UPSTREAM + "/detail/" + urllib.parse.quote(subject_id, safe=""),
+         {"X-Share-Code": SHARE_CODE}),
+    ):
+        try:
+            h = {"Accept": "application/json", "User-Agent": WEB_UA}
+            h.update(hdrs)
+            with urllib.request.urlopen(urllib.request.Request(url, headers=h), timeout=20) as r:
+                d = json.loads(r.read().decode("utf-8", "replace"))
+            subj = ((d.get("data") or {}).get("subject") if isinstance(d.get("data"), dict) else None) or d
+            dp = str(subj.get("detailPath") or subj.get("detail_path") or "")
+            if dp:
+                _DP_CACHE[subject_id] = (time.time(), dp)
+                return dp
+        except Exception:
+            continue
+    return ""
+
+
+def _h5_streams(subject_id, se, ep, detail_path):
+    dp = detail_path or _detail_path(subject_id)
+    out, seen = [], set()
+    for host in H5_PLAY_HOSTS:
+        qs = urllib.parse.urlencode({
+            "subjectId": subject_id, "se": se, "ep": ep, "detailPath": dp,
+        })
+        ref = host + "/movies/" + dp + "?id=" + subject_id + "&type=/movie/detail"
+        hdrs = dict(H5_ANTIBOT)
+        hdrs["Referer"] = ref
+        hdrs["X-Client-Info"] = '{"timezone":"Asia/Manila"}'
+        hdrs["X-Source"] = ""
+        try:
+            doc = _h5_json(host + "/wefeed-h5api-bff/subject/play?" + qs, hdrs)
+        except Exception:
+            continue
+        d = (doc or {}).get("data") or {}
+        for st in (d.get("streams") or []) + (d.get("hls") or []):
+            url = st.get("url") or ""
+            if not url or url in seen or UPGRADE_NOTICE in url:
+                continue
+            try:
+                dur = int(st.get("duration") or 0)
+            except Exception:
+                dur = 0
+            if 0 < dur < 240:
+                continue
+            seen.add(url)
+            res = str(st.get("resolutions") or "")
+            qv = 0
+            for q in (2160, 1440, 1080, 720, 480, 360, 240):
+                if str(q) in res:
+                    qv = q
+                    break
+            try:
+                size = int(st.get("size") or 0)
+            except Exception:
+                size = 0
+            out.append({
+                "source": "Web CDN (" + host + ")",
+                "format": st.get("format") or "MP4",
+                "quality": (str(qv) + "p") if qv else (res or "Default"),
+                "quality_value": qv,
+                "resolution_tag": res,
+                "url": url,
+                "size_mb": round(size / 1048576, 1) if size else 0,
+                "size_bytes": size,
+                "codec": st.get("codecName") or "",
+                "duration_sec": dur or None,
+                "headers": {"User-Agent": "Mozilla/5.0",
+                            "Referer": "https://123moviesfree.club/",
+                            "Origin": "https://123moviesfree.club"},
+            })
+        if out:
+            break
+    out.sort(key=lambda s: s.get("quality_value") or 0, reverse=True)
+    return out
+
+
+@app.get("/api/stream/{subject_id}")
+def api_stream(subject_id: str, request: Request):
+    se = int(request.query_params.get("se") or 0)
+    ep = int(request.query_params.get("ep") or 0)
+    dp = request.query_params.get("detail_path") or ""
+    streams = _h5_streams(subject_id, se, ep, dp)
+    if streams:
+        return JSONResponse({
+            "subject_id": subject_id, "season": se, "episode": ep,
+            "count": len(streams), "streams": streams,
+        }, headers=CORS)
+    # Fall back to the original upstream resolver.
+    url = UPSTREAM + "/api/stream/" + urllib.parse.quote(subject_id, safe="")
+    url += "?" + (request.url.query or urllib.parse.urlencode({"se": se, "ep": ep}))
+    try:
+        req = urllib.request.Request(url, headers={
+            "X-Share-Code": SHARE_CODE, "Accept": "application/json",
+            "User-Agent": "Mozilla/5.0"})
+        with urllib.request.urlopen(req, timeout=30) as r:
+            return Response(content=r.read(), media_type="application/json", headers=CORS)
+    except Exception as e:
+        return JSONResponse({"error": str(e)}, status_code=502, headers=CORS)
+
+
 def _static_response(candidate: str):
     """Serve a file from public/ with cache headers that match its name.
 

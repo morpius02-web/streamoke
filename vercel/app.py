@@ -1617,13 +1617,13 @@ def fallback(full_path: str, request: Request):
     norm = os.path.normpath(rel).replace("\\", "/").lstrip("/")
     if norm == "version.json":
         return JSONResponse({
-            "version": "1.0.8",
+            "version": "1.0.9",
             "apk": APP_APK_URL,
-            "notes": "Version 1.0.8: Movie Oke streaming is faster - it preconnects to the relay, picks a quality your line can carry, and steps down instead of buffering forever. Same signature, installs over 1.0.7.",
+            "notes": "Version 1.0.9: Fixed - Short Drama/ShortTV and IPTV now play inside the app, smoother interface, faster streaming. IMPORTANT: 1.0.9 uses a new signing key (the old one was lost), so uninstall the old Stream Oke first, then install this update.",
         }, headers=CORS)
     if norm == "version.js":
         return Response(
-            content='window.SO_UPDATE={"version":"1.0.8","apk":' + json.dumps(APP_APK_URL) + ',"notes":"Version 1.0.8: Movie Oke streaming is faster - it preconnects to the relay, picks a quality your line can carry, and steps down instead of buffering forever. Same signature, installs over 1.0.7."};',
+            content='window.SO_UPDATE={"version":"1.0.9","apk":' + json.dumps(APP_APK_URL) + ',"notes":"Version 1.0.9: Fixed - Short Drama/ShortTV and IPTV now play inside the app, smoother interface, faster streaming. IMPORTANT: 1.0.9 uses a new signing key (the old one was lost), so uninstall the old Stream Oke first, then install this update."};',
             media_type="application/javascript", headers=CORS)
     if not norm.startswith(".."):
         candidate = os.path.join(PUBLIC, norm)

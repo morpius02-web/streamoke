@@ -88,11 +88,14 @@ unchanged; the homepage keeps its original two tiles.
 Push these changes to `main` (Vercel Root Directory = `vercel/`); Vercel
 redeploys automatically. No env changes needed.
 
-## Rebuild the APK (required for the app fix to reach phones)
-The installed APK bundles its own older `assets/remote/*.html`, so web fixes
-alone do not update it. Copy the fixed root `movie.html` and `iptv.html`
-(plus keeping the bundled `hls.light.min.js`, `dash.all.min.js`, `loud.js`,
-`lso-dialog.*`) into `assets/remote/`, rebuild, and **sign with the same
-keystore** so it installs over 1.0.8. Then bump the version (app.py
-`version.json`/`version.js` fallback currently reports 1.0.8) and upload the
-new APK to the GitHub release.
+## APK 1.0.9 (published)
+The old signing keystore password (`streamoke.jks`, cert `975a2749…`) was
+lost, so 1.0.9 was rebuilt from the published 1.0.8 APK with apktool,
+surgical asset patches (ShortTV filter, IPTV absolute relay + URL-safe
+token, smooth UI layer), version bumped to 1.0.9 (481), and signed with a
+**new** keystore (`~/.streamoke/streamoke-new.jks`, password in
+`~/.streamoke/streamoke-new-password.txt` on the build machine — never
+commit either to git). Because the signature changed, existing users must
+uninstall 1.0.8 before installing 1.0.9; this is stated in the release
+notes, the download page, and the in-app update notes. Future updates must
+be signed with `streamoke-new.jks` to install over 1.0.9.

@@ -2,6 +2,7 @@
 import base64
 import gzip
 import hashlib
+import hmac
 import json
 import os
 import queue
@@ -1378,8 +1379,8 @@ async def deezer_media(request: Request):
 # real streams from the H5 /subject/play endpoint, then fall back to the old
 # upstream if no usable stream can be resolved.
 H5_PLAY_HOSTS = [
-    "https://h5-api.aoneroom.com",
     "https://123moviesfree.club",
+    "https://h5-api.aoneroom.com",
     "https://netnaija.film",
     "https://movieboxhd.net",
 ]
@@ -1396,39 +1397,647 @@ _DP_CACHE = {}
 _STREAM_CACHE = {}
 
 
+# ---------------------------------------------------------------------------
+# Direct MovieBox TV / Mobile BFF client (signed requests, v2 stream resolver).
+# The legacy H5 subject/play and mobile play-info endpoints now answer native
+# catalog titles (and VIP anime such as Firefly Wedding) with an empty list or a
+# 23-second app-upgrade dummy video. The TV BFF play-info/v2 endpoint returns the
+# real H.264 MP4s on bcdnt.hakunaymatata.com, which also send CORS "*" so a web
+# browser can play them directly without a slow relay.
+# ---------------------------------------------------------------------------
+_BFF_KEY = base64.b64decode(base64.b64decode("NzZpUmwwN3MweFNOOWpxbUVXQXQ3OUVCSlp1bElRSXNWNjRGWnIyTw=="))
+_MOBILE_HOSTS = ["https://api3.aoneroom.com", "https://apig.inmoviebox.com", "https://api4.aoneroom.com"]
+_TV_HOST = "https://tv.aoneroom.com"
+_IDENT = {
+    "mobile": ("com.community.mbox.in", "4.0.03.0920.03", 50020130),
+    "tv": ("com.community.mbox.tv", "1.2.3.1113", 50040022),
+}
+_TOKENS = {}
+_TOK_LOCK = threading.Lock()
+_CACHE = {}
+_CACHE_LOCK = threading.Lock()
+
+_ADULT_GENRE_RE = re.compile(r"(^|[,;|/\s])(adult|erotic|erotica|hentai|ecchi|porn\w*|xxx|nsfw|18\s*\+)([,;|/\s]|$)", re.I)
+_ROW_BAD_TITLE_RE = re.compile(r"^\s*Part\s*\d|\s-\s*S\d+E\d+|\[Full episode\]|\[CAM\]|\bCAM\s*Rip\b|\bHDCAM\b|\b(quarter|grade\s*\d+|module|lesson|worksheet)\b", re.I)
+_ROW_SOFT_RE = re.compile(r"oppai|hentai|ecchi|loli|shota|porn|prostitut|breastfriend|onlyfans|vivamax", re.I)
+_LANG_TAG_RE = re.compile(r"\s*\[(English|Tagalog|Filipino|Hindi|Arabic|French|Spanish|Portuguese|Tamil|Telugu|Japanese)(?:\s+(?:dub|Dub))?\]\s*$")
+_PH_SOFT_GENRE_RE = re.compile(r"(^|[,;|/\s])(romance|drama)([,;|/\s]|$)", re.I)
+_PH_SAFE_GENRE_RE = re.compile(r"(^|[,;|/\s])(animation|anime|family|kids|documentary|music|sport|biography|history)([,;|/\s]|$)", re.I)
+_PH_UGC_RE = re.compile(r"creepypasta|horror stories|pinoy creep|hatinggabi|full movie", re.I)
+
+
+def _cache_get(key, ttl):
+    with _CACHE_LOCK:
+        it = _CACHE.get(key)
+        if it and time.time() - it[0] < ttl:
+            return it[1]
+    return None
+
+
+def _cache_put(key, val):
+    with _CACHE_LOCK:
+        if len(_CACHE) >= 600:
+            oldest = sorted(_CACHE.items(), key=lambda kv: kv[1][0])[:120]
+            for k, _ in oldest:
+                _CACHE.pop(k, None)
+        _CACHE[key] = (time.time(), val)
+    return val
+
+
+def _bff_sign_headers(kind, method, url, body_bytes, token):
+    pkg, vn, vc = _IDENT[kind]
+    p = urllib.parse.urlparse(url)
+    pairs = []
+    if p.query:
+        for s in p.query.split("&"):
+            if not s:
+                continue
+            if "=" in s:
+                k, v = s.split("=", 1)
+                pairs.append((urllib.parse.unquote_plus(k), urllib.parse.unquote_plus(v)))
+            else:
+                pairs.append((s, ""))
+        pairs.sort(key=lambda x: x[0])
+    resource = p.path + ("?" + "&".join(k + "=" + v for k, v in pairs) if pairs else "")
+    ts = str(int(time.time() * 1000))
+    bl = str(len(body_bytes)) if body_bytes else ""
+    bh = hashlib.md5(body_bytes[:102400]).hexdigest() if body_bytes else ""
+    canon = "\n".join([method.upper(), "application/json", "application/json", bl, ts, bh, resource])
+    sig = ts + "|2|" + base64.b64encode(hmac.new(_BFF_KEY, canon.encode("utf-8"), hashlib.md5).digest()).decode()
+    ci = json.dumps({
+        "package_name": pkg, "version_name": vn, "version_code": vc,
+        "os": "android", "os_version": "14",
+        "device_id": "0123456789abcdef0123456789abcdef",
+        "install_store": "official",
+        "gaid": "1b2212c1-dadf-43c3-a0c8-bd6ce48ae22d",
+        "brand": "Google", "model": "Pixel 8", "system_language": "en",
+        "net": "NETWORK_WIFI", "region": "PH", "timezone": "Asia/Manila", "sp_code": "",
+    }, separators=(",", ":"))
+    h = {
+        "user-agent": "%s/%s (Linux; U; Android 14; en_US; Pixel 8; Build/UD1A.230803.041; Cronet/145.0.7582.0)" % (pkg, vc),
+        "accept": "application/json", "content-type": "application/json",
+        "x-client-token": ts + "," + hashlib.md5(ts[::-1].encode()).hexdigest(),
+        "x-tr-signature": sig, "x-client-info": ci, "x-client-status": "0",
+        "Accept-Encoding": "identity", "Connection": "close",
+    }
+    if token:
+        h["authorization"] = "Bearer " + token
+    return h
+
+
+def _http_json_raw(req, timeout):
+    try:
+        r = urllib.request.urlopen(req, timeout=timeout)
+    except urllib.error.HTTPError as e:
+        r = e
+    try:
+        raw = r.read()
+        if raw[:2] == b"\x1f\x8b":
+            raw = gzip.decompress(raw)
+        txt = raw.decode("utf-8", "replace")
+        xu = r.headers.get("x-user") or ""
+        st = getattr(r, "status", None) or getattr(r, "code", 0) or 0
+    finally:
+        try:
+            r.close()
+        except Exception:
+            pass
+    doc = None
+    try:
+        doc = json.loads(txt)
+    except Exception:
+        pass
+    return st, doc, xu
+
+
+def _get_bff_token(kind, force=False):
+    with _TOK_LOCK:
+        cur = _TOKENS.get(kind)
+        if cur and not force and time.time() - cur[1] < 1800:
+            return cur[0]
+        tok = ""
+        if kind == "tv":
+            u = _TV_HOST + "/wefeed-tv-bff/user/visitor-login?host=tv.aoneroom.com"
+            body = b"{}"
+            h = _bff_sign_headers("tv", "POST", u, body, None)
+            req = urllib.request.Request(u, data=body, headers=h, method="POST")
+            try:
+                st, d, xu = _http_json_raw(req, 12)
+                if isinstance(d, dict):
+                    tok = ((d.get("data") or {}).get("token")) or ""
+            except Exception:
+                tok = ""
+        else:
+            path = "/wefeed-mobile-bff/tab/ranking-list?tabId=0&categoryType=4516404531735022304&page=1&perPage=1"
+            for base in _MOBILE_HOSTS:
+                u = base + path
+                h = _bff_sign_headers("mobile", "GET", u, b"", None)
+                req = urllib.request.Request(u, headers=h, method="GET")
+                try:
+                    st, d, xu = _http_json_raw(req, 10)
+                    if xu:
+                        tok = (json.loads(xu) or {}).get("token") or ""
+                    if tok:
+                        break
+                except Exception:
+                    continue
+        if tok:
+            _TOKENS[kind] = (tok, time.time())
+            return tok
+        # Fall back to any still-cached token if refresh failed transiently.
+        return cur[0] if cur else ""
+
+
+def _bff_call(kind, method, path_q, body_obj=None, timeout=12, hosts=None):
+    bases = hosts or ([_TV_HOST] if kind == "tv" else _MOBILE_HOSTS)
+    body_bytes = json.dumps(body_obj, separators=(",", ":")).encode("utf-8") if body_obj is not None else b""
+    token = _get_bff_token(kind)
+    last_exc = None
+    for base in bases:
+        full = base + path_q
+        for attempt in range(2):
+            h = _bff_sign_headers(kind, method, full, body_bytes, token)
+            data = body_bytes if method.upper() == "POST" else None
+            req = urllib.request.Request(full, data=data, headers=h, method=method.upper())
+            try:
+                st, d, xu = _http_json_raw(req, timeout)
+                if xu:
+                    try:
+                        nt = (json.loads(xu) or {}).get("token")
+                        if nt:
+                            with _TOK_LOCK:
+                                _TOKENS[kind] = (nt, time.time())
+                            token = nt
+                    except Exception:
+                        pass
+                code = (d or {}).get("code") if isinstance(d, dict) else None
+                if st in (401, 403) or code in (401, 403):
+                    token = _get_bff_token(kind, force=True)
+                    continue
+                return d
+            except Exception as e:
+                last_exc = e
+                break
+    if last_exc:
+        raise last_exc
+    return None
+
+
+def _map_item(it):
+    sid = str(it.get("subjectId") or it.get("subject_id") or "")
+    st = it.get("subjectType")
+    if st is None:
+        st = it.get("subject_type")
+    try:
+        st = int(st or 0)
+    except Exception:
+        st = 0
+    cv = it.get("cover")
+    if isinstance(cv, dict):
+        cv = cv.get("url") or cv.get("thumbnail") or ""
+    cv = cv if isinstance(cv, str) else ""
+    du = str(it.get("detailUrl") or "")
+    dp = str(it.get("detailPath") or "")
+    if not dp and du:
+        dp = urllib.parse.urlparse(du).path.rstrip("/").rsplit("/", 1)[-1] if "/" in urllib.parse.urlparse(du).path else du
+    country = it.get("countryName") or it.get("country") or ""
+    return {
+        "subject_id": sid, "title": it.get("title") or "",
+        "cover": cv, "imdb_rating": it.get("imdbRatingValue") or it.get("imdb_rating") or "",
+        "release_date": str(it.get("releaseDate") or it.get("release_date") or "")[:10],
+        "subject_type": st, "type": "Movie" if st == 1 else ("Series" if st == 2 else ""),
+        "detail_path": dp, "genre": it.get("genre") or "",
+        "country": country, "countryName": country, "language": it.get("language") or "",
+    }
+
+
+def _native_list(tab, st, sort="Hottest", genre="All", country="All", year="All", page=1, per=20, classify="", timeout=12):
+    g_map = {"Kids": "Family"}
+    c_map = {}
+    if genre == "Nollywood":
+        c_map["country"] = "Nigeria"
+        genre = "All"
+    body = {
+        "tabId": int(tab), "subjectType": int(st), "sort": sort or "Hottest",
+        "genre": g_map.get(genre, genre or "All"), "country": c_map.get("country", country or "All"), "year": year or "All",
+        "page": int(page), "perPage": min(max(int(per or 20), 1), 20),
+    }
+    if classify:
+        body["classify"] = classify
+    j = _bff_call("mobile", "POST", "/wefeed-mobile-bff/subject-api/list", body, timeout=timeout)
+    d = (j or {}).get("data") or {}
+    raw = d.get("items") or d.get("list") or []
+    pager = d.get("pager") or {}
+    items = []
+    seen = set()
+    today = time.strftime("%Y-%m-%d", time.gmtime(time.time() + 8 * 3600))
+    for it in raw:
+        x = _map_item(it)
+        if not x["subject_id"] or x["subject_type"] not in (1, 2) or x["subject_id"] in seen:
+            continue
+        if _ROW_BAD_TITLE_RE.search(str(x.get("title") or "")):
+            continue
+        rd = str(x.get("release_date") or "")
+        if len(rd) == 10 and rd > today:
+            continue
+        if _ADULT_GENRE_RE.search(str(x.get("genre") or "")):
+            continue
+        seen.add(x["subject_id"])
+        items.append(x)
+    return items, bool(pager.get("hasMore", len(raw) >= per))
+
+
+def _edit_dist_le2(a, b):
+    la, lb = len(a), len(b)
+    if abs(la - lb) > 2:
+        return False
+    if la > lb:
+        a, b, la, lb = b, a, lb, la
+    prev = list(range(lb + 1))
+    for i in range(1, la + 1):
+        cur = [i] + [0] * lb
+        row_min = i
+        ca = a[i - 1]
+        for j in range(1, lb + 1):
+            cost = 0 if ca == b[j - 1] else 1
+            v = min(cur[j - 1] + 1, prev[j] + 1, prev[j - 1] + cost)
+            cur[j] = v
+            if v < row_min:
+                row_min = v
+        if row_min > 2:
+            return False
+        prev = cur
+    return prev[lb] <= 2
+
+
+def clean_title_for_check(t):
+    return str(t or "").strip()
+
+
+def _clean_row_title(t):
+    t = str(t or "").strip()
+    prev = None
+    while prev != t:
+        prev = t
+        t = _LANG_TAG_RE.sub("", t).strip()
+    return t
+
+
+def _curate_rows_items(raw_lists, kind, limit_all=60):
+    today = time.strftime("%Y-%m-%d", time.gmtime(time.time() + 8 * 3600))
+    now_yr = int(today[:4])
+    by_base = {}
+    for x in raw_lists:
+        sid = x.get("subject_id") or ""
+        if not sid or x.get("subject_type") not in (1, 2):
+            continue
+        d = str(x.get("release_date") or "")
+        g = str(x.get("genre") or "")
+        country = str(x.get("country") or "")
+        title = str(x.get("title") or "")
+        if len(d) != 10 or d > today:
+            continue
+        try:
+            yr = int(d[:4])
+        except Exception:
+            continue
+        if yr < now_yr - 2:
+            continue
+        if _ADULT_GENRE_RE.search(g) or _ROW_BAD_TITLE_RE.search(title) or _ROW_SOFT_RE.search(title):
+            continue
+        if kind == "anime":
+            if "anime" not in g.lower():
+                continue
+        elif kind == "kdrama":
+            if "korea" not in country.lower() or "drama" not in g.lower():
+                continue
+        elif kind in ("ph_movie", "ph_series"):
+            if "philippin" not in country.lower():
+                continue
+            if yr < now_yr - 1:
+                continue
+            if kind == "ph_movie":
+                letters = [c for c in title if c.isalpha()]
+                is_caps = len(letters) >= 5 and sum(1 for c in letters if c.isupper()) / len(letters) > 0.8
+                if is_caps or _PH_UGC_RE.search(title):
+                    continue
+                # Mirror client boldPh() so r18ScanHome doesn't wipe the shelf:
+                # PH movie must have a non-drama/romance genre token (or family-safe genre).
+                if not g or _PH_SOFT_GENRE_RE.search(g):
+                    if not (g and _PH_SAFE_GENRE_RE.search(g)):
+                        continue
+                if re.search(r"reality|talk-show|news|variety|horror", g, re.I):
+                    continue
+        clean = _clean_row_title(title)
+        if not clean:
+            continue
+        x = dict(x)
+        x["title"] = clean
+        key = re.sub(r"\s+", " ", clean.lower()).strip()
+        score = (1 if title.strip() == clean else 0, -d.__len__())
+        prev = by_base.get(key)
+        if prev is None:
+            by_base[key] = (d, (0 if title.strip() == clean else 1), x)
+        else:
+            # Prefer untagged original title for same date; otherwise newer date wins.
+            cand_key = (d, 1 if title.strip() == clean else 0)
+            old_key = (prev[0], prev[1])
+            if cand_key > old_key:
+                by_base[key] = (d, (0 if title.strip() == clean else 1), x)
+    vals = [v[2] for v in by_base.values()]
+    vals.sort(key=lambda x: (str(x.get("release_date") or ""), x.get("title") or ""), reverse=True)
+    # Dedupe identical titles differing only in punctuation/case, plus identical
+    # poster+date re-uploads (e.g. "Devils' Crest" vs "Demons' Crest").
+    out = []
+    seen_clean = set()
+    seen_cov = {}
+    for x in vals:
+        ck = re.sub(r"[^a-z0-9]+", "", x["title"].lower())
+        if ck in seen_clean:
+            continue
+        cv = x.get("cover") or ""
+        rd = str(x.get("release_date") or "")
+        if cv and cv in seen_cov and seen_cov[cv] == rd:
+            continue
+        # Same release date and almost identical title (<=2 char edit distance) -> one entry.
+        dup = False
+        for prev in out:
+            if str(prev.get("release_date")) != rd:
+                continue
+            pk = re.sub(r"[^a-z0-9]+", "", prev["title"].lower())
+            if abs(len(pk) - len(ck)) <= 2 and _edit_dist_le2(pk, ck):
+                dup = True
+                break
+        if dup:
+            continue
+        if cv:
+            seen_cov[cv] = rd
+        seen_clean.add(ck)
+        out.append(x)
+        if len(out) >= limit_all:
+            break
+    return out
+
+
+def _build_home_rows():
+    ck = "home-rows-v4"
+    hit = _cache_get(ck, 900)
+    if hit is not None:
+        return hit
+    from concurrent.futures import ThreadPoolExecutor
+
+    def safe_list(tab, st, sort, genre, country, pg):
+        try:
+            items, _ = _native_list(tab, st, sort, genre, country, "All", pg, 20, timeout=14)
+            return items
+        except Exception:
+            return []
+
+    specs = {
+        "anime_s": [(5, 2, "Latest", "Anime", "All", p) for p in (1, 2, 3, 4)],
+        "anime_m": [(2, 1, "Latest", "Anime", "All", 1)],
+        "kdrama": [(5, 2, "Latest", "Drama", "Korea", p) for p in (1, 2, 3)],
+        "ph_movie": [(2, 1, "Latest", "All", "Philippines", p) for p in (1, 2, 3)],
+        "ph_series": [(5, 2, "Latest", "All", "Philippines", p) for p in (1, 2, 3)],
+    }
+    ph_m_jobs = [(2, 1, "Latest", g, "Philippines", p) for g, ps in
+                 (("Comedy", (1, 2, 3)), ("Action", (1, 2)), ("Family", (1,)), ("Thriller", (1,)), ("Adventure", (1,))) for p in ps]
+    jobs = []
+    job_keys = []
+    for k, lst in specs.items():
+        if k == "ph_movie":
+            for sp in ph_m_jobs:
+                job_keys.append(k)
+                jobs.append(sp)
+        else:
+            for sp in lst:
+                job_keys.append(k)
+                jobs.append(sp)
+    buckets = {k: [] for k in specs}
+    with ThreadPoolExecutor(max_workers=16) as ex:
+        for k, res in zip(job_keys, ex.map(lambda a: safe_list(*a), jobs)):
+            buckets[k].extend(res)
+    rows = [
+        {"t": "New Anime", "kind": "anime", "all": _curate_rows_items(buckets["anime_s"] + buckets["anime_m"], "anime")},
+        {"t": "New K-Drama", "kind": "kdrama", "all": _curate_rows_items(buckets["kdrama"], "kdrama")},
+        {"t": "New Movies (Philippines)", "kind": "ph_movie", "all": _curate_rows_items(buckets["ph_movie"], "ph_movie")},
+        {"t": "New Series (Philippines)", "kind": "ph_series", "all": _curate_rows_items(buckets["ph_series"], "ph_series")},
+    ]
+    for r in rows:
+        r["items"] = r["all"][:20]
+        r["all"] = r["all"][:60]
+    _cache_put(ck, rows)
+    return rows
+
+
+def _policy_mpd(cookie):
+    """Extract DASH manifest base from CloudFront / Edge-Cache signCookie."""
+    if not cookie:
+        return ""
+    m = re.search(r"Edge-Cache-Cookie=urlprefix=([^:;\s]+)", cookie)
+    if m:
+        try:
+            b = m.group(1) + "=" * (-len(m.group(1)) % 4)
+            s0 = base64.urlsafe_b64decode(b).decode("utf-8", "replace")
+            if s0:
+                return s0.rstrip("/") + "/index.mpd"
+        except Exception:
+            pass
+    m = re.search(r"CloudFront-Policy=([^;]+)", cookie)
+    if m:
+        try:
+            raw = m.group(1).replace("-", "+").replace("_", "=")
+            raw += "=" * (-len(raw) % 4)
+            import base64 as _b64
+            # Handle URL-encoded policy
+            dec = urllib.parse.unquote(raw)
+            dec += "=" * (-len(dec) % 4)
+            pol = json.loads(_b64.b64decode(dec).decode("utf-8", "replace"))
+            for st in pol.get("Statement") or []:
+                res = st.get("Resource") or ""
+                if res:
+                    return res.rstrip("*").rstrip("/") + "/index.mpd"
+        except Exception:
+            pass
+    return ""
+
+
+def _qv_num(s):
+    s = str(s or "")
+    for q in (2160, 1440, 1080, 720, 480, 360, 240):
+        if str(q) in s:
+            return q
+    return 0
+
+
+def _tv_streams(subject_id, se, ep):
+    """Resolve real streams from TV BFF play-info/v2 (native catalog + VIP included)."""
+    path = "/wefeed-tv-bff/subject/play-info/v2?" + urllib.parse.urlencode({
+        "subjectId": subject_id, "se": se, "ep": ep, "vipLevel": 1, "host": "tv.aoneroom.com",
+    })
+    j = _bff_call("tv", "GET", path, timeout=12)
+    d = (j or {}).get("data") or {}
+    out = []
+    seen = set()
+
+    def emit(u, qv, fmt, dur, codec, cookie="", size=0, direct=False, res_label=""):
+        if not u or not str(u).startswith("http"):
+            return
+        u = str(u)
+        low = u.lower()
+        if any(n in low for n in UPGRADE_NOTICES):
+            return
+        # External page links (.html / .htm) are not playable media.
+        if re.search(r"\.html?(\?|$)", low):
+            return
+        if 0 < int(dur or 0) <= 30 and "netshort" not in low:
+            return
+        is_dash = "dash" in str(fmt).lower() or low.endswith(".mpd") or "/index.mpd" in low
+        is_hls = "m3u8" in low or "hls" in str(fmt).lower()
+        if cookie:
+            mpd = _policy_mpd(cookie)
+            if mpd:
+                u = mpd
+                is_dash = True
+                low = u.lower()
+        if u in seen:
+            return
+        seen.add(u)
+        quality = (str(qv) + "p") if qv else ("Adaptive" if is_dash else (res_label or "Default"))
+        out.append({
+            "source": "StreamOke TV",
+            "format": "DASH" if is_dash else ("HLS" if is_hls else "MP4"),
+            "quality": quality, "quality_value": qv or (720 if is_dash else 0),
+            "resolution_tag": res_label or (str(qv) + "p" if qv else ""),
+            "url": u,
+            "size_mb": round(size / 1048576.0, 1) if size else 0,
+            "size_bytes": size or 0,
+            "codec": codec or "h264",
+            "duration_sec": int(dur or 0) or None,
+            "cookie": cookie or "",
+            "direct": bool(direct and not is_dash and not is_hls and not cookie),
+            # Deliberately no Referer/Origin here: bcdnt rejects foreign referers
+            # while serving plain UA requests (and browser <video> direct) fine.
+            "headers": {"User-Agent": "Mozilla/5.0"},
+            "_tv": True,
+        })
+
+    for st in (d.get("streams") or []):
+        if not isinstance(st, dict):
+            continue
+        u = st.get("url") or ""
+        qv = _qv_num(st.get("resolutions") or st.get("resolution"))
+        ck = st.get("signCookie") or ""
+        try:
+            sz = int(st.get("size") or 0)
+        except Exception:
+            sz = 0
+        emit(u, qv, st.get("format") or "", st.get("duration") or 0, st.get("codecName") or "", ck, sz, False, str(st.get("resolutions") or ""))
+
+    for r in (d.get("resources") or []):
+        if not isinstance(r, dict):
+            continue
+        u = r.get("url") or ""
+        res_s = str(r.get("resolution") or "")
+        qv = _qv_num(res_s)
+        try:
+            dur = int(r.get("duration") or 0)
+        except Exception:
+            dur = 0
+        try:
+            sz = int(r.get("size") or 0)
+        except Exception:
+            sz = 0
+        emit(u, qv, "MP4", dur, r.get("codec") or "h264", "", sz, True, res_s)
+
+    # Collapse duplicate file URLs (OutsideUrl entries sometimes repeat the
+    # same MP4 under 480p and 1080p labels): keep the higher label once.
+    ded = {}
+    for s in out:
+        k = s["url"]
+        if k not in ded or (s.get("quality_value") or 0) > (ded[k].get("quality_value") or 0):
+            ded[k] = s
+    out = list(ded.values())
+    return out
+
+
 def _h5_json(url, headers):
     h = {"User-Agent": WEB_UA, "Accept": "application/json",
          "Accept-Encoding": "identity"}
     h.update(headers)
-    with urllib.request.urlopen(urllib.request.Request(url, headers=h), timeout=25) as r:
+    with urllib.request.urlopen(urllib.request.Request(url, headers=h), timeout=10) as r:
         return json.loads(r.read().decode("utf-8", "replace"))
+
+
+def _h5_web_token(dom):
+    """H5 web endpoints expect a JWT in Authorization: Bearer from x-user JSON."""
+    cache_key = "h5tok:" + dom
+    ck = _cache_get(cache_key, 1200)
+    if ck:
+        return ck
+    hd = {"User-Agent": WEB_UA, "Referer": "https://moviebox.ph/",
+          "Accept": "application/json", "Accept-Encoding": "identity"}
+    req = urllib.request.Request(dom + "/wefeed-h5api-bff/home?host=moviebox.ph", headers=hd)
+    try:
+        with urllib.request.urlopen(req, timeout=10) as r:
+            xu = r.headers.get("x-user") or ""
+            try:
+                r.read(256)
+            except Exception:
+                pass
+    except Exception as e:
+        try:
+            xu = e.headers.get("x-user") if e.headers else ""
+        except Exception:
+            xu = ""
+    tok = ""
+    try:
+        tok = json.loads(xu or "{}").get("token") or ""
+    except Exception:
+        tok = xu or ""
+    if tok:
+        _cache_put(cache_key, tok)
+    return tok
 
 
 def _detail_path(subject_id):
     cached = _DP_CACHE.get(subject_id)
     if cached and time.time() - cached[0] < 3600:
         return cached[1]
-    # The upstream /detail route leaves detail_path empty; the H5 detail feed
-    # carries the real slug the /subject/play endpoint expects.
-    for url, hdrs in (
-        ("https://h5-api.aoneroom.com/wefeed-h5api-bff/detail?subject_id="
-         + urllib.parse.quote(subject_id, safe=""), {"Referer": "https://123moviesfree.club/"}),
-        (UPSTREAM + "/detail/" + urllib.parse.quote(subject_id, safe=""),
-         {"X-Share-Code": SHARE_CODE}),
-    ):
-        try:
-            h = {"Accept": "application/json", "User-Agent": WEB_UA}
-            h.update(hdrs)
-            with urllib.request.urlopen(urllib.request.Request(url, headers=h), timeout=20) as r:
-                d = json.loads(r.read().decode("utf-8", "replace"))
-            subj = ((d.get("data") or {}).get("subject") if isinstance(d.get("data"), dict) else None) or d
-            dp = str(subj.get("detailPath") or subj.get("detail_path") or "")
-            if dp:
-                _DP_CACHE[subject_id] = (time.time(), dp)
-                return dp
-        except Exception:
-            continue
-    return ""
+    dp = ""
+    # Native get gives us the exact title; H5 /subject/search returns detailPath
+    # for titles that exist on the H5 web catalog.
+    try:
+        j = _bff_call("mobile", "GET", "/wefeed-mobile-bff/subject-api/get?subjectId=" + urllib.parse.quote(str(subject_id), safe=""), timeout=8)
+        subj = (j or {}).get("data") or {}
+        dp0 = str(subj.get("detailPath") or "")
+        du = str(subj.get("detailUrl") or "")
+        if dp0:
+            dp = dp0
+        elif du and "/" not in du.strip("/"):
+            dp = du
+        title = subj.get("title") or ""
+        if not dp and title:
+            dom = "https://123moviesfree.club"
+            tk = _h5_web_token(dom)
+            hd = {"User-Agent": WEB_UA, "Referer": "https://moviebox.ph/",
+                  "Accept": "application/json", "Content-Type": "application/json",
+                  "x-client-info": '{"timezone":"Asia/Calcutta"}', "x-request-lang": "en"}
+            if tk:
+                hd["Authorization"] = "Bearer " + tk
+            body = json.dumps({"keyword": title, "page": 1, "perPage": 20, "subjectType": 0}).encode("utf-8")
+            req = urllib.request.Request(dom + "/wefeed-h5api-bff/subject/search", data=body, headers=hd, method="POST")
+            with urllib.request.urlopen(req, timeout=8) as r:
+                sd = json.loads(r.read().decode("utf-8", "replace"))
+            for it in ((sd.get("data") or {}).get("items") or []):
+                if str(it.get("subjectId")) == str(subject_id) and it.get("detailPath"):
+                    dp = str(it.get("detailPath"))
+                    break
+    except Exception:
+        dp = ""
+    if dp:
+        _DP_CACHE[subject_id] = (time.time(), dp)
+    return dp
 
 
 def _h5_streams(subject_id, se, ep, detail_path):
@@ -1508,7 +2117,7 @@ def _h5_streams(subject_id, se, ep, detail_path):
         # become extra fallbacks in the player). A hanging mirror must never
         # hold the answer hostage: hard deadline 15s only while nothing has
         # answered yet.
-        deadline = time.time() + 15
+        deadline = time.time() + 9
         grace_until = None
         while futs:
             limit = deadline if grace_until is None else grace_until
@@ -1528,7 +2137,7 @@ def _h5_streams(subject_id, se, ep, detail_path):
                         seen.add(s["url"])
                         merged.append(s)
             if merged and grace_until is None:
-                grace_until = time.time() + 1.5
+                grace_until = time.time() + 0.8
     except Exception:
         pass
     finally:
@@ -1538,19 +2147,155 @@ def _h5_streams(subject_id, se, ep, detail_path):
     return merged
 
 
+@app.get("/api/stream/{subject_id}/captions")
+def api_stream_captions(subject_id: str, request: Request):
+    se = int(request.query_params.get("se") or 0)
+    ep = int(request.query_params.get("ep") or 0)
+    ck = ("cap2", subject_id, se, ep)
+    hit = _cache_get(ck, 900)
+    if hit is not None:
+        return JSONResponse(hit, headers=CORS)
+
+    subs, seen = [], set()
+
+    def add(it, lang_key="lanName", code_key="lan"):
+        if not isinstance(it, dict):
+            return
+        u = it.get("url") or ""
+        if not u or u in seen:
+            return
+        seen.add(u)
+        lang = it.get(lang_key) or it.get("language") or it.get("lanName") or "English"
+        code = it.get(code_key) or it.get("lan") or it.get("languageCode") or it.get("language_code") or ""
+        subs.append({"id": str(it.get("id") or it.get("captionId") or ""), "language": lang, "code": code, "url": u, "size": it.get("size") or 0})
+
+    def from_ext():
+        got = []
+        try:
+            u = "/wefeed-mobile-bff/subject-api/get-ext-captions?subjectId=" + urllib.parse.quote(subject_id) + "&resourceId=0&episode=" + str(ep)
+            j = _bff_call("mobile", "GET", u, timeout=10)
+            d = (j or {}).get("data")
+            arr = d if isinstance(d, list) else ((d or {}).get("extCaptions") or (d or {}).get("captions") or [])
+            for it in arr:
+                u2 = it.get("url") if isinstance(it, dict) else ""
+                if u2 and u2 not in seen:
+                    seen.add(u2)
+                    got.append({"id": str(it.get("id") or ""), "language": it.get("lanName") or it.get("language") or "English",
+                                "code": it.get("lan") or "", "url": u2, "size": it.get("size") or 0})
+        except Exception:
+            pass
+        return got
+
+    def from_tv():
+        got = []
+        try:
+            # Find a resourceId via TV play-info/v2 directly
+            p = "/wefeed-tv-bff/subject/play-info/v2?" + urllib.parse.urlencode({"subjectId": subject_id, "se": se or 1, "ep": ep or 1, "vipLevel": 1, "host": "tv.aoneroom.com"})
+            j = _bff_call("tv", "GET", p, timeout=10)
+            res = (((j or {}).get("data") or {}).get("resources")) or (((j or {}).get("data") or {}).get("streams")) or []
+            rid = res[0].get("resourceId") or res[0].get("id") if res and isinstance(res[0], dict) else None
+            if rid is not None:
+                u = "/wefeed-tv-bff/subject/stream-captions?" + urllib.parse.urlencode({"subjectId": subject_id, "streamId": rid, "host": "tv.aoneroom.com"})
+                j2 = _bff_call("tv", "GET", u, timeout=10)
+                arr = (((j2 or {}).get("data") or {}).get("captions")) or []
+                for it in arr:
+                    u2 = it.get("url") if isinstance(it, dict) else ""
+                    if u2 and u2 not in seen:
+                        seen.add(u2)
+                        got.append({"id": str(it.get("captionId") or ""), "language": it.get("language") or "English",
+                                    "code": it.get("languageCode") or "", "url": u2, "size": 0})
+        except Exception:
+            pass
+        return got
+
+    from concurrent.futures import ThreadPoolExecutor
+    with ThreadPoolExecutor(max_workers=2) as ex:
+        for part in ex.map(lambda fn: fn(), (from_ext, from_tv)):
+            for s0 in part:
+                if s0["url"] not in [x["url"] for x in subs]:
+                    subs.append(s0)
+    subs.sort(key=lambda s: (0 if str(s.get("code", "")).lower().startswith("en") or "english" in str(s.get("language", "")).lower() else 1))
+
+    if not subs:
+        # Fall back to upstream captions proxy.
+        url = UPSTREAM + "/api/stream/" + urllib.parse.quote(subject_id, safe="") + "/captions"
+        if request.url.query:
+            url += "?" + request.url.query
+        try:
+            req = urllib.request.Request(url, headers={"X-Share-Code": SHARE_CODE, "Accept": "application/json", "User-Agent": "Mozilla/5.0"})
+            with urllib.request.urlopen(req, timeout=20) as r:
+                doc = json.loads(r.read().decode("utf-8", "replace"))
+            if isinstance(doc, dict) and doc.get("captions"):
+                _cache_put(ck, doc)
+            return JSONResponse(doc, headers=CORS)
+        except Exception:
+            pass
+    LBL = {"en": "English", "eng": "English", "id": "Indonesian", "ar": "Arabic", "bn": "Bengali",
+           "ms": "Malay", "tl": "Filipino", "fil": "Filipino", "es": "Spanish", "pt": "Portuguese",
+           "fr": "French", "de": "German", "ja": "Japanese", "ko": "Korean", "zh": "Chinese",
+           "th": "Thai", "vi": "Vietnamese", "hi": "Hindi", "ru": "Russian", "it": "Italian"}
+    for s0 in subs:
+        c = str(s0.get("code") or "").lower()
+        lg = str(s0.get("language") or "")
+        if lg.lower() == c or len(lg) <= 3:
+            s0["language"] = LBL.get(c, lg or "Unknown")
+    doc = {"subject_id": subject_id, "season": se, "episode": ep, "count": len(subs), "captions": subs}
+    if subs:
+        _cache_put(ck, doc)
+    return JSONResponse(doc, headers=CORS)
+
+
 @app.get("/api/stream/{subject_id}")
 def api_stream(subject_id: str, request: Request):
     se = int(request.query_params.get("se") or 0)
     ep = int(request.query_params.get("ep") or 0)
     dp = request.query_params.get("detail_path") or ""
-    ckey = (subject_id, se, ep, dp)
+    # Series always pass se>=1; TV resolver expects movie se=0/ep=0, episode se>=1/ep>=1.
+    ckey = (subject_id, se, ep)
     hit = _STREAM_CACHE.get(ckey)
-    if hit and time.time() - hit[0] < 90:
+    if hit and time.time() - hit[0] < 120:
         streams = hit[1]
     else:
-        streams = _h5_streams(subject_id, se, ep, dp)
+        from concurrent.futures import ThreadPoolExecutor
+        tv_out, h5_out = [], []
+        ex = ThreadPoolExecutor(max_workers=2)
+        try:
+            f_tv = ex.submit(_tv_streams, subject_id, se, ep)
+            f_h5 = ex.submit(_h5_streams, subject_id, se, ep, dp)
+            try:
+                tv_out = f_tv.result(timeout=7.5) or []
+            except Exception:
+                tv_out = []
+            # TV BFF streams are direct CDN MP4s; if we already have them, only give
+            # the slower H5 mirrors a brief 1.0s window to supplement extra qualities.
+            h5_budget = 1.0 if tv_out else 6.0
+            try:
+                h5_out = f_h5.result(timeout=h5_budget) or []
+            except Exception:
+                h5_out = []
+        finally:
+            ex.shutdown(wait=False)
+        # Merge, keeping TV's direct-playable clean MP4s ahead of duplicate H5 URLs.
+        merged, seen = [], set()
+        for s in (tv_out + h5_out):
+            u = s.get("url")
+            if not u or u in seen:
+                continue
+            seen.add(u)
+            merged.append(s)
+        # Primary ordering: direct non-dash streams first by quality desc, then other MP4, then adaptive.
+        direct_mp4 = [x for x in merged if x.get("direct")]
+        other_mp4 = [x for x in merged if not x.get("direct") and not is_dash_stream(x)]
+        adaptive = [x for x in merged if is_dash_stream(x)]
+        direct_mp4.sort(key=lambda x: -(x.get("quality_value") or 0))
+        other_mp4.sort(key=lambda x: -(x.get("quality_value") or 0))
+        adaptive.sort(key=lambda x: -(x.get("quality_value") or 0))
+        streams = direct_mp4 + other_mp4 + adaptive
         if streams:
             _STREAM_CACHE[ckey] = (time.time(), streams)
+            if len(_STREAM_CACHE) > 300:
+                for k0 in sorted(_STREAM_CACHE.keys(), key=lambda k: _STREAM_CACHE[k][0])[:80]:
+                    _STREAM_CACHE.pop(k0, None)
     if streams:
         return JSONResponse({
             "subject_id": subject_id, "season": se, "episode": ep,
@@ -1563,15 +2308,10 @@ def api_stream(subject_id: str, request: Request):
         req = urllib.request.Request(url, headers={
             "X-Share-Code": SHARE_CODE, "Accept": "application/json",
             "User-Agent": "Mozilla/5.0"})
-        with urllib.request.urlopen(req, timeout=30) as r:
+        with urllib.request.urlopen(req, timeout=20) as r:
             body = r.read()
     except Exception as e:
         return JSONResponse({"error": str(e)}, status_code=502, headers=CORS)
-    # The upstream fallback loves answering with nothing but the 23-second
-    # upgrade-notice video. Strip those streams (by known URL hash, or by
-    # duration) so the client gets an honest empty list instead of a fake
-    # "stream" that is really an ad for updating the app - and so a genuinely
-    # short episode is never mistaken for the notice.
     try:
         doc = json.loads(body.decode("utf-8", "replace"))
     except Exception:
@@ -1592,6 +2332,257 @@ def api_stream(subject_id: str, request: Request):
     return Response(content=body, media_type="application/json", headers=CORS)
 
 
+def is_dash_stream(x):
+    u = str(x.get("url") or "")
+    f = str(x.get("format") or "")
+    return "dash" in f.lower() or "hls" in f.lower() or ".mpd" in u or ".m3u8" in u
+
+
+# ---------------------------------------------------------------------------
+# Fast native catalog endpoints (search, list, detail, episodes, curated rows).
+# These avoid the slow upstream workbuddy relay and power accurate shelves.
+# ---------------------------------------------------------------------------
+
+@app.get("/search")
+def api_search(request: Request):
+    qp = request.query_params
+    q = (qp.get("q") or qp.get("keyword") or "").strip()
+    page = max(1, int(qp.get("page") or 1))
+    per = min(max(int(qp.get("per_page") or qp.get("perPage") or 20), 1), 20)
+    if not q:
+        return JSONResponse({"query": q, "page": page, "results": [], "has_more": False}, headers=CORS)
+    ck = ("search", q.lower(), page, per)
+    hit = _cache_get(ck, 300)
+    if hit is not None:
+        return JSONResponse(hit, headers=CORS)
+    out = None
+    try:
+        j = _bff_call("mobile", "POST", "/wefeed-mobile-bff/subject-api/search",
+                      {"keyword": q, "page": page, "perPage": per, "subjectType": 0}, timeout=12)
+        d = (j or {}).get("data") or {}
+        raw = d.get("items") or d.get("list") or []
+        pager = d.get("pager") or {}
+        res, seen = [], set()
+        for it in raw:
+            x = _map_item(it)
+            if not x["subject_id"] or x["subject_type"] not in (1, 2) or x["subject_id"] in seen:
+                continue
+            seen.add(x["subject_id"])
+            res.append(x)
+        ql = q.lower().strip()
+        qwords = [w for w in re.findall(r"[a-z0-9]+", ql) if len(w) > 1 or ql.isalnum()]
+        def _rel(item):
+            tl = str(item.get("title") or "").lower()
+            base = _clean_row_title(tl).lower()
+            if base == ql or tl == ql:
+                r = 0
+            elif base.startswith(ql) or tl.startswith(ql):
+                r = 1
+            elif ql in base:
+                r = 2
+            elif qwords and all(re.search(r"(?<![a-z0-9])" + re.escape(w), tl) for w in qwords):
+                r = 3
+            elif qwords and sum(1 for w in qwords if w in tl) * 2 >= len(qwords):
+                r = 4
+            else:
+                r = 5
+            return r
+        res.sort(key=_rel)
+        out = {"query": q, "page": page, "per_page": per, "total": pager.get("totalCount", len(res)),
+               "has_more": bool(pager.get("hasMore", len(raw) >= per)), "results": res}
+    except Exception:
+        out = None
+    if out is not None and (out["results"] or q):
+        if out["results"]:
+            _cache_put(ck, out)
+            return JSONResponse(out, headers=CORS)
+    # Fallback to upstream proxy if native search failed or returned nothing on page 1.
+    url = UPSTREAM + "/search?keyword=" + urllib.parse.quote(q) + "&page=" + str(page) + "&per_page=" + str(per)
+    url2 = UPSTREAM + "/search?q=" + urllib.parse.quote(q) + "&page=" + str(page) + "&per_page=" + str(per)
+    for u in (url2, url):
+        try:
+            req = urllib.request.Request(u, headers={"X-Share-Code": SHARE_CODE, "Accept": "application/json", "User-Agent": "Mozilla/5.0"})
+            with urllib.request.urlopen(req, timeout=20) as r:
+                doc = json.loads(r.read().decode("utf-8", "replace"))
+            if isinstance(doc, dict) and doc.get("results"):
+                _cache_put(ck, doc)
+                return JSONResponse(doc, headers=CORS)
+        except Exception:
+            continue
+    return JSONResponse(out or {"query": q, "page": page, "results": [], "has_more": False}, headers=CORS)
+
+
+def _native_list_response(request, force_st=None):
+    qp = request.query_params
+    page = max(1, int(qp.get("page") or 1))
+    per = min(max(int(qp.get("per_page") or 20), 1), 20)
+    path = request.url.path
+    tab = int(qp.get("tab") or (5 if path.endswith("tv-series") else 2))
+    if force_st is not None:
+        tab = 5 if force_st == 2 else 2
+    st = int(qp.get("st") or (2 if tab == 5 else 1))
+    if tab not in (2, 5, 8):
+        tab = 5 if st == 2 else 2
+    genre = qp.get("genre") or "All"
+    country = qp.get("country") or "All"
+    year = qp.get("year") or "All"
+    sort = qp.get("sort") or "Hottest"
+    classify = qp.get("classify") or ""
+    ck = ("nlist", tab, st, sort, genre, country, year, page, per, classify)
+    hit = _cache_get(ck, 300)
+    if hit is not None:
+        return JSONResponse(hit, headers=CORS)
+    try:
+        items, has_more = _native_list(tab, st, sort, genre, country, year, page, per, classify, timeout=14)
+        doc = {"page": page, "per_page": per, "total": len(items), "has_more": bool(has_more and items),
+               "sort": sort, "genre": genre, "country": country, "year": year, "classify": classify, "items": items}
+        if items:
+            _cache_put(ck, doc)
+        return JSONResponse(doc, headers=CORS)
+    except Exception as e:
+        return JSONResponse({"error": str(e), "items": [], "has_more": False}, status_code=502, headers=CORS)
+
+
+@app.get("/movies")
+def api_movies(request: Request):
+    return _native_list_response(request, force_st=1)
+
+
+@app.get("/tv-series")
+def api_tv_series(request: Request):
+    return _native_list_response(request, force_st=2)
+
+
+@app.get("/filter")
+def api_filter(request: Request):
+    return _native_list_response(request, force_st=None)
+
+
+@app.get("/detail/{subject_id}")
+def api_detail(subject_id: str, request: Request):
+    ck = ("detail", subject_id)
+    hit = _cache_get(ck, 1800)
+    if hit is not None:
+        return JSONResponse(hit, headers=CORS)
+    try:
+        j = _bff_call("mobile", "GET", "/wefeed-mobile-bff/subject-api/get?subjectId=" + urllib.parse.quote(subject_id, safe=""), timeout=12)
+        d = (j or {}).get("data") or {}
+        if not d.get("title"):
+            raise ValueError("no detail")
+        st = d.get("subjectType") or 1
+        du = str(d.get("detailUrl") or "")
+        dp = str(d.get("detailPath") or "")
+        if not dp and du:
+            pth = urllib.parse.urlparse(du).path
+            dp = pth.rstrip("/").rsplit("/", 1)[-1] if "/" in pth else du
+        cv = d.get("cover")
+        if isinstance(cv, dict):
+            cv = cv.get("url") or ""
+        dubs = []
+        for x in (d.get("dubs") or []):
+            if not isinstance(x, dict):
+                continue
+            uid = str(x.get("subjectId") if x.get("subjectId") is not None else (x.get("subject_id") or ""))
+            lbl = x.get("lanName") or x.get("lang_name") or x.get("language") or ""
+            if uid and uid != "undefined":
+                dubs.append({"subject_id": uid, "lang_name": lbl, "language": x.get("language")})
+        out = {
+            "subject_id": subject_id, "title": d.get("title") or "",
+            "subject_type": st, "type": "Series" if int(st) == 2 else "Movie",
+            "description": d.get("description") or "", "release_date": d.get("releaseDate") or "",
+            "duration": d.get("duration") or "", "imdb_rating": d.get("imdbRatingValue") or "",
+            "genre": d.get("genre") or "", "country": d.get("countryName") or "", "language": d.get("language") or "",
+            "cover": cv if isinstance(cv, str) else "", "detail_path": dp, "dubs": dubs,
+        }
+        _cache_put(ck, out)
+        return JSONResponse(out, headers=CORS)
+    except Exception:
+        pass
+    url = UPSTREAM + "/detail/" + urllib.parse.quote(subject_id, safe="")
+    try:
+        req = urllib.request.Request(url, headers={"X-Share-Code": SHARE_CODE, "Accept": "application/json", "User-Agent": "Mozilla/5.0"})
+        with urllib.request.urlopen(req, timeout=20) as r:
+            body = r.read()
+        return Response(content=body, media_type="application/json", headers=CORS)
+    except Exception as e:
+        return JSONResponse({"error": str(e)}, status_code=502, headers=CORS)
+
+
+@app.get("/episodes/{subject_id}")
+def api_episodes(subject_id: str, request: Request):
+    ck = ("eps", subject_id)
+    hit = _cache_get(ck, 900)
+    if hit is not None:
+        return JSONResponse(hit, headers=CORS)
+    try:
+        j = _bff_call("mobile", "GET", "/wefeed-mobile-bff/subject-api/season-info?subjectId=" + urllib.parse.quote(subject_id, safe=""), timeout=12)
+        ss_ = ((j or {}).get("data") or {}).get("seasons") or []
+        out = {"subject_id": subject_id, "seasons": [
+            {"season": s.get("se") if s.get("se") is not None else 1,
+             "episode_count": s.get("maxEp") if s.get("maxEp") is not None else 1,
+             "resolutions": s.get("resolutions") or []}
+            for s in ss_ if isinstance(s, dict)
+        ]}
+        _cache_put(ck, out)
+        return JSONResponse(out, headers=CORS)
+    except Exception:
+        pass
+    url = UPSTREAM + "/episodes/" + urllib.parse.quote(subject_id, safe="")
+    try:
+        req = urllib.request.Request(url, headers={"X-Share-Code": SHARE_CODE, "Accept": "application/json", "User-Agent": "Mozilla/5.0"})
+        with urllib.request.urlopen(req, timeout=20) as r:
+            body = r.read()
+        return Response(content=body, media_type="application/json", headers=CORS)
+    except Exception as e:
+        return JSONResponse({"error": str(e)}, status_code=502, headers=CORS)
+
+
+@app.get("/api/home-rows")
+def api_home_rows():
+    rows = _build_home_rows()
+    return JSONResponse({"rows": rows, "ts": time.time()}, headers=CORS)
+
+
+@app.get("/api/row-items")
+def api_row_items(request: Request):
+    qp = request.query_params
+    kind = qp.get("kind") or "anime"
+    page = max(1, int(qp.get("page") or 1))
+    cfg = {
+        "anime": (5, 2, "Latest", "Anime", "All"),
+        "kdrama": (5, 2, "Latest", "Drama", "Korea"),
+        "ph_movie": (2, 1, "Latest", "All", "Philippines"),
+        "ph_series": (5, 2, "Latest", "All", "Philippines"),
+    }.get(kind, (5, 2, "Latest", "Anime", "All"))
+    try:
+        from concurrent.futures import ThreadPoolExecutor
+        ck = ("row-items", kind, page)
+        hit = _cache_get(ck, 300)
+        if hit is not None:
+            return JSONResponse(hit, headers=CORS)
+        raw, hm1, hm2 = [], False, False
+        if kind == "ph_movie":
+            qs = [(2, 1, "Latest", g, "Philippines", p) for g in ("Comedy", "Action", "Family", "Thriller") for p in (page * 2 - 1, page * 2)]
+            with ThreadPoolExecutor(max_workers=8) as ex:
+                res_list = list(ex.map(lambda q: _native_list(q[0], q[1], q[2], q[3], q[4], "All", q[5], 20, "", 14), qs))
+            for rr, hh in res_list:
+                raw.extend(rr)
+                hm1 = hm1 or hh
+        else:
+            with ThreadPoolExecutor(max_workers=2) as ex:
+                r1 = ex.submit(_native_list, cfg[0], cfg[1], cfg[2], cfg[3], cfg[4], "All", page * 2 - 1, 20, "", 14)
+                r2 = ex.submit(_native_list, cfg[0], cfg[1], cfg[2], cfg[3], cfg[4], "All", page * 2, 20, "", 14)
+                raw1, hm1 = r1.result() or ([], False)
+                raw2, hm2 = r2.result() or ([], False)
+            raw = raw1 + raw2
+        clean = _curate_rows_items(raw, kind, limit_all=40)
+        out = {"items": clean, "has_more": bool((hm1 or hm2) and len(raw) > 0)}
+        _cache_put(ck, out)
+        return JSONResponse(out, headers=CORS)
+    except Exception as e:
+        return JSONResponse({"error": str(e), "items": [], "has_more": False}, status_code=502, headers=CORS)
+
+
 def _static_response(candidate: str):
     """Serve a file from public/ with cache headers that match its name.
 
@@ -1609,6 +2600,25 @@ def _static_response(candidate: str):
     else:
         headers = {"Cache-Control": "public, max-age=0, must-revalidate"}
     return FileResponse(candidate, headers=headers)
+
+
+@app.get("/cats")
+def api_cats(request: Request):
+    tid = int(request.query_params.get("tab") or 2)
+    common = [
+        {"t": "Action", "genre": "Action"}, {"t": "Comedy", "genre": "Comedy"},
+        {"t": "Drama", "genre": "Drama"}, {"t": "Romance", "genre": "Romance"},
+        {"t": "Horror", "genre": "Horror"}, {"t": "Sci-Fi", "genre": "Sci-Fi"},
+        {"t": "Thriller", "genre": "Thriller"}, {"t": "Crime", "genre": "Crime"},
+        {"t": "Family", "genre": "Family"}, {"t": "Animation", "genre": "Animation"},
+        {"t": "Filipino", "country": "Philippines"}, {"t": "K-Drama", "genre": "Drama", "country": "Korea"},
+        {"t": "Korea", "country": "Korea"}, {"t": "Japan", "country": "Japan"},
+        {"t": "China", "country": "China"}, {"t": "Thailand", "country": "Thailand"},
+        {"t": "India", "country": "India"}, {"t": "US", "country": "United States"},
+    ]
+    anime = {"t": "Anime", "genre": "Anime"}
+    cats = ([anime] + common) if tid == 5 else common
+    return JSONResponse({"cats": cats, "tab": tid}, headers=CORS)
 
 
 @app.api_route("/{full_path:path}", methods=["GET", "HEAD"])

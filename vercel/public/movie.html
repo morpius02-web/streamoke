@@ -1384,6 +1384,82 @@ input:focus,select:focus{border-color:rgba(217,70,239,.65);background:rgba(255,2
 @media (max-width:560px){#mDet .det .cv{width:5.6rem}#mDet .det h2{font-size:1.25rem}#mDet .card{padding:.9rem}}
 </style>
 
+<style id="so-smooth-ui">
+/* ===== SO Smooth UI layer — same design pass on every Stream Oke page =====
+   Motion: one shared ease + duration for every interactive surface.
+   Entrance runs once on insertion (fill: backwards) so hover/focus states
+   afterwards are never overridden by a filled animation. */
+:root{--so-ease:cubic-bezier(.22,.9,.28,1);--so-dur:.22s}
+::selection{background:#8b5cf6;color:#fff}
+html{scroll-behavior:smooth}
+body{-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+button,a,input,select,textarea,[tabindex]{-webkit-tap-highlight-color:transparent}
+button{transition:transform var(--so-dur) var(--so-ease),box-shadow var(--so-dur) var(--so-ease),background-color var(--so-dur) var(--so-ease),border-color var(--so-dur) var(--so-ease),opacity var(--so-dur) var(--so-ease)}
+button:active{transform:scale(.97)}
+:focus-visible{outline:2px solid #c4b5fd;outline-offset:3px;border-radius:6px}
+*{scrollbar-width:thin;scrollbar-color:#8b5cf666 transparent}
+*::-webkit-scrollbar{width:8px;height:8px}
+*::-webkit-scrollbar-thumb{background:#8b5cf655;border-radius:99px}
+*::-webkit-scrollbar-thumb:hover{background:#8b5cf6aa}
+*::-webkit-scrollbar-track{background:transparent}
+img{background:#171232}
+.hm,#sCur,#sRem,#cnt,.cnt{font-variant-numeric:tabular-nums}
+@keyframes soRise{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+@keyframes soFade{from{opacity:0}to{opacity:1}}
+.so-card,.hc,.hs,.cwc,.tile,.card{animation:soRise .5s var(--so-ease) backwards}
+.hc:nth-child(2),.hs:nth-child(2),.tile:nth-child(2){animation-delay:.04s}
+.hc:nth-child(3),.hs:nth-child(3),.tile:nth-child(3){animation-delay:.08s}
+.hc:nth-child(4),.hs:nth-child(4),.tile:nth-child(4){animation-delay:.12s}
+.hc:nth-child(5),.hs:nth-child(5),.tile:nth-child(5){animation-delay:.16s}
+.hc:nth-child(6),.hs:nth-child(6),.tile:nth-child(6){animation-delay:.2s}
+.hc:nth-child(7),.hs:nth-child(7),.tile:nth-child(7){animation-delay:.24s}
+.hc:nth-child(8),.hs:nth-child(8),.tile:nth-child(8){animation-delay:.28s}
+.hc:nth-child(n+9),.hs:nth-child(n+9),.tile:nth-child(n+9){animation-delay:.32s}
+#pl.on{animation:soFade .35s var(--so-ease) backwards}
+input,select,textarea{transition:box-shadow var(--so-dur) var(--so-ease),border-color var(--so-dur) var(--so-ease),background-color var(--so-dur) var(--so-ease)}
+input:focus,select:focus,textarea:focus{box-shadow:0 0 0 3px #8b5cf633}
+/* --- sticky headers: blur is functional here (content scrolls under) --- */
+.so-head,header,#top{backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+/* --- homepage / stream tiles --- */
+.so-card{box-shadow:0 12px 34px #00000059}
+.so-card::after{content:"";position:absolute;inset:0;background:linear-gradient(105deg,transparent 42%,#ffffff14 50%,transparent 58%);transform:translateX(-130%);transition:transform .7s var(--so-ease);pointer-events:none}
+.so-card:hover::after,.so-card:focus-visible::after{transform:translateX(130%)}
+.so-hero h1,.so-hero h2{text-wrap:balance}
+.so-hero p{max-width:62ch}
+.so-btn:active{transform:scale(.97)}
+/* --- Movie Oke: shelves, posters, episodes --- */
+.rs{scroll-behavior:smooth;scroll-snap-type:x proximity}
+.rs>*{scroll-snap-align:start}
+.hc .im img,.hs img,.cwc img{transition:opacity .3s ease-out,transform .45s var(--so-ease)}
+.hc:hover{transform:translateY(-4px)}
+.hc:hover .im img{transform:scale(1.06)}
+.hc .tt{transition:background-color var(--so-dur) var(--so-ease)}
+.hc:hover .tt{background:#2a2735}
+.hsec .cat{transition:transform var(--so-dur) var(--so-ease),filter var(--so-dur) var(--so-ease),box-shadow var(--so-dur) var(--so-ease)}
+.hsec .cat:hover{filter:brightness(1.14)}
+.ep{transition:transform var(--so-dur) var(--so-ease),background-color var(--so-dur) var(--so-ease),border-color var(--so-dur) var(--so-ease)}
+.ep:hover{transform:translateY(-2px)}
+.modal .card{box-shadow:0 24px 70px #000d}
+/* --- IPTV Oke: channel tiles + feed --- */
+#feed{scroll-behavior:smooth}
+.tile{transition:transform var(--so-dur) var(--so-ease),box-shadow var(--so-dur) var(--so-ease),border-color var(--so-dur) var(--so-ease),background-color var(--so-dur) var(--so-ease)}
+.tile:hover{transform:translateY(-3px);box-shadow:0 14px 30px #00000066}
+/* --- depth + rhythm pass --- */
+.hc .im{box-shadow:0 10px 24px #0009}
+.hc:hover .im{box-shadow:0 16px 34px #000b}
+.tile{box-shadow:0 8px 20px #0007}
+.hsec>h2,.hsec>h3{margin-top:1.6rem}
+header,#top{box-shadow:0 1px 0 #ffffff14,0 12px 32px #00000040}
+.so-head{box-shadow:0 1px 0 #ffffff12}
+/* --- simple pages (download / privacy / terms) --- */
+.dl{transition:transform var(--so-dur) var(--so-ease),box-shadow var(--so-dur) var(--so-ease),background-color var(--so-dur) var(--so-ease)}
+.dl:active{transform:scale(.97)}
+.card{box-shadow:0 18px 50px #0008}
+h1,h2{text-wrap:balance}
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}
+}
+</style>
 </head><body>
 <header><h1><svg class="lg" viewBox="0 0 32 32" aria-hidden="true"><defs><linearGradient id="lgg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f2cd8a"/><stop offset="1" stop-color="#e0a63c"/></linearGradient></defs><path d="M6 4l22 12L6 28z" fill="url(#lgg)"/><path d="M6 4l11 6-11 6z" fill="#fff" opacity=".85"/></svg><b>MOVIE</b><span>OKE</span></h1><a class="btn ico" href="index.html" title="Back to Stream Oke home" aria-label="Back to Stream Oke home" style="text-decoration:none;color:inherit"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10.5 12 3l8 7.5V21h-6v-6h-4v6H4z"/></svg></a><button class="btn ico" id="bSearch" type="button" aria-label="Search"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.5 14h-.79l-.28-.27A6.47 6.47 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg></button><label class="srch" id="srchBox"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.5 14h-.79l-.28-.27A6.47 6.47 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg><input id="q" type="search" placeholder="Search movies and series" autocomplete="off" enterkeyhint="search"></label><div class="tabs"><button class="btn on" id="tHome" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 6l2.29 2.29-4.88 4.88-4-4L2 16.59 3.41 18l6-6 4 4 6.3-6.29L22 12V6z"/></svg><span>Home</span></button>
 <button class="btn" id="tMov" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 4l2 4h-3l-2-4h-2l2 4h-3l-2-4H8l2 4H7L5 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V4h-4z"/></svg><span>Movies</span></button>
@@ -1600,7 +1676,7 @@ window.__fx=function(id,st,txt,xu){var f=fxs[id];if(!f)return;delete fxs[id];cle
 function nat(url,headers,body){return new Promise(function(res,rej){var id='m'+(++fxn);fxs[id]={res:res,t:setTimeout(function(){delete fxs[id];rej(new Error('timeout'))},20000)};
   var hl=[];for(var k in headers)if(headers[k]!=null&&headers[k]!=='')hl.push(k+':'+String(headers[k]).replace(/[\r\n]+/g,' '));
   try{window.Android.http(id,url,'\u0001'+hl.join('\n')+'\u0002'+(body||''))}catch(e){clearTimeout(fxs[id].t);delete fxs[id];rej(e)}})}
-var BAD_KEYS=['b164fbfb4347792950bdfbfb563d39d9'];
+var BAD_KEYS=['b164fbfb4347792950bdfbfb563d39d9','80da52722ee7de7a4303290af6783424'];
 function urlKey(u){var p=String(u||'').split('?')[0].split('/');return p[p.length-1]||p[p.length-2]||''}
 function isBad(u){u=String(u||'');var b=BAD_KEYS.concat(ls('mv_bad',[]));for(var i=0;i<b.length;i++)if(b[i]&&u.indexOf(b[i])>=0)return true;return false}
 function markBad(u){var k=urlKey(u);if(!k||k.length<20)return;var b=ls('mv_bad',[]);if(b.indexOf(k)<0){b.push(k);ss('mv_bad',b.slice(-30))}}
@@ -2515,7 +2591,10 @@ function findStreams(c){
   var hit=SCH[path];if(hit&&Date.now()-hit.ts<120000)return hit.p;
   function usable(d){
     d=d||{};var raw=(d.streams||[]).filter(function(s){return s&&s.url});
-    var ok=raw.filter(function(s){return !isBad(s.url)&&!(+s.duration_sec>0&&+s.duration_sec<240)});
+    /* Only the 23s upgrade-notice is dropped by duration. ShortTV episodes run
+       1-3 minutes, so the old "<240s" rule discarded every real short-drama
+       stream and the player blamed an "app-upgrade notice". */
+    var ok=raw.filter(function(s){return !isBad(s.url)&&!(+s.duration_sec>0&&+s.duration_sec<=30)});
     return{raw:raw,ok:ok}}
   function mark(z,fb){z.forEach(function(s){if(fb)s._fb=1});return z}
   function merge(a,b){
@@ -2638,7 +2717,7 @@ function syncUi(){
   $('nxt').style.display=show?'block':'none'}
 V.addEventListener('timeupdate',function(){if(V.currentTime>1)lastT=V.currentTime;if(errTry&&V.currentTime>retryAt+5)errTry=0;syncUi();cueTick()});
 V.addEventListener('loadedmetadata',syncUi);V.addEventListener('durationchange',syncUi);
-function looksPlaceholder(){var d=V.duration;if(!isFinite(d)||d<=0||!plCtx||plCtx.local)return false;var e=+(det&&det.duration)||0;if(e>0&&e<600)e*=60;return d<240&&(plCtx.tv||e===0||e>900)}
+function looksPlaceholder(){var d=V.duration;if(!isFinite(d)||d<=0||!plCtx||plCtx.local)return false;if(d<=30)return true;var e=+(det&&det.duration)||0;if(e>0&&e<600)e*=60;return e>900&&d<240&&d<e*0.25}
 function checkPH(){if(!looksPlaceholder())return;var i=qIdx,s=streams[i];if(s){markBad(s.url);s._bad=1}
   var n=-1;for(var k=i+1;k<streams.length;k++)if(!streams[k]._bad&&!isBad(streams[k].url)){n=k;break}
   if(n>=0){pm('Skipping app-upgrade notice video…');playStream(n)}else{spin(false);pm('Server only returned an app-upgrade notice video. Try again later.',true)}}

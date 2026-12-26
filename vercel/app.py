@@ -1387,7 +1387,13 @@ H5_ANTIBOT = {"x-fetc-url": "h5sec\u00a0", "x-fetch-thief": "everyday\u00a0"}
 WEB_UA = ("Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 "
           "(KHTML, like Gecko) Chrome/154.0.0.0 Mobile Safari/537.36")
 UPGRADE_NOTICE = "80da52722ee7de7a4303290af6783424"
+# Older rotation of the same 23-second "Update now" notice video.
+UPGRADE_NOTICES = (UPGRADE_NOTICE, "b164fbfb4347792950bdfbfb563d39d9")
 _DP_CACHE = {}
+# Resolved streams are signed URLs; a short server-side cache (90s) turns a
+# repeat play / episode step into an instant answer instead of re-probing
+# every mirror. The client keeps its own 120s cache on top of this.
+_STREAM_CACHE = {}
 
 
 def _h5_json(url, headers):
@@ -1427,8 +1433,9 @@ def _detail_path(subject_id):
 
 def _h5_streams(subject_id, se, ep, detail_path):
     dp = detail_path or _detail_path(subject_id)
-    out, seen = [], set()
-    for host in H5_PLAY_HOSTS:
+
+    def from_host(host):
+        out, seen = [], set()
         qs = urllib.parse.urlencode({
             "subjectId": subject_id, "se": se, "ep": ep, "detailPath": dp,
         })
@@ -1440,17 +1447,22 @@ def _h5_streams(subject_id, se, ep, detail_path):
         try:
             doc = _h5_json(host + "/wefeed-h5api-bff/subject/play?" + qs, hdrs)
         except Exception:
-            continue
+            return []
         d = (doc or {}).get("data") or {}
         for st in (d.get("streams") or []) + (d.get("hls") or []):
             url = st.get("url") or ""
-            if not url or url in seen or UPGRADE_NOTICE in url:
+            if not url or url in seen or any(n in url for n in UPGRADE_NOTICES):
                 continue
             try:
                 dur = int(st.get("duration") or 0)
             except Exception:
                 dur = 0
-            if 0 < dur < 240:
+            # The upgrade notice is 23 seconds. ShortTV / short-drama episodes
+            # are only 1-3 minutes, so a blanket "<240s" drop (the old rule)
+            # threw away every real ShortTV stream and the player reported
+            # "Server only returned an app-upgrade notice video". Only drop
+            # streams short enough to actually be the notice itself.
+            if 0 < dur <= 30:
                 continue
             seen.add(url)
             res = str(st.get("resolutions") or "")
@@ -1478,10 +1490,52 @@ def _h5_streams(subject_id, se, ep, detail_path):
                             "Referer": "https://123moviesfree.club/",
                             "Origin": "https://123moviesfree.club"},
             })
-        if out:
-            break
-    out.sort(key=lambda s: s.get("quality_value") or 0, reverse=True)
-    return out
+        return out
+
+    # Probe every mirror in parallel instead of one after another. Serially,
+    # the first hosts often 403/time out from a datacenter IP, which made the
+    # published site wait 4-8s before offering a stream while localhost felt
+    # instant. Merge whatever answers before the deadline; fall back to the
+    # upstream resolver only when nothing answered.
+    merged, seen = [], set()
+    ex = None
+    try:
+        from concurrent.futures import ThreadPoolExecutor, wait, FIRST_COMPLETED
+        ex = ThreadPoolExecutor(max_workers=len(H5_PLAY_HOSTS))
+        futs = {ex.submit(from_host, h) for h in H5_PLAY_HOSTS}
+        # Return as soon as one mirror answers, plus a short grace window to
+        # also collect mirrors that finished at nearly the same moment (they
+        # become extra fallbacks in the player). A hanging mirror must never
+        # hold the answer hostage: hard deadline 15s only while nothing has
+        # answered yet.
+        deadline = time.time() + 15
+        grace_until = None
+        while futs:
+            limit = deadline if grace_until is None else grace_until
+            remaining = limit - time.time()
+            if remaining <= 0:
+                break
+            done, futs = wait(futs, timeout=remaining, return_when=FIRST_COMPLETED)
+            if not done:
+                break
+            for fut in done:
+                try:
+                    got = fut.result()
+                except Exception:
+                    continue
+                for s in got:
+                    if s["url"] not in seen:
+                        seen.add(s["url"])
+                        merged.append(s)
+            if merged and grace_until is None:
+                grace_until = time.time() + 1.5
+    except Exception:
+        pass
+    finally:
+        if ex is not None:
+            ex.shutdown(wait=False)
+    merged.sort(key=lambda s: s.get("quality_value") or 0, reverse=True)
+    return merged
 
 
 @app.get("/api/stream/{subject_id}")
@@ -1489,7 +1543,14 @@ def api_stream(subject_id: str, request: Request):
     se = int(request.query_params.get("se") or 0)
     ep = int(request.query_params.get("ep") or 0)
     dp = request.query_params.get("detail_path") or ""
-    streams = _h5_streams(subject_id, se, ep, dp)
+    ckey = (subject_id, se, ep, dp)
+    hit = _STREAM_CACHE.get(ckey)
+    if hit and time.time() - hit[0] < 90:
+        streams = hit[1]
+    else:
+        streams = _h5_streams(subject_id, se, ep, dp)
+        if streams:
+            _STREAM_CACHE[ckey] = (time.time(), streams)
     if streams:
         return JSONResponse({
             "subject_id": subject_id, "season": se, "episode": ep,
@@ -1503,9 +1564,32 @@ def api_stream(subject_id: str, request: Request):
             "X-Share-Code": SHARE_CODE, "Accept": "application/json",
             "User-Agent": "Mozilla/5.0"})
         with urllib.request.urlopen(req, timeout=30) as r:
-            return Response(content=r.read(), media_type="application/json", headers=CORS)
+            body = r.read()
     except Exception as e:
         return JSONResponse({"error": str(e)}, status_code=502, headers=CORS)
+    # The upstream fallback loves answering with nothing but the 23-second
+    # upgrade-notice video. Strip those streams (by known URL hash, or by
+    # duration) so the client gets an honest empty list instead of a fake
+    # "stream" that is really an ad for updating the app - and so a genuinely
+    # short episode is never mistaken for the notice.
+    try:
+        doc = json.loads(body.decode("utf-8", "replace"))
+    except Exception:
+        return Response(content=body, media_type="application/json", headers=CORS)
+    if isinstance(doc, dict) and isinstance(doc.get("streams"), list):
+        def _is_notice(s):
+            u = str((s or {}).get("url") or "")
+            if any(n in u for n in UPGRADE_NOTICES):
+                return True
+            try:
+                d = int((s or {}).get("duration_sec") or (s or {}).get("duration") or 0)
+            except Exception:
+                d = 0
+            return 0 < d <= 30 and "netshort" not in u
+        doc["streams"] = [s for s in doc["streams"] if not _is_notice(s)]
+        doc["count"] = len(doc["streams"])
+        body = json.dumps(doc).encode("utf-8")
+    return Response(content=body, media_type="application/json", headers=CORS)
 
 
 def _static_response(candidate: str):

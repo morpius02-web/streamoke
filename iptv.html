@@ -896,6 +896,82 @@ textarea:focus,textarea:focus-visible,[role=button]:focus,[role=button]:focus-vi
 .hero::after{z-index:1!important;pointer-events:none!important}
 .hero .bg{z-index:0!important}
 </style>
+<style id="so-smooth-ui">
+/* ===== SO Smooth UI layer — same design pass on every Stream Oke page =====
+   Motion: one shared ease + duration for every interactive surface.
+   Entrance runs once on insertion (fill: backwards) so hover/focus states
+   afterwards are never overridden by a filled animation. */
+:root{--so-ease:cubic-bezier(.22,.9,.28,1);--so-dur:.22s}
+::selection{background:#8b5cf6;color:#fff}
+html{scroll-behavior:smooth}
+body{-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+button,a,input,select,textarea,[tabindex]{-webkit-tap-highlight-color:transparent}
+button{transition:transform var(--so-dur) var(--so-ease),box-shadow var(--so-dur) var(--so-ease),background-color var(--so-dur) var(--so-ease),border-color var(--so-dur) var(--so-ease),opacity var(--so-dur) var(--so-ease)}
+button:active{transform:scale(.97)}
+:focus-visible{outline:2px solid #c4b5fd;outline-offset:3px;border-radius:6px}
+*{scrollbar-width:thin;scrollbar-color:#8b5cf666 transparent}
+*::-webkit-scrollbar{width:8px;height:8px}
+*::-webkit-scrollbar-thumb{background:#8b5cf655;border-radius:99px}
+*::-webkit-scrollbar-thumb:hover{background:#8b5cf6aa}
+*::-webkit-scrollbar-track{background:transparent}
+img{background:#171232}
+.hm,#sCur,#sRem,#cnt,.cnt{font-variant-numeric:tabular-nums}
+@keyframes soRise{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+@keyframes soFade{from{opacity:0}to{opacity:1}}
+.so-card,.hc,.hs,.cwc,.tile,.card{animation:soRise .5s var(--so-ease) backwards}
+.hc:nth-child(2),.hs:nth-child(2),.tile:nth-child(2){animation-delay:.04s}
+.hc:nth-child(3),.hs:nth-child(3),.tile:nth-child(3){animation-delay:.08s}
+.hc:nth-child(4),.hs:nth-child(4),.tile:nth-child(4){animation-delay:.12s}
+.hc:nth-child(5),.hs:nth-child(5),.tile:nth-child(5){animation-delay:.16s}
+.hc:nth-child(6),.hs:nth-child(6),.tile:nth-child(6){animation-delay:.2s}
+.hc:nth-child(7),.hs:nth-child(7),.tile:nth-child(7){animation-delay:.24s}
+.hc:nth-child(8),.hs:nth-child(8),.tile:nth-child(8){animation-delay:.28s}
+.hc:nth-child(n+9),.hs:nth-child(n+9),.tile:nth-child(n+9){animation-delay:.32s}
+#pl.on{animation:soFade .35s var(--so-ease) backwards}
+input,select,textarea{transition:box-shadow var(--so-dur) var(--so-ease),border-color var(--so-dur) var(--so-ease),background-color var(--so-dur) var(--so-ease)}
+input:focus,select:focus,textarea:focus{box-shadow:0 0 0 3px #8b5cf633}
+/* --- sticky headers: blur is functional here (content scrolls under) --- */
+.so-head,header,#top{backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+/* --- homepage / stream tiles --- */
+.so-card{box-shadow:0 12px 34px #00000059}
+.so-card::after{content:"";position:absolute;inset:0;background:linear-gradient(105deg,transparent 42%,#ffffff14 50%,transparent 58%);transform:translateX(-130%);transition:transform .7s var(--so-ease);pointer-events:none}
+.so-card:hover::after,.so-card:focus-visible::after{transform:translateX(130%)}
+.so-hero h1,.so-hero h2{text-wrap:balance}
+.so-hero p{max-width:62ch}
+.so-btn:active{transform:scale(.97)}
+/* --- Movie Oke: shelves, posters, episodes --- */
+.rs{scroll-behavior:smooth;scroll-snap-type:x proximity}
+.rs>*{scroll-snap-align:start}
+.hc .im img,.hs img,.cwc img{transition:opacity .3s ease-out,transform .45s var(--so-ease)}
+.hc:hover{transform:translateY(-4px)}
+.hc:hover .im img{transform:scale(1.06)}
+.hc .tt{transition:background-color var(--so-dur) var(--so-ease)}
+.hc:hover .tt{background:#2a2735}
+.hsec .cat{transition:transform var(--so-dur) var(--so-ease),filter var(--so-dur) var(--so-ease),box-shadow var(--so-dur) var(--so-ease)}
+.hsec .cat:hover{filter:brightness(1.14)}
+.ep{transition:transform var(--so-dur) var(--so-ease),background-color var(--so-dur) var(--so-ease),border-color var(--so-dur) var(--so-ease)}
+.ep:hover{transform:translateY(-2px)}
+.modal .card{box-shadow:0 24px 70px #000d}
+/* --- IPTV Oke: channel tiles + feed --- */
+#feed{scroll-behavior:smooth}
+.tile{transition:transform var(--so-dur) var(--so-ease),box-shadow var(--so-dur) var(--so-ease),border-color var(--so-dur) var(--so-ease),background-color var(--so-dur) var(--so-ease)}
+.tile:hover{transform:translateY(-3px);box-shadow:0 14px 30px #00000066}
+/* --- depth + rhythm pass --- */
+.hc .im{box-shadow:0 10px 24px #0009}
+.hc:hover .im{box-shadow:0 16px 34px #000b}
+.tile{box-shadow:0 8px 20px #0007}
+.hsec>h2,.hsec>h3{margin-top:1.6rem}
+header,#top{box-shadow:0 1px 0 #ffffff14,0 12px 32px #00000040}
+.so-head{box-shadow:0 1px 0 #ffffff12}
+/* --- simple pages (download / privacy / terms) --- */
+.dl{transition:transform var(--so-dur) var(--so-ease),box-shadow var(--so-dur) var(--so-ease),background-color var(--so-dur) var(--so-ease)}
+.dl:active{transform:scale(.97)}
+.card{box-shadow:0 18px 50px #0008}
+h1,h2{text-wrap:balance}
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}
+}
+</style>
 </head><body>
 <div id="top">
   <div class="logo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 2.5v19a1 1 0 0 0 1.5.86l17-9.5a1 1 0 0 0 0-1.72l-17-9.5A1 1 0 0 0 3 2.5z"/></svg><h1>IPTV <span>OKE</span></h1></div>
@@ -936,7 +1012,13 @@ var CN={};CT.forEach(function(c){CN[c[0]]=c[1]});
    because that is the copy whose tokens they keep refreshed. `key` is the channel key in
    my_channels.json - it is only used to build the relay URL, never shown. `url` stays as
    the direct upstream so the channel still plays when the relay is not running. */
-var SO_HLS_PROXY='';
+/* The APK loads this page from file:///android_asset/, so a relative '/hls/'
+   would resolve against the file origin and never reach the relay. Absolute
+   Vercel URL: the relay rewrites the UA, adds CORS, and rewrites playlist
+   segment URLs back to itself, which is what makes GMA/A2Z/ALLTV2 (plain
+   http:// ZTE boxes that 403 browsers and are blocked as cleartext in a
+   WebView) play at all inside the app. */
+var SO_HLS_PROXY='https://streamoke.vercel.app/hls/';
 /* Same-origin UA-rewriting proxy, used by the hosted build so GMA/A2Z/ALLTV2
    also play in desktop browsers, which the ZTE boxes otherwise answer with 403. */
 var PH_EXTRA=[
@@ -1458,14 +1540,28 @@ function stopHls(){if(hls){try{hls.destroy()}catch(e){}hls=null}
    reachable: 127.0.0.1 for the same machine, 10.0.2.2 for an Android emulator on that PC
    (LDPlayer / MEmu map the host loopback there). Set localStorage ip_srv
    (e.g. "http://192.168.1.10:8899") to use a LAN address. */
-function soHlsUrl(x,u){
-  if(!SO_HLS_PROXY||!x||!x.px||!/\.m3u8/i.test(u))return u;
+function soProxyUrl(u){
+  if(!SO_HLS_PROXY||!/\.m3u8/i.test(u||''))return u;
   try{var a=document.createElement('a');a.href=u;
-    return SO_HLS_PROXY+x.px+'/'+a.pathname.replace(/^\//,'')+(a.search||'')}
+    /* URL-safe token: plain btoa frequently emits '/', which would split the
+       /hls/generic/<token>/ path and corrupt the relayed target URL. */
+    return SO_HLS_PROXY+'generic/'+btoa(unescape(encodeURIComponent(u))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')+'/index.m3u8'}
+  catch(e){return u}
+}
+function soHlsUrl(x,u){
+  if(!SO_HLS_PROXY||!/\.m3u8/i.test(u||''))return u;
+  return x&&x.px?soHlsUrlKeyed(x.px,u):soProxyUrl(u);
+}
+function soHlsUrlKeyed(key,u){
+  if(!SO_HLS_PROXY||!key||!/\.m3u8/i.test(u||''))return u;
+  try{var a=document.createElement('a');a.href=u;
+    return SO_HLS_PROXY+key+'/'+a.pathname.replace(/^\//,'')+(a.search||'')}
   catch(e){return u}
 }
 function srcList(x){
   var ext=/\.mpd(\?|$)/i.test(x.url)?'.mpd':'.m3u8',out=[{u:soHlsUrl(x,x.url),p:0,drm:x.drm}],b=ls('ip_srv','');
+  var prox=soProxyUrl(x.url);
+  if(prox!==x.url&&out[0].u!==prox)out.push({u:prox,p:0,drm:x.drm});
   if(x.key){
     if(b){out.push({u:String(b).replace(/\/+$/,'')+'/live/'+x.key+ext,p:1})}
     else{

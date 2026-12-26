@@ -3,7 +3,8 @@
   "functions": {
     "app.py": {
       "maxDuration": 300,
-      "includeFiles": "public/music/index.html"
+      "includeFiles": "public/music/index.html",
+      "regions": ["sin1"]
     }
   }
 }

@@ -2332,14 +2332,14 @@ var COUNTRIES=['All','United States','Philippines','Korea','China','Japan','Thai
   'France','Germany','Italy','Indonesia','Malaysia','Turkey','Nigeria','Hong Kong','Taiwan','Vietnam','Brazil','Mexico','Canada','Australia'];
 var SORTS=[['Hottest','Hottest'],['ForYou','For you'],['Latest','Latest'],['Newest','Newest'],['Rating','Top rated']];
 var FSTATE={},FCATS={},fbTab=null,_fbarSig='';
-function fDef(){return{genre:'All',country:'Philippines',year:'All',sort:'Hottest',classify:'',cat:''}}
+function fDef(){return{genre:'All',country:'All',year:'All',sort:'Hottest',classify:'',cat:''}}
 function fKey(){return tab+'|'+JSON.stringify(fGet(tab))}
 function fGet(t){t=t||tab;
-  if(!FSTATE[t]){var s=ls('mv_f2_'+t,null)||{},d=fDef();
+  if(!FSTATE[t]){var s=ls('mv_f3_'+t,null)||{},d=fDef();
     FSTATE[t]={genre:s.genre||d.genre,country:s.country||d.country,year:s.year||d.year,
       sort:s.sort||d.sort,classify:s.classify||'',cat:s.cat||''}}
   return FSTATE[t]}
-function fSet(t,v){FSTATE[t]=v;ss('mv_f2_'+t,v)}
+function fSet(t,v){FSTATE[t]=v;ss('mv_f3_'+t,v)}
 function setSel(id,v){var s=$(id);if(s)s.value=v}
 function fillOpts(id,list,cur,pairs,allLabel){
   var s=$(id);if(!s)return;s.innerHTML='';

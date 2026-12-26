@@ -1875,7 +1875,7 @@ def _tv_streams(subject_id, se, ep):
     path = "/wefeed-tv-bff/subject/play-info/v2?" + urllib.parse.urlencode({
         "subjectId": subject_id, "se": se, "ep": ep, "vipLevel": 1, "host": "tv.aoneroom.com",
     })
-    j = _bff_call("tv", "GET", path, timeout=12)
+    j = _bff_call("tv", "GET", path, timeout=7)
     d = (j or {}).get("data") or {}
     out = []
     seen = set()
@@ -2172,16 +2172,30 @@ def api_stream_captions(subject_id: str, request: Request):
     def from_ext():
         got = []
         try:
-            u = "/wefeed-mobile-bff/subject-api/get-ext-captions?subjectId=" + urllib.parse.quote(subject_id) + "&resourceId=0&episode=" + str(ep)
-            j = _bff_call("mobile", "GET", u, timeout=10)
-            d = (j or {}).get("data")
-            arr = d if isinstance(d, list) else ((d or {}).get("extCaptions") or (d or {}).get("captions") or [])
-            for it in arr:
-                u2 = it.get("url") if isinstance(it, dict) else ""
-                if u2 and u2 not in seen:
-                    seen.add(u2)
-                    got.append({"id": str(it.get("id") or ""), "language": it.get("lanName") or it.get("language") or "English",
-                                "code": it.get("lan") or "", "url": u2, "size": it.get("size") or 0})
+            rid = "0"
+            # Mobile play-info/v2 returns the stream id that get-ext-captions expects
+            # (resourceId=0 returns nothing for most titles). Works from any region.
+            pi_path = "/wefeed-mobile-bff/subject-api/play-info/v2?" + urllib.parse.urlencode(
+                {"subjectId": subject_id, "se": se, "ep": ep} if se and ep else {"subjectId": subject_id})
+            j0 = _bff_call("mobile", "GET", pi_path, timeout=8)
+            st0 = (((j0 or {}).get("data") or {}).get("streams")) or []
+            if st0 and isinstance(st0[0], dict) and st0[0].get("id"):
+                rid = str(st0[0]["id"])
+            rids = [rid] + (["0"] if rid != "0" else [])
+            for r0 in rids:
+                try:
+                    u = "/wefeed-mobile-bff/subject-api/get-ext-captions?subjectId=" + urllib.parse.quote(subject_id) + "&resourceId=" + urllib.parse.quote(r0, safe="") + "&episode=" + str(ep or 1)
+                    j = _bff_call("mobile", "GET", u, timeout=8)
+                    d = (j or {}).get("data")
+                    arr = d if isinstance(d, list) else ((d or {}).get("extCaptions") or (d or {}).get("captions") or [])
+                    for it in arr:
+                        u2 = it.get("url") if isinstance(it, dict) else ""
+                        if u2 and u2 not in seen:
+                            seen.add(u2)
+                            got.append({"id": str(it.get("id") or ""), "language": it.get("lanName") or it.get("language") or "English",
+                                        "code": it.get("lan") or "", "url": u2, "size": it.get("size") or 0})
+                except Exception:
+                    continue
         except Exception:
             pass
         return got
@@ -2189,14 +2203,13 @@ def api_stream_captions(subject_id: str, request: Request):
     def from_tv():
         got = []
         try:
-            # Find a resourceId via TV play-info/v2 directly
             p = "/wefeed-tv-bff/subject/play-info/v2?" + urllib.parse.urlencode({"subjectId": subject_id, "se": se or 1, "ep": ep or 1, "vipLevel": 1, "host": "tv.aoneroom.com"})
-            j = _bff_call("tv", "GET", p, timeout=10)
+            j = _bff_call("tv", "GET", p, timeout=5)
             res = (((j or {}).get("data") or {}).get("resources")) or (((j or {}).get("data") or {}).get("streams")) or []
-            rid = res[0].get("resourceId") or res[0].get("id") if res and isinstance(res[0], dict) else None
-            if rid is not None:
+            rid = (res[0].get("resourceId") or res[0].get("id")) if res and isinstance(res[0], dict) else None
+            if rid is not None and j and j.get("code") == 0:
                 u = "/wefeed-tv-bff/subject/stream-captions?" + urllib.parse.urlencode({"subjectId": subject_id, "streamId": rid, "host": "tv.aoneroom.com"})
-                j2 = _bff_call("tv", "GET", u, timeout=10)
+                j2 = _bff_call("tv", "GET", u, timeout=5)
                 arr = (((j2 or {}).get("data") or {}).get("captions")) or []
                 for it in arr:
                     u2 = it.get("url") if isinstance(it, dict) else ""
@@ -2209,11 +2222,18 @@ def api_stream_captions(subject_id: str, request: Request):
         return got
 
     from concurrent.futures import ThreadPoolExecutor
-    with ThreadPoolExecutor(max_workers=2) as ex:
-        for part in ex.map(lambda fn: fn(), (from_ext, from_tv)):
-            for s0 in part:
-                if s0["url"] not in [x["url"] for x in subs]:
-                    subs.append(s0)
+    ex = ThreadPoolExecutor(max_workers=2)
+    try:
+        futs = [ex.submit(fn) for fn in (from_ext, from_tv)]
+        for f in futs:
+            try:
+                for s0 in f.result(timeout=9) or []:
+                    if s0["url"] not in [x["url"] for x in subs]:
+                        subs.append(s0)
+            except Exception:
+                continue
+    finally:
+        ex.shutdown(wait=False)
     subs.sort(key=lambda s: (0 if str(s.get("code", "")).lower().startswith("en") or "english" in str(s.get("language", "")).lower() else 1))
 
     if not subs:
@@ -2268,7 +2288,7 @@ def api_stream(subject_id: str, request: Request):
                 tv_out = []
             # TV BFF streams are direct CDN MP4s; if we already have them, only give
             # the slower H5 mirrors a brief 1.0s window to supplement extra qualities.
-            h5_budget = 1.0 if tv_out else 6.0
+            h5_budget = 1.0 if tv_out else 3.0
             try:
                 h5_out = f_h5.result(timeout=h5_budget) or []
             except Exception:

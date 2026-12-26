@@ -2055,6 +2055,15 @@ function api(path,ms){
   if(lst)p.then(function(d){lcPut(path,d)},function(){});
   return p}
 function apiRaw(path,ms){
+  if(window.__soWeb){
+    if(/^\/api\/stream\/[^\/]+$/.test(path)){
+      return remote(path,ms||22000).then(function(d){
+        if(d&&Array.isArray(d.streams)&&d.streams.length)return d;
+        return local(path).then(function(ld){return (ld&&ld.streams&&ld.streams.length)?ld:d},function(){return d});
+      },function(e){return local(path).catch(function(){throw e})});
+    }
+    return remote(path,ms||20000);
+  }
   if(NAT){
     var fbo=function(){return SRV_RE.test(path)?fbGet(path,Math.min(ms||30000,20000)):Promise.reject(new Error('no fallback'))};
     if(API&&SRV_RE.test(path)&&Date.now()>srvBad)

@@ -1444,6 +1444,9 @@ def _cache_put(key, val):
     return val
 
 
+_TV_GEO_IP = "112.204.55.17"
+
+
 def _bff_sign_headers(kind, method, url, body_bytes, token):
     pkg, vn, vc = _IDENT[kind]
     p = urllib.parse.urlparse(url)
@@ -1480,6 +1483,12 @@ def _bff_sign_headers(kind, method, url, body_bytes, token):
         "x-tr-signature": sig, "x-client-info": ci, "x-client-status": "0",
         "Accept-Encoding": "identity", "Connection": "close",
     }
+    if kind == "tv":
+        # tv.aoneroom.com geo-checks client IP and blocks SG/US datacenters with
+        # 403 "Service not available in current region". Its backend trusts the
+        # first X-Forwarded-For / X-Real-IP value, so send a Philippine IP there.
+        h["X-Forwarded-For"] = _TV_GEO_IP
+        h["X-Real-IP"] = _TV_GEO_IP
     if token:
         h["authorization"] = "Bearer " + token
     return h

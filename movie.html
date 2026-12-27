@@ -1554,7 +1554,7 @@ h1,h2{text-wrap:balance}
    #10 CSS: no backdrop-filter, no blur, content-visibility on grid
    #11 CSS: no will-change on all .pc, only focus
    ===================================================================== */
-var DEFAULT_API=location.origin;
+var DEFAULT_API=(location.origin&&location.origin.indexOf('http')===0)?location.origin:'https://streamoke.vercel.app';
 /* Public Moviebox-API fallback, used when the in-app MovieBox token bootstrap or
    mirrors fail. The workbuddy app gateway requires this share code header. */
 var FB_API='',FB_CODE='X4TVVLNXXC';
@@ -1802,7 +1802,7 @@ var R18_TEXT=/\b(pornographic|hardcore|sex\s+scene|sexual\s+intercourse|erotic|e
         only removes them when a second soft signal or a Romance/Drama tag backs
         it up, so ordinary action anime survive.
    ------------------------------------------------------------------------- */
-var ANIME_ADULT=/\b(hentai|ecchi|oppai|bakunyuu|kyonyuu|chichii|chichi|busty|big\s+breasts|ahegao|futanari|netorare|ntr|doujin\w*|eroge|chikan|goukan|ryoujoku|inkou|onaho|shota|loli\w*|pantsu|buruma|sukebe|nympho\w*|shemale|dickgirl|milf\w*|incest|orgy|threesome|orgasm\w*|masturbat\w*|fellatio|cunnilingus|penetrat\w*|creampie|bukkake|nakadashi|harem\s+king|pervert\w*|sexual\s+pursuit|sex\s+vol|all\s+sex|hot\s+anime)\b/i;
+var ANIME_ADULT=/\b(panty|panties|lingerie|bikini|swimsuit|underwear|succubus|incubus|tentacle|lewd|perverted|hot\s+spring|onsen|peeping|voyeur|hentai|ecchi|oppai|bakunyuu|kyonyuu|chichii|chichi|busty|big\s+breasts|ahegao|futanari|netorare|ntr|doujin\w*|eroge|chikan|goukan|ryoujoku|inkou|onaho|shota|loli\w*|pantsu|buruma|sukebe|nympho\w*|shemale|dickgirl|milf\w*|incest|orgy|threesome|orgasm\w*|masturbat\w*|fellatio|cunnilingus|penetrat\w*|creampie|bukkake|nakadashi|harem\s+king|pervert\w*|sexual\s+pursuit|sex\s+vol|all\s+sex|hot\s+anime)\b/i;
 var ECCHI_TITLE=/\b(big\s+girls?|big\s+boobs?|big\s+tits?|busty|oppai|giantess|perfect\s+prince\s+loves\s+me|side\s+character\?|hot\s+anime|ecchi|hentai)\b/i;
 function ecchiItem(x){return ECCHI_TITLE.test(String((x&&(x.title||x.name))||''))}
 var ANIME_SOFT=/(^|[,;|/\s])(harem|shounen ai|shoujo ai|yaoi|yuri|shounen-ai)([,;|/\s]|$)/i;
@@ -1906,17 +1906,20 @@ function adultItem(x){
 /* One /detail round-trip per title, six at a time. getDetail() memoises, so a
    page is only ever paid for once per session and never again per device. */
 var R18_POOL=6;
-function r18Check(id){
+function r18Check(id,strict){
   id=String(id||'');if(!id)return Promise.resolve(false);
   if(r18Known(id))return Promise.resolve(true);
   return getDetail(id).then(function(d){
     if(!d)return false;
     var bad=adultGenre(d.genre)||boldPh(d)||ecchiItem(d)||animeBad(d.genre,[d.title,d.description,d.overview].join(' '))||adultText(d.title,d.description,d.overview)||KID_UNSAFE.test([d.title,d.description,d.overview].join(' '));
     if(bad)r18Mark(id);
-    return bad;
+    if(bad)return true;
+    /* Anime shelves are strict (session-local, not persisted): a title in an anime row must actually look animated in its detail record. Softcore live-action routinely sneaks into anime rows tagged only "Drama". */
+    if(strict){var g=String(d.genre||'');if(g&&!/anim|anime|cartoon/i.test(g+' '+[d.title,d.description,d.overview].join(' ')))return true}
+    return false;
   },function(){return false});
 }
-function r18Verify(list,cap){
+function r18Verify(list,cap,onBad,strictIds){
   if(!r18Hide()||!list||!list.length)return Promise.resolve(list||[]);
   var out=[],work=[];
   list.forEach(function(x){if(x&&!adultItem(x)){out.push(x);work.push(x)}});
@@ -1924,14 +1927,15 @@ function r18Verify(list,cap){
   var n=Math.min(work.length,cap||40),i=0,gone={};
   return new Promise(function(res){
     var live=0,settled=false;
-    function finish(){if(settled)return;settled=true;res(out.filter(function(x){return !gone[x.id]}))}
+    var scanT=setTimeout(function(){finish()},60000);
+    function finish(){if(settled)return;settled=true;clearTimeout(scanT);res(out.filter(function(x){return !gone[x.id]}))}
     function next(){
       if(settled)return;
       if(i>=n){if(live===0)finish();return}
       while(live<R18_POOL&&i<n){
         live++;
         (function(x){
-          r18Check(x.id).then(function(hit){live--;if(hit)gone[x.id]=1;next()},function(){live--;next()})
+          r18Check(x.id,!!(strictIds&&strictIds[x.id])).then(function(hit){live--;if(hit){gone[x.id]=1;if(onBad)try{onBad(x.id)}catch(e){}}next()},function(){live--;next()})
         })(work[i++]);
       }
     }
@@ -3890,10 +3894,22 @@ function r18ScanHome(){
   clearTimeout(r18ScanT);
   r18ScanT=setTimeout(function(){
     if(!r18Hide()||!homeOn()||!HOME)return;
-    var H=HOME,seen={},list=[];
+    var H=HOME,seen={},list=[],strictIds={};
     function take(a){(a||[]).forEach(function(x){if(x&&x.id&&!seen[x.id]&&!adultItem(x)&&!ecchiItem(x)){seen[x.id]=1;list.push(x)}})}
-    take(H.hero);H.rows.forEach(function(r){take(r.items)});
-    r18Verify(list,180).then(function(clean){
+    take(H.hero);H.rows.filter(function(r){return/anime|aniverse/i.test(r.t||r.title||r.name||'')}).forEach(function(r){(r.items||[]).forEach(function(x){if(x&&x.id)strictIds[x.id]=1});take(r.items)});H.rows.forEach(function(r){take(r.items)});
+    var redrawT=0;
+    function onBad(id){
+      if(!homeOn()||HOME!==H)return;
+      var hit=false;
+      function drop(a){return (a||[]).filter(function(x){if(x&&x.id===id){hit=true;return false}return!!x})}
+      H.hero=drop(H.hero);
+      H.rows.forEach(function(r){r.items=drop(r.items);r.all=drop(r.all)});
+      H.rows=H.rows.filter(function(r){return r.items.length>0});
+      if(!hit)return;
+      clearTimeout(redrawT);
+      redrawT=setTimeout(function(){if(!homeOn()||HOME!==H)return;lastSig='';ss('mv_h3',slimHome(H));renderHome()},700);
+    }
+    r18Verify(list,400,onBad,strictIds).then(function(clean){
       if(!homeOn()||HOME!==H)return;
       var ok={};clean.forEach(function(x){ok[x.id]=1});
       var changed=false;

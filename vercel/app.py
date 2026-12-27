@@ -307,6 +307,60 @@ def yt_stream(request: Request):
     return JSONResponse({"error": last_reason}, status_code=442, headers=CORS)
 
 
+@app.get("/yt/video")
+def yt_video(request: Request):
+    """Progressive (muxed audio+video) stream for the YouTube Oke karaoke page.
+
+    /yt/stream only returns an audio track (for Music Oke). Karaoke needs the
+    picture with the lyrics, so pick the best muxed format the player
+    response carries (itag 22/18 first); if a video has none, the page falls
+    back to the YouTube embed player.
+    """
+    vid = request.query_params.get("id", "")
+    if not vid:
+        return JSONResponse({"error": "missing id"}, status_code=400, headers=CORS)
+
+    last_reason = "no muxed stream"
+    for ctx, ua in YT_PLAYERS:
+        try:
+            d = yt_post("player", {"context": ctx, "videoId": vid}, ua)
+        except Exception as e:
+            last_reason = str(e)
+            continue
+        status = d.get("playabilityStatus", {})
+        if status.get("status") != "OK":
+            last_reason = status.get("reason", "unplayable")
+            continue
+        sd = d.get("streamingData") or {}
+        muxed = [f for f in (sd.get("formats") or [])
+                 if f.get("url") and str(f.get("mimeType", "")).startswith("video/")
+                 and (f.get("audioChannels") or f.get("audioQuality"))]
+        if not muxed:
+            last_reason = "no muxed stream"
+            continue
+
+        def score(f):
+            itag = int(f.get("itag") or 0)
+            pref = 3 if itag == 22 else 2 if itag == 18 else 1
+            return (pref, int(f.get("height") or 0), int(f.get("bitrate") or 0))
+
+        muxed.sort(key=score, reverse=True)
+        f = muxed[0]
+        vd = d.get("videoDetails", {})
+        return JSONResponse({
+            "url": f["url"],
+            "type": f.get("mimeType", "video/mp4"),
+            "itag": f.get("itag"),
+            "height": f.get("height"),
+            "duration": int(vd.get("lengthSeconds") or 0),
+            "title": vd.get("title", ""),
+            "artist": vd.get("author", "") or "YouTube",
+            "art": (vd.get("thumbnail", {}).get("thumbnails") or [{}])[-1].get("url", ""),
+        }, headers=CORS)
+
+    return JSONResponse({"error": last_reason}, status_code=442, headers=CORS)
+
+
 # --- YouTube Music (catalogue-quality metadata: track, artist, album, duration) ---
 YTM_CTX = {"client": {"clientName": "WEB_REMIX", "clientVersion": "1.20250204.01.00",
                       "hl": "en", "gl": "PH"}}

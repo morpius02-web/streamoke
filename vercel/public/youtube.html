@@ -355,29 +355,41 @@ h1,h2{text-wrap:balance}
 
   var dashP=null;
   function stopDash(){if(dashP){try{dashP.reset()}catch(e){}dashP=null}}
-  function useDash(id){
-    function go(){
-      if(!window.dashjs)return false;
-      try{
-        stopDash();dropEmbed();
-        vid.style.display='';
-        dashP=dashjs.MediaPlayer().create();
-        /* Segments go through our same-origin /proxy: the manifest's BaseURL
-           points there, because googlevideo blocks cross-origin XHR (CORS). */
-        dashP.on('error',function(){useEmbed(id)});
-        dashP.initialize(vid,'/yt/dash?id='+encodeURIComponent(id),true);
-        return true;
-      }catch(e){return false}
-    }
-    if(window.dashjs){if(!go())useEmbed(id);return}
-    var sc=document.createElement('script');sc.src='/dash.all.min.js';
-    sc.onload=function(){if(!go())useEmbed(id)};
-    sc.onerror=function(){useEmbed(id)};
-    document.head.appendChild(sc);
+  function useDash(id,seq){
+    /* Ask the backend for the manifest first. When it refuses (442: YouTube
+       bot-gate on server IPs) dash.js would retry the URL several times
+       before firing an error, and the embed fallback would be slow. */
+    fetch('/yt/dash?id='+encodeURIComponent(id)).then(function(r){
+      if(!r.ok)throw new Error('dash '+r.status);
+      return r.text();
+    }).then(function(mpd){
+      if(seq!==playSeq)return;
+      if(!mpd||mpd.indexOf('<MPD')<0)throw new Error('bad manifest');
+      function go(){
+        if(!window.dashjs)return false;
+        try{
+          stopDash();dropEmbed();
+          vid.style.display='';
+          dashP=dashjs.MediaPlayer().create();
+          /* Segments go through our same-origin /proxy: the manifest's BaseURL
+             points there, because googlevideo blocks cross-origin XHR (CORS). */
+          dashP.on('error',function(){if(seq===playSeq)useEmbed(id)});
+          dashP.initialize(vid,'/yt/dash?id='+encodeURIComponent(id),true);
+          return true;
+        }catch(e){return false}
+      }
+      if(window.dashjs){if(!go())useEmbed(id);return}
+      var sc=document.createElement('script');sc.src='/dash.all.min.js';
+      sc.onload=function(){if(seq!==playSeq)return;if(!go())useEmbed(id)};
+      sc.onerror=function(){if(seq===playSeq)useEmbed(id)};
+      document.head.appendChild(sc);
+    }).catch(function(){if(seq===playSeq)useEmbed(id)});
   }
 
+  var playSeq=0;
   function playItem(it){
     if(!it||!it.id)return;
+    var seq=++playSeq;
     cur=QUEUE.indexOf(it);
     stage.classList.add('on');stage.scrollIntoView({behavior:'smooth',block:'start'});
     $('npTitle').textContent=it.title||'YouTube video';
@@ -387,15 +399,16 @@ h1,h2{text-wrap:balance}
     fetch('/yt/video?id='+encodeURIComponent(it.id)).then(function(r){
       return r.json().catch(function(){return{}}).then(function(j){return{ok:r.ok,j:j}});
     }).then(function(x){
+      if(seq!==playSeq)return;
       if(x.ok&&x.j&&x.j.url){
         stopDash();dropEmbed();
         vid.src=x.j.url;vid.type=x.j.type||'video/mp4';
         vid.load();
-        var p=vid.play();if(p&&p.catch)p.catch(function(){useDash(it.id)});
+        var p=vid.play();if(p&&p.catch)p.catch(function(){if(seq===playSeq)useDash(it.id,seq)});
       }else{
-        useDash(it.id);
+        useDash(it.id,seq);
       }
-    }).catch(function(){useDash(it.id)});
+    }).catch(function(){if(seq===playSeq)useDash(it.id,seq)});
   }
 
   vid.addEventListener('error',function(){

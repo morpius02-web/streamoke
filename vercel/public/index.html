@@ -139,7 +139,6 @@ svg{display:block;fill:currentColor}
   .so-back{width:1.9rem;height:1.9rem}
   .so-brand{font-size:.9rem}
   .so-end{display:none}
-  .so-support{padding:.3rem .6rem;font-size:.62rem}
   .so-stage{grid-template-columns:31% 69%;grid-template-rows:1fr;align-items:stretch;gap:.6rem;
     padding:0 max(.9rem,env(safe-area-inset-right)) max(.55rem,env(safe-area-inset-bottom)) max(.9rem,env(safe-area-inset-left))}
   .so-hero{padding:0;justify-content:center}
@@ -190,11 +189,7 @@ body.so-platform-android .so-btn-ios,body.so-platform-ios .so-btn-android{displa
   .so-btn small{font-size:.5rem}
 }
 
-.so-end{margin-left:.5rem}
-.so-support{display:inline-flex;align-items:center;gap:.4rem;padding:.44rem .8rem;border-radius:999px;border:1px solid var(--line);background:#ffffff0d;color:var(--ink);font-size:.72rem;font-weight:700;flex:none}
-.so-support svg{width:.95rem;height:.95rem;color:var(--purple)}
-.so-support:hover,.so-support:focus{border-color:var(--purple);background:#8b5cf622}
-.so-support:focus-visible{outline:0;box-shadow:0 0 0 .15rem #7dd3fc,0 0 0 .32rem #4c1d95}
+.so-end{margin-left:auto}
 </style><style id="lso-focus">
 /* unified D-pad focus: white ring + purple inner glow (same as native screens) */
 button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible,[role=button]:focus-visible,[tabindex]:not([tabindex="-1"]):focus-visible{outline:none!important;box-shadow:0 0 0 2px rgba(168,85,247,.9)!important}
@@ -849,9 +844,6 @@ body{background:#0B0B11}
 .so-head{background:linear-gradient(180deg,#07070BD9,transparent)}
 .so-brand .r{color:var(--gold)}
 .so-brand .o{color:var(--dim)}
-.so-support{border:1px solid #FFFFFF26;background:#14141D;color:var(--ink)}
-.so-support svg{fill:var(--gold)}
-.so-support:hover,.so-support:focus-visible{border-color:var(--gold)}
 .so-end{color:var(--dim)}
 .so-mascot{width:clamp(3.6rem,9vh,5.2rem)}
 .so-bubble{background:#17171F;border:1px solid #FFFFFF1F;border-radius:999px;padding:.45rem .95rem}
@@ -915,10 +907,6 @@ body{background:#0B0B11}
 </head><body>
 <header class="so-head">
   <div class="so-brand"><span class="r">STREAM</span><span class="t">OKE</span><span class="o">made for Pinoy screens</span></div>
-  <button class="so-support" id="bSupport" type="button" aria-label="Support Stream Oke">
-    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7.5-4.7-9.6-9.2C.8 8.2 2.5 4.5 6.1 4.5c2.1 0 3.6 1.1 4.4 2.5.8-1.4 2.3-2.5 4.4-2.5 3.6 0 5.3 3.7 3.7 7.3C19.5 16.3 12 21 12 21z"/></svg>
-    <span>Support</span>
-  </button>
   <span class="so-end">Phone, tablet, TV</span>
   </header>
 <div class="so-stage">
@@ -1000,29 +988,6 @@ if($('bYt'))$('bYt').onclick=function(){location.href='youtube.html'};
 function closeS(){LsoDialog.close()}
 window.stBack=function(){if(LsoDialog.active()){closeS();return true}return false};
 $('bYt').focus();
-/* Welcome card: shown once per browser, and always available from the Support
-   button in the header. The QR is the owner's own donation code. */
-var WELCOME_KEY='so_welcome_v1';
-function welcome(){
-  var html='<p>Welcome to <b>Stream Oke</b>! Live TV plus new Pinoy movies and series — free for everyone.</p>'
-    +'<p>If the app helps you, you can support it with a small donation. Scan the QR below with your payment app.</p>'
-    +'<img class="lso-dlg-media" src="donation_qr.png" alt="Donation QR code">'
-    +'<p>Salamat! Your support keeps Stream Oke free and updated.</p>';
-  LsoDialog.show({
-    icon:'♥',
-    title:'Welcome to Stream Oke',
-    html:html,
-    buttons:[{label:'Continue',value:true,primary:true}],
-    onClose:function(){
-      try{localStorage.setItem(WELCOME_KEY,'1')}catch(e){}
-      try{$('bYt').focus()}catch(e){}
-    }
-  });
-}
-$('bSupport').onclick=welcome;
-var seenWelcome=false;
-try{seenWelcome=localStorage.getItem(WELCOME_KEY)==='1'}catch(e){}
-if(!seenWelcome)setTimeout(welcome,400);
 var tiles=[$('bYt'),$('bMovie'),$('bIptv')].filter(Boolean);
 document.addEventListener('keydown',function(e){
   var k=e.key,a=document.activeElement,i=tiles.indexOf(a);

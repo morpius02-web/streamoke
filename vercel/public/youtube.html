@@ -63,7 +63,24 @@ h1{font-family:'Sora',sans-serif;font-size:clamp(1.7rem,4.5vw,2.6rem);letter-spa
 .qitem img{width:5.2rem;aspect-ratio:16/9;object-fit:cover;border-radius:.45rem;background:#171232}
 .qitem b{display:block;font-size:.88rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:30rem}
 .qitem small{color:var(--dim)}
+.qitem .qmain{flex:1 1 auto;min-width:0}
+.qitem .qmain b{max-width:100%}
+.qitem .qmain small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.qitem .qrank{flex:none;width:1.3rem;text-align:center;font-weight:800;font-size:.85rem;color:var(--dim);font-variant-numeric:tabular-nums}
+.qitem.cur .qrank{color:var(--cyan)}
 .qitem .rm{margin-left:auto;flex:none}
+@media (max-width:520px){
+  /* Phone remote: give the song title the full row, controls underneath,
+     so long titles stay readable while ↑ ↓ / Remove remain easy to tap. */
+  body.remote-mode .qitem{display:grid;grid-template-columns:auto 1fr auto auto;grid-template-areas:"rank main main main" "rank mv rm rm";row-gap:.4rem;column-gap:.45rem;padding:.55rem .6rem}
+  body.remote-mode .qitem .qrank{grid-area:rank;align-self:start;padding-top:.2rem;width:1.1rem}
+  body.remote-mode .qitem img{display:none}
+  body.remote-mode .qitem .qmain{grid-area:main}
+  body.remote-mode .qitem .qmain b{font-size:.9rem}
+  body.remote-mode .qitem .mvbtns{grid-area:mv;margin-left:0;justify-self:end}
+  body.remote-mode .qitem .mvbtn{padding:.42rem .72rem;font-size:.9rem}
+  body.remote-mode .qitem .rm{grid-area:rm;margin-left:.1rem;justify-self:end;padding:.42rem .7rem}
+}
 .toast{position:fixed;left:50%;bottom:1.4rem;transform:translateX(-50%) translateY(1rem);background:#241637;border:1px solid #22d3ee55;border-radius:999px;padding:.55rem 1.05rem;font-size:.82rem;opacity:0;pointer-events:none;transition:.25s;z-index:40;max-width:92vw;text-align:center}
 .toast.on{opacity:1;transform:translateX(-50%)}
 .foot{margin-top:2rem;color:var(--dim);font-size:.78rem;line-height:1.6}
@@ -120,9 +137,14 @@ h1{font-family:'Sora',sans-serif;font-size:clamp(1.7rem,4.5vw,2.6rem);letter-spa
 .roomcard .rowbtns{display:flex;gap:.5rem;justify-content:center;flex-wrap:wrap;margin-top:.6rem}
 body.remote-mode .stage{display:none!important}
 body.remote-mode #bRoomBtn{display:none}
+body.remote-mode h1,body.remote-mode .lede{display:none}
 #roomBar{border:1px solid var(--line);background:#ffffff08;border-radius:1rem;padding:.8rem 1rem;margin-bottom:1.2rem}
 #roomBar b{font-size:.95rem}
 #roomBar small{color:var(--dim);display:block;margin-top:.15rem}
+body.remote-mode #queuebox{margin-top:0;margin-bottom:1.4rem}
+body.remote-mode #roomBar{padding:.65rem .85rem;margin-bottom:1rem}
+body.remote-mode #roomBar small{font-size:.74rem;line-height:1.5}
+body.remote-mode .searchrow{margin-top:1.1rem}
 :focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
 @media (max-width:640px){.nowplay b{max-width:70vw}}
 </style>
@@ -232,6 +254,17 @@ h1,h2{text-wrap:balance}
     <button type="button" data-q="rap karaoke pinoy">Filipino Rap</button>
   </div>
 
+  <section id="roomBar" style="display:none">
+    <b>Remote · Room <span id="roomCodeLbl2">------</span></b>
+    <small id="remoteNow">Nothing playing yet.</small>
+    <div style="display:flex;gap:.5rem;align-items:center;margin-top:.55rem;flex-wrap:wrap"><label for="myNameInputR" style="font-size:.8rem;color:var(--dim);font-weight:700">Name:</label><input id="myNameInputR" type="text" maxlength="40" placeholder="Your name" autocomplete="name" style="background:#ffffff0d;border:1px solid var(--line);border-radius:.6rem;color:#fff;padding:.45rem .7rem;font:inherit;min-width:11rem"></div>
+    <div style="display:flex;gap:.5rem;margin-top:.6rem;flex-wrap:wrap">
+      <button class="pill" id="roomNextBtn" type="button">Next song</button>
+      <a class="pill" href="youtube.html">Player screen</a>
+    </div>
+    <small style="margin-top:.5rem">Play protection ON: tapping a song only reserves/selects it — it never plays right away. Tap again to play. Reserving also never starts playback by itself.</small>
+  </section>
+
   <section class="stage" id="stage">
     <div class="playerbox" id="playerbox">
       <video id="vid" controls playsinline></video>
@@ -271,16 +304,6 @@ h1,h2{text-wrap:balance}
       </div>
     </div>
 
-    <section id="roomBar" style="display:none">
-      <b>Remote · Room <span id="roomCodeLbl2">------</span></b>
-      <small id="remoteNow">Nothing playing yet.</small>
-      <div style="display:flex;gap:.5rem;align-items:center;margin-top:.55rem;flex-wrap:wrap"><label for="myNameInputR" style="font-size:.8rem;color:var(--dim);font-weight:700">Name:</label><input id="myNameInputR" type="text" maxlength="40" placeholder="Your name" autocomplete="name" style="background:#ffffff0d;border:1px solid var(--line);border-radius:.6rem;color:#fff;padding:.45rem .7rem;font:inherit;min-width:11rem"></div>
-      <div style="display:flex;gap:.5rem;margin-top:.6rem;flex-wrap:wrap">
-        <button class="pill" id="roomNextBtn" type="button">Next song</button>
-        <a class="pill" href="youtube.html">Player screen</a>
-      </div>
-      <small style="margin-top:.5rem">Play protection ON: tapping a song only reserves/selects it — it never plays right away. Tap again to play. Reserving also never starts playback by itself.</small>
-    </section>
     <div class="nowplay">
       <div class="t"><b id="npTitle">—</b><small id="npArtist">YouTube</small></div>
     </div>
@@ -290,7 +313,8 @@ h1,h2{text-wrap:balance}
   <div class="empty" id="empty">Waiting for the first song… search above.</div>
 
   <section class="queuebox" id="queuebox" style="display:none">
-    <h2>Queue <small id="qN" style="color:var(--dim);font-size:.8rem"></small></h2>
+    <h2><span id="qTitle">Queue</span> <small id="qN" style="color:var(--dim);font-size:.8rem"></small></h2>
+    <p id="qHint" style="display:none;color:var(--dim);font-size:.8rem;margin:-.25rem 0 .6rem">Reserved songs in play order. Use ↑ ↓ to set the priority — the song at the top plays next. Tap a song to play it now.</p>
     <div id="qlist"></div>
   </section>
 
@@ -415,11 +439,19 @@ h1,h2{text-wrap:balance}
 
   function renderQueue(){
     var qb=$('queuebox');
-    if(!QUEUE.length){qb.style.display='none';return}
+    if(!QUEUE.length){
+      if(REMOTE){
+        qb.style.display='';$('qN').textContent='';
+        $('qlist').innerHTML='<div class="empty" style="border:0;padding:.9rem;font-size:.85rem">No reserved songs yet. Search below and tap Reserve — reserved songs show up here so you can set the priority.</div>';
+        return;
+      }
+      qb.style.display='none';return;
+    }
     qb.style.display='';
     $('qN').textContent='('+QUEUE.length+')';
     $('qlist').innerHTML=QUEUE.map(function(x,i){
-      return '<button type="button" class="qitem'+(i===cur?' cur':'')+'" data-qi="'+i+'"><img alt="" loading="lazy" src="'+esc(x.art||'')+'"><span><b>'+esc(x.title||'')+'</b><small>'+esc(x.artist||'')+(x.reserver?(' · '+esc(x.reserver)):'')+'</small></span><span class="mvbtns"><span class="mvbtn" data-dn="'+i+'" title="Move down" aria-label="Move down">↓</span><span class="mvbtn" data-up="'+i+'" title="Move up" aria-label="Move up">↑</span></span><span class="rm pill" data-rm="'+i+'">Remove</span></button>';
+      var isCur=(i===cur)||(REMOTE&&remoteNowUid&&x.uid===remoteNowUid);
+      return '<button type="button" class="qitem'+(isCur?' cur':'')+'" data-qi="'+i+'">'+(REMOTE?'<span class="qrank">'+(i+1)+'</span>':'')+'<img alt="" loading="lazy" src="'+esc(x.art||'')+'"><span class="qmain"><b>'+esc(x.title||'')+'</b><small>'+esc(x.artist||'')+(x.reserver?(' · '+esc(x.reserver)):'')+'</small></span><span class="mvbtns"><span class="mvbtn" data-up="'+i+'" title="Move up" aria-label="Move up">↑</span><span class="mvbtn" data-dn="'+i+'" title="Move down" aria-label="Move down">↓</span></span><span class="rm pill" data-rm="'+i+'">Remove</span></button>';
     }).join('');
   }
   $('qlist').addEventListener('click',function(e){
@@ -665,7 +697,7 @@ h1,h2{text-wrap:balance}
   var params=new URLSearchParams(location.search);
   var ROOM=(params.get('room')||'').toUpperCase()||null;
   var REMOTE=params.has('remote');
-  var roomTimer=null,seenRev=0,roomNowUid=null,roomBusy=false;
+  var roomTimer=null,seenRev=0,roomNowUid=null,roomBusy=false,remoteNowUid=null;
   function roomApi(path,opts){return fetch(path,opts).then(function(r){return r.json()})}
   function roomPost(action,body){return roomApi('/ytlink/'+encodeURIComponent(ROOM)+'/'+action,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body||{})})}
   function enqueueRoom(it,name){
@@ -714,7 +746,7 @@ h1,h2{text-wrap:balance}
         stopRoom();return;
       }
       if(REMOTE){
-        QUEUE=(st.queue||[]).slice();cur=-1;renderQueue();
+        QUEUE=(st.queue||[]).slice();cur=-1;remoteNowUid=(st.now&&st.now.uid)||null;renderQueue();
         $('remoteNow').textContent=st.now?('Now playing: '+(st.now.title||'')+(st.now.reserver?(' — reserved by '+st.now.reserver):'')):'Nothing playing yet — reserve a song.';
         var lc=$('roomCodeLbl2');if(lc)lc.textContent=ROOM;
       }
@@ -756,6 +788,19 @@ h1,h2{text-wrap:balance}
     stage.classList.remove('on');
     $('roomBar').style.display='';
     $('roomCodeLbl2').textContent=ROOM;
+    /* Phone remote layout: status bar + reserved songs sit right under the
+       header, above search, so the queue and its priority (↑ ↓) are always
+       the first thing seen. Search & results follow below. */
+    var qbx=$('queuebox'),grd=$('grid'),topEl=document.querySelector('.wrap > .top');
+    if(qbx&&topEl&&topEl.parentNode){
+      topEl.parentNode.insertBefore($('roomBar'),topEl.nextSibling);
+      topEl.parentNode.insertBefore(qbx,$('roomBar').nextSibling);
+    }else if(qbx&&grd&&grd.parentNode){
+      grd.parentNode.insertBefore(qbx,grd);
+    }
+    $('qTitle').textContent='Reserved songs';
+    $('qHint').style.display='';
+    renderQueue();
     startPolling();
   }else if(ROOM){
     startPolling();

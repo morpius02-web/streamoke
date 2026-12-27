@@ -836,6 +836,68 @@ h1,h2{text-wrap:balance}
 .so-rail{grid-template-rows:1fr 1fr .66fr}
 .so-card.wide{grid-column:1/-1}
 </style>
+<style id="so-home-redesign">
+/* ===== Homepage redesign — Midnight Sinema =====
+   Matte charcoal-plum surfaces, sampaguita-gold signature accent, IPTV as
+   the wide feature tile on top, Movie + YouTube sharing the row below.
+   Layout skeleton (stage grid, TV/portrait/landscape handling) is kept from
+   the original stylesheet; this layer re-skins and re-proportions it. */
+:root{--bg:#0B0B11;--panel:#14141D;--line:#FFFFFF1F;--ink:#F4F1E8;--dim:#A8A4B8;--purple:#F2B33D;--gold:#F2B33D;--cyan:#2DD4BF;--blue:#38BDF8}
+body{background:#0B0B11}
+.so-stage::before{background:radial-gradient(60% 50% at 85% -5%,#F2B33D14,transparent 60%),radial-gradient(55% 45% at -5% 105%,#2DD4BF0F,transparent 60%),linear-gradient(180deg,#0D0D14,#07070B)}
+.so-stage::after{display:none}
+.so-head{background:linear-gradient(180deg,#07070BD9,transparent)}
+.so-brand .r{color:var(--gold)}
+.so-brand .o{color:var(--dim)}
+.so-support{border:1px solid #FFFFFF26;background:#14141D;color:var(--ink)}
+.so-support svg{fill:var(--gold)}
+.so-support:hover,.so-support:focus-visible{border-color:var(--gold)}
+.so-end{color:var(--dim)}
+.so-mascot{width:clamp(3.6rem,9vh,5.2rem)}
+.so-bubble{background:#17171F;border:1px solid #FFFFFF1F;border-radius:999px;padding:.45rem .95rem}
+.so-bubble b{color:var(--gold)}
+.so-hero h1{letter-spacing:-.035em;text-wrap:balance}
+.so-hero h1 .l2{color:#A8A4B8;font-weight:650}
+.so-hero .so-lede{color:var(--dim);max-width:38ch}
+.so-btn.android.primary{background:var(--gold);border-color:transparent;color:#1A1206}
+.so-btn.android.primary small{color:#1A1206B3}
+.so-btn.ios{background:#FFFFFF08;border-color:#FFFFFF30;color:var(--ink)}
+.so-btn:hover{border-color:var(--gold)}
+.so-legal a{color:var(--dim)}
+.so-legal a:hover,.so-legal a:focus{color:var(--gold);border-color:var(--gold)}
+.so-rail{grid-template-columns:1fr 1fr;grid-template-rows:1.12fr 1fr}
+#bYt{grid-column:1/-1}
+#bMovie,#bIptv{grid-column:auto}
+.so-card{border-radius:1.25rem;border:1px solid #FFFFFF1F;box-shadow:0 18px 40px #00000080}
+.so-card .tag{background:#0B0B11D9;border-color:#FFFFFF1F}
+.so-card .meta b{letter-spacing:-.02em}
+.so-card .meta small{color:#D8D4C8}
+.so-card:hover,.so-card:focus{border-color:#F2B33D99;box-shadow:0 24px 50px #00000090}
+.so-card:focus-visible{box-shadow:0 0 0 3px #0B0B11,0 0 0 6px #F2B33D,0 24px 50px #00000090}
+.so-card .tag{letter-spacing:.14em;font-weight:800;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+.so-card .meta{text-shadow:0 2px 14px #000000D9}
+.so-card .go{opacity:.82;transform:none;background:#0B0B11B8;border-color:#FFFFFF33;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+.so-card:hover .go,.so-card:focus .go{opacity:1;transform:none}
+#bYt .wash{background:linear-gradient(90deg,#000000C2 0%,#3D0014AD 52%,transparent 78%),linear-gradient(0deg,#05030CE6 0%,transparent 58%)}
+#bYt .go{opacity:1;width:4.4rem;height:4.4rem;right:1.35rem;top:50%;transform:translateY(-50%);background:linear-gradient(145deg,#FF4D4D,#C4002B);border-color:#FFFFFF66;box-shadow:0 18px 42px #FF00334D,0 0 0 .45rem #FFFFFF14}
+#bYt:hover .go,#bYt:focus .go{transform:translateY(-50%) scale(1.06)}
+#bYt .go svg{width:42%;height:42%;fill:#fff;margin-left:.22rem}
+#bMovie .wash{background:linear-gradient(90deg,#160B26D9 0%,transparent 62%),linear-gradient(0deg,#05030CE6 0%,transparent 58%)}
+#bIptv .wash{background:linear-gradient(90deg,#03152BD9 0%,transparent 62%),linear-gradient(0deg,#05030CE6 0%,transparent 58%)}
+#bIptv .tag i{animation:soLivePulse 1.8s ease-in-out infinite}
+@keyframes soLivePulse{0%,100%{transform:scale(1);opacity:1}50%{transform:scale(1.45);opacity:.55}}
+@media (orientation:portrait),(max-width:760px){
+  .so-rail{grid-template-columns:1fr;grid-template-rows:1.15fr 1fr .85fr}
+  #bYt{grid-column:auto}
+}
+@media (orientation:landscape){
+  .so-rail{grid-template-columns:1fr;grid-template-rows:1.15fr 1fr .85fr}
+  #bYt{grid-column:auto}
+  .so-stage{grid-template-columns:34% 66%}
+  .so-hero{min-width:0}
+  .so-hero h1{font-size:clamp(1.4rem,3.4vw,2.1rem)}
+}
+</style>
 </head><body>
 <header class="so-head">
   <div class="so-brand"><span class="r">STREAM</span><span class="t">OKE</span><span class="o">made for Pinoy screens</span></div>
@@ -851,7 +913,7 @@ h1,h2{text-wrap:balance}
       <img class="so-mascot" src="art/mascot.webp" width="900" height="900" alt="LetSingOke, the Stream Oke mascot, holding a bucket of popcorn">
       <div class="so-bubble">Anong <b>panonoorin</b> natin ngayon?</div>
     </div>
-    <h1>Pinoy entertainment,<br>one screen.</h1>
+    <h1>Pinoy entertainment,<br><span class="l2">one screen.</span></h1>
     <p class="so-lede">Live channels, plus new Philippine movies and series. Free to use, no sign-in.</p>
     <div class="so-install">
       <a class="so-btn android primary" id="aAndroid" href="download.html">
@@ -867,13 +929,13 @@ h1,h2{text-wrap:balance}
   </section>
 
   <main class="so-rail">
-    <button class="so-card" id="bIptv" type="button" style="--accent:#3b82f6">
-      <span class="art"><img src="art/tile-live.webp" width="1279" height="853" alt="" loading="eager" decoding="async"></span>
+    <button class="so-card wide" id="bYt" type="button" style="--accent:#ff3355">
+      <span class="art"><img src="art/tile-music.webp" width="640" height="360" alt="" loading="eager" decoding="async"></span>
       <span class="glow"></span>
       <span class="wash"></span>
-      <span class="tag"><i></i>Live now</span>
-      <span class="go"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
-      <span class="meta"><b>IPTV Oke</b><small>GMA, A2Z, Cinemo and more</small></span>
+      <span class="tag"><i></i>Featured karaoke</span>
+      <span class="go"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg></span>
+      <span class="meta"><b>YouTube Oke</b><small>Karaoke videos — search, reserve &amp; sing along</small></span>
     </button>
 
     <button class="so-card" id="bMovie" type="button" style="--accent:#a855f7">
@@ -882,16 +944,16 @@ h1,h2{text-wrap:balance}
       <span class="wash"></span>
       <span class="tag"><i></i>New releases</span>
       <span class="go"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
-      <span class="meta"><b>Movie Oke</b><small>New PH movies and series</small></span>
+      <span class="meta"><b>Movie Oke</b><small>New PH movies, series &amp; Short Drama</small></span>
     </button>
 
-    <button class="so-card wide" id="bYt" type="button" style="--accent:#22d3ee">
-      <span class="art"><img src="art/tile-music.webp" width="640" height="360" alt="" loading="lazy" decoding="async"></span>
+    <button class="so-card" id="bIptv" type="button" style="--accent:#38bdf8">
+      <span class="art"><img src="art/tile-live.webp" width="1279" height="853" alt="" loading="lazy" decoding="async"></span>
       <span class="glow"></span>
       <span class="wash"></span>
-      <span class="tag"><i></i>Sing along</span>
+      <span class="tag"><i></i>Live now</span>
       <span class="go"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
-      <span class="meta"><b>YouTube Oke</b><small>Karaoke videos — search, queue, kumanta nang todo</small></span>
+      <span class="meta"><b>IPTV Oke</b><small>GMA, A2Z, Cinemo &amp; more live channels</small></span>
     </button>
   </main>
 </div>
@@ -914,7 +976,7 @@ function iosHelp(){
     html:'<p>Open this page in <b>Safari</b>, tap <b>Share</b> at the bottom of the screen, then choose <b>Add to Home Screen</b>.</p>'
       +'<p>It opens full screen like an app, with no browser bar.</p>',
     buttons:[{label:'Got it',value:true,primary:true}],
-    onClose:function(){try{$('bIptv').focus()}catch(e){}}
+    onClose:function(){try{$('bYt').focus()}catch(e){}}
   });
 }
 $('bIOS').onclick=iosHelp;
@@ -923,7 +985,7 @@ $('bMovie').onclick=function(){go('movie')};
 if($('bYt'))$('bYt').onclick=function(){location.href='youtube.html'};
 function closeS(){LsoDialog.close()}
 window.stBack=function(){if(LsoDialog.active()){closeS();return true}return false};
-$('bIptv').focus();
+$('bYt').focus();
 /* Welcome card: shown once per browser, and always available from the Support
    button in the header. The QR is the owner's own donation code. */
 var WELCOME_KEY='so_welcome_v1';
@@ -939,7 +1001,7 @@ function welcome(){
     buttons:[{label:'Continue',value:true,primary:true}],
     onClose:function(){
       try{localStorage.setItem(WELCOME_KEY,'1')}catch(e){}
-      try{$('bIptv').focus()}catch(e){}
+      try{$('bYt').focus()}catch(e){}
     }
   });
 }
@@ -947,7 +1009,7 @@ $('bSupport').onclick=welcome;
 var seenWelcome=false;
 try{seenWelcome=localStorage.getItem(WELCOME_KEY)==='1'}catch(e){}
 if(!seenWelcome)setTimeout(welcome,400);
-var tiles=[$('bIptv'),$('bMovie'),$('bYt')].filter(Boolean);
+var tiles=[$('bYt'),$('bMovie'),$('bIptv')].filter(Boolean);
 document.addEventListener('keydown',function(e){
   var k=e.key,a=document.activeElement,i=tiles.indexOf(a);
   if(LsoDialog.active()){e.preventDefault();return}

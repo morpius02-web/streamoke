@@ -361,6 +361,150 @@ def yt_video(request: Request):
     return JSONResponse({"error": last_reason}, status_code=442, headers=CORS)
 
 
+# --- YouTube Oke remote link (phone-as-remote via QR / room code) ---
+# One screen plays the karaoke (usually a TV/phone fullscreen), another
+# phone scans the QR and acts as the remote: search + reserve songs into a
+# shared queue while playback continues. State lives in memory per room
+# (single region) with a 2-hour TTL; the player polls every 2s and executes
+# play/skip commands, while the remote only enqueues / presses Next.
+import random as _random
+import threading as _threading
+import uuid as _uuid
+
+_ROOMS = {}
+_ROOMS_LOCK = _threading.Lock()
+_ROOM_TTL = 2 * 3600
+_ROOM_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+
+
+def _room_new_code():
+    while True:
+        code = "".join(_random.choice(_ROOM_ALPHABET) for _ in range(6))
+        if code not in _ROOMS:
+            return code
+
+
+def _room_get(code, create=False):
+    code = (code or "").strip().upper()
+    if not code:
+        return None
+    now = time.time()
+    room = _ROOMS.get(code)
+    if room and now - room["ts"] > _ROOM_TTL:
+        del _ROOMS[code]
+        room = None
+    if room is None and create:
+        room = {"queue": [], "now": None, "rev": 0, "cmd": None, "ts": now}
+        _ROOMS[code] = room
+    if room is not None:
+        room["ts"] = now
+    return room
+
+
+def _room_state(code, room):
+    return {"code": code, "queue": room["queue"], "now": room["now"],
+            "rev": room["rev"], "cmd": room["cmd"]}
+
+
+@app.post("/ytlink/create")
+def ytlink_create():
+    with _ROOMS_LOCK:
+        code = _room_new_code()
+        _room_get(code, create=True)
+        return JSONResponse({"code": code}, headers=CORS)
+
+
+@app.get("/ytlink/{code}/state")
+def ytlink_state(code: str):
+    with _ROOMS_LOCK:
+        room = _room_get(code)
+        if room is None:
+            return JSONResponse({"error": "room not found or expired"}, status_code=404, headers=CORS)
+        return JSONResponse(_room_state(code.upper(), room), headers=CORS)
+
+
+@app.post("/ytlink/{code}/enqueue")
+async def ytlink_enqueue(code: str, request: Request):
+    try:
+        body = await request.json()
+    except Exception:
+        return JSONResponse({"error": "invalid json"}, status_code=400, headers=CORS)
+    if not body.get("id"):
+        return JSONResponse({"error": "missing id"}, status_code=400, headers=CORS)
+    item = {
+        "uid": _uuid.uuid4().hex[:10],
+        "id": str(body.get("id")),
+        "title": str(body.get("title") or "YouTube video")[:200],
+        "artist": str(body.get("artist") or "YouTube")[:120],
+        "art": str(body.get("art") or "")[:500],
+        "duration": str(body.get("duration") or "")[:30],
+    }
+    with _ROOMS_LOCK:
+        room = _room_get(code, create=True)
+        room["queue"].append(item)
+        if len(room["queue"]) > 60:
+            room["queue"] = room["queue"][-60:]
+        return JSONResponse({"ok": True, "uid": item["uid"], "queue_len": len(room["queue"])}, headers=CORS)
+
+
+@app.post("/ytlink/{code}/remove")
+async def ytlink_remove(code: str, request: Request):
+    try:
+        body = await request.json()
+    except Exception:
+        return JSONResponse({"error": "invalid json"}, status_code=400, headers=CORS)
+    uid = str(body.get("uid") or "")
+    with _ROOMS_LOCK:
+        room = _room_get(code)
+        if room is None:
+            return JSONResponse({"error": "room not found or expired"}, status_code=404, headers=CORS)
+        room["queue"] = [q for q in room["queue"] if q.get("uid") != uid]
+        return JSONResponse(_room_state(code.upper(), room), headers=CORS)
+
+
+@app.post("/ytlink/{code}/command")
+async def ytlink_command(code: str, request: Request):
+    """Remote/player commands. type=next: advance atomically (pop queue into
+    now + cmd play, or clear now + cmd stop). type=skip: cmd skip only."""
+    try:
+        body = await request.json()
+    except Exception:
+        body = {}
+    ctype = str(body.get("type") or "next")
+    with _ROOMS_LOCK:
+        room = _room_get(code, create=True)
+        if ctype == "next":
+            if room["queue"]:
+                room["now"] = room["queue"].pop(0)
+                room["rev"] += 1
+                room["cmd"] = {"type": "play", "item": room["now"], "rev": room["rev"]}
+            else:
+                room["now"] = None
+                room["rev"] += 1
+                room["cmd"] = {"type": "stop", "rev": room["rev"]}
+        elif ctype == "skip":
+            room["rev"] += 1
+            room["cmd"] = {"type": "skip", "rev": room["rev"]}
+        return JSONResponse(_room_state(code.upper(), room), headers=CORS)
+
+
+@app.post("/ytlink/{code}/done")
+async def ytlink_done(code: str, request: Request):
+    try:
+        body = await request.json()
+    except Exception:
+        body = {}
+    uid = str(body.get("uid") or "")
+    with _ROOMS_LOCK:
+        room = _room_get(code)
+        if room is None:
+            return JSONResponse({"error": "room not found or expired"}, status_code=404, headers=CORS)
+        if room["now"] and room["now"].get("uid") == uid:
+            room["now"] = None
+            room["rev"] += 1
+        return JSONResponse(_room_state(code.upper(), room), headers=CORS)
+
+
 # --- YouTube Music (catalogue-quality metadata: track, artist, album, duration) ---
 YTM_CTX = {"client": {"clientName": "WEB_REMIX", "clientVersion": "1.20250204.01.00",
                       "hl": "en", "gl": "PH"}}

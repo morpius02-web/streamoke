@@ -37,6 +37,7 @@ h1{font-family:'Sora',sans-serif;font-size:clamp(1.7rem,4.5vw,2.6rem);letter-spa
 .chips button:hover,.chips button:focus-visible,.chips button.on{background:#22d3ee26;color:#fff;border-color:var(--cyan)}
 .stage{display:none;margin-bottom:1.4rem}
 .stage.on{display:block}
+.stage.modalopen{display:block}
 .playerbox{position:relative;border-radius:1.1rem;overflow:hidden;border:1px solid var(--line);background:#000;aspect-ratio:16/9;box-shadow:0 24px 60px #00000099}
 .playerbox video,.playerbox iframe{position:absolute;inset:0;width:100%;height:100%;border:0;display:block}
 .nowplay{display:flex;align-items:center;gap:.8rem;flex-wrap:wrap;margin-top:.8rem}
@@ -89,6 +90,21 @@ h1{font-family:'Sora',sans-serif;font-size:clamp(1.7rem,4.5vw,2.6rem);letter-spa
 .rrow.cur{border-color:var(--cyan)}
 .rtoast{position:absolute;left:50%;bottom:3.6rem;transform:translateX(-50%) translateY(.5rem);background:#241637f2;border:1px solid #22d3ee66;border-radius:999px;padding:.5rem 1rem;font-size:.82rem;opacity:0;pointer-events:none;transition:.25s;max-width:92%;text-align:center}
 .rtoast.on{opacity:1;transform:translateX(-50%)}
+/* --- room / QR remote link --- */
+.roommodal{position:absolute;inset:0;z-index:9;display:none;place-items:center;background:#05030cc2}
+.roommodal.on{display:grid}
+.roomcard{background:var(--panel);border:1px solid var(--line);border-radius:1.1rem;padding:1.1rem;max-width:min(24rem,92%);text-align:center;box-shadow:0 24px 60px #000000b3}
+.roomcard h3{font-family:'Sora',sans-serif;margin:.1rem 0 .5rem;font-size:1.05rem}
+.roomcard p{color:var(--dim);font-size:.82rem;line-height:1.5;margin:.4rem 0}
+#qrbox{background:#fff;padding:.7rem;border-radius:.7rem;display:inline-block;line-height:0}
+.roomcode{font-family:'Sora',sans-serif;font-size:1.6rem;font-weight:800;letter-spacing:.35em;margin:.55rem 0 .15rem}
+.roomlink{width:100%;background:#ffffff0d;border:1px solid var(--line);border-radius:.6rem;color:var(--dim);padding:.5rem .7rem;font-size:.75rem;margin:.5rem 0}
+.roomcard .rowbtns{display:flex;gap:.5rem;justify-content:center;flex-wrap:wrap;margin-top:.6rem}
+body.remote-mode .stage{display:none!important}
+body.remote-mode #bRoomBtn{display:none}
+#roomBar{border:1px solid var(--line);background:#ffffff08;border-radius:1rem;padding:.8rem 1rem;margin-bottom:1.2rem}
+#roomBar b{font-size:.95rem}
+#roomBar small{color:var(--dim);display:block;margin-top:.15rem}
 :focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
 @media (max-width:640px){.nowplay b{max-width:70vw}}
 </style>
@@ -175,6 +191,7 @@ h1,h2{text-wrap:balance}
     <a class="back" href="index.html" aria-label="Back to Stream Oke home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.41 7.41 14 6l-6 6 6 6 1.41-1.41L10.83 12z"/></svg></a>
     <div class="brand">YOUTUBE <b>OKE</b><small>karaoke singalong</small></div>
     <span class="sp"></span>
+    <button class="pill" id="bRoomBtn" type="button" style="cursor:pointer;font:inherit">Connect remote</button>
     <a class="pill" href="index.html">Stream Oke home</a>
   </div>
 
@@ -205,6 +222,7 @@ h1,h2{text-wrap:balance}
           <button type="button" id="rSearchBtn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.5 14h-.79l-.28-.27A6.47 6.47 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.39 4.23-1.23l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5 5 7.01 7.01 5 9.5 5S14 7.01 14 9.5 11.99 14 9.5 14z"/></svg>Search</button>
           <button type="button" id="rQueueBtn">Queue <span id="rQN"></span></button>
           <button type="button" id="rNextBtn">Next</button>
+          <button type="button" id="rRoomBtn">Room</button>
           <span class="rsp"></span>
           <span class="rhint">REMOTE — search &amp; reserve</span>
         </div>
@@ -218,7 +236,30 @@ h1,h2{text-wrap:balance}
         <div class="rpanel" id="rQueuePanel"><div id="rQList"></div></div>
         <div class="rtoast" id="rToast"></div>
       </div>
+      <div class="roommodal" id="roomModal">
+        <div class="roomcard">
+          <h3>Remote control</h3>
+          <p>I-scan ang QR gamit ang phone camera para maging remote — makakapag-search at makakapag-reserve ng kanta habang tuloy ang fullscreen dito.</p>
+          <div id="qrbox"></div>
+          <div class="roomcode" id="roomCodeLbl">------</div>
+          <input class="roomlink" id="roomLink" type="text" readonly>
+          <div class="rowbtns">
+            <button class="pill" id="roomCopyBtn" type="button">Copy link</button>
+            <button class="pill" id="roomCloseBtn" type="button">Close</button>
+          </div>
+        </div>
+      </div>
     </div>
+
+    <section id="roomBar" style="display:none">
+      <b>Remote · Room <span id="roomCodeLbl2">------</span></b>
+      <small id="remoteNow">Walang tumutugtog pa.</small>
+      <div style="display:flex;gap:.5rem;margin-top:.6rem;flex-wrap:wrap">
+        <button class="pill" id="roomNextBtn" type="button">Next song</button>
+        <a class="pill" href="youtube.html">Player screen</a>
+      </div>
+      <small style="margin-top:.5rem">Mag-search sa ibaba at i-tap ang kanta para i-reserve nang sunod-sunod.</small>
+    </section>
     <div class="nowplay">
       <div class="t"><b id="npTitle">—</b><small id="npArtist">YouTube</small></div>
       <span class="sp"></span>
@@ -239,6 +280,7 @@ h1,h2{text-wrap:balance}
 </div>
 <div class="toast" id="toast"></div>
 
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <script>
 (function(){
   var $=function(i){return document.getElementById(i)};
@@ -301,9 +343,9 @@ h1,h2{text-wrap:balance}
   }
   $('qlist').addEventListener('click',function(e){
     var rm=e.target.closest&&e.target.closest('[data-rm]');
-    if(rm){e.stopPropagation();var i=+rm.getAttribute('data-rm');QUEUE.splice(i,1);if(i<cur)cur--;else if(i===cur)cur=-1;renderQueue();return}
+    if(rm){e.stopPropagation();var i=+rm.getAttribute('data-rm');var it=QUEUE[i];QUEUE.splice(i,1);if(i<cur)cur--;else if(i===cur)cur=-1;renderQueue();if(REMOTE&&it&&it.uid)roomPost('remove',{uid:it.uid}).then(function(){pollRoom()}).catch(function(){});return}
     var b=e.target.closest&&e.target.closest('[data-qi]');
-    if(b)playItem(QUEUE[+b.getAttribute('data-qi')]);
+    if(b&&!REMOTE)playItem(QUEUE[+b.getAttribute('data-qi')]);
   });
 
   function renderResults(list){
@@ -313,11 +355,13 @@ h1,h2{text-wrap:balance}
   }
   grid.addEventListener('click',function(e){
     var add=e.target.closest&&e.target.closest('[data-add]');
-    if(add){e.stopPropagation();var it=lastResults[+add.getAttribute('data-add')];if(it){QUEUE.push(it);renderQueue();toast('Added to queue')}return}
+    if(add){e.stopPropagation();var it=lastResults[+add.getAttribute('data-add')];if(it){if(REMOTE)enqueueRoom(it);else{QUEUE.push(it);renderQueue();toast('Added to queue')}}return}
     var c=e.target.closest&&e.target.closest('.card');
     if(!c)return;
     var it2=lastResults[+c.getAttribute('data-i')];
-    if(it2){if(QUEUE.indexOf(it2)<0)QUEUE.push(it2);playItem(it2)}
+    if(!it2)return;
+    if(REMOTE){enqueueRoom(it2);return}
+    if(QUEUE.indexOf(it2)<0)QUEUE.push(it2);playItem(it2);
   });
 
   var lastResults=[];
@@ -408,6 +452,100 @@ h1,h2{text-wrap:balance}
     if(b)playItem(QUEUE[+b.getAttribute('data-rqi')]);
   });
   renderRemoteQueue();
+
+  /* ---------- room link: player screen <-> phone remote (QR) ---------- */
+  var params=new URLSearchParams(location.search);
+  var ROOM=(params.get('room')||'').toUpperCase()||null;
+  var REMOTE=params.has('remote');
+  var roomTimer=null,seenRev=0,roomNowUid=null,roomBusy=false;
+  function roomApi(path,opts){return fetch(path,opts).then(function(r){return r.json()})}
+  function roomPost(action,body){return roomApi('/ytlink/'+encodeURIComponent(ROOM)+'/'+action,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body||{})})}
+  function enqueueRoom(it){
+    if(!ROOM)return;
+    roomPost('enqueue',{id:it.id,title:it.title,artist:it.artist,art:it.art,duration:it.duration}).then(function(){
+      toast('Na-reserve: '+(it.title||'YouTube video'));pollRoom();
+    }).catch(function(){toast('Hindi ma-reserve. Check connection.')});
+  }
+  function roomUrl(){return location.origin.replace(/\/+$/,'')+'/youtube.html?room='+ROOM+'&remote=1'}
+  function showRoomModal(){
+    $('roomCodeLbl').textContent=ROOM||'------';
+    var l=$('roomLink');l.value=ROOM?roomUrl():'';
+    var qb=$('qrbox');qb.innerHTML='';
+    if(ROOM&&window.QRCode){try{new QRCode(qb,{text:roomUrl(),width:220,height:220,colorDark:'#070510',colorLight:'#ffffff'})}catch(e){qb.textContent=roomUrl()}}
+    else if(ROOM)qb.textContent=roomUrl();
+    stage.classList.add('modalopen');
+    $('roomModal').classList.add('on');
+  }
+  function ensureRoom(){
+    if(ROOM)return Promise.resolve(ROOM);
+    return roomApi('/ytlink/create',{method:'POST'}).then(function(j){ROOM=(j.code||'').toUpperCase()||null;return ROOM});
+  }
+  function openRoom(){
+    ensureRoom().then(function(){
+      if(!ROOM){toast('Hindi makagawa ng room.');return}
+      startPolling();showRoomModal();
+      var b=$('bRoomBtn');if(b)b.textContent='Remote: '+ROOM;
+      rtoast('Room '+ROOM+' connected — scan the QR to open the remote');
+    }).catch(function(){toast('Hindi ma-contact ang server.')});
+  }
+  function stopRoom(){
+    if(roomTimer){clearInterval(roomTimer);roomTimer=null}
+    ROOM=null;roomNowUid=null;seenRev=0;
+    var b=$('bRoomBtn');if(b)b.textContent='Connect remote';
+  }
+  function startPolling(){
+    if(roomTimer||!ROOM)return;
+    roomTimer=setInterval(pollRoom,2000);pollRoom();
+  }
+  function pollRoom(){
+    if(!ROOM||roomBusy)return;roomBusy=true;
+    roomApi('/ytlink/'+encodeURIComponent(ROOM)+'/state').then(function(st){
+      roomBusy=false;
+      if(!st||st.error){
+        if(REMOTE)$('remoteNow').textContent='Nawala ang room — buksan ulit ang QR mula sa player screen.';
+        stopRoom();return;
+      }
+      if(REMOTE){
+        QUEUE=(st.queue||[]).slice();cur=-1;renderQueue();
+        $('remoteNow').textContent=st.now?('Now playing: '+(st.now.title||'')):'Walang tumutugtog pa — mag-reserve ng kanta.';
+        var lc=$('roomCodeLbl2');if(lc)lc.textContent=ROOM;
+      }
+      var cmd=st.cmd;
+      if(cmd&&cmd.rev>seenRev){
+        seenRev=cmd.rev;
+        if(!REMOTE){
+          if(cmd.type==='play'&&cmd.item){roomNowUid=cmd.item.uid;playItem(cmd.item)}
+          else if(cmd.type==='skip'){if(roomNowUid){var u=roomNowUid;roomNowUid=null;roomPost('done',{uid:u}).catch(function(){})}}
+          else if(cmd.type==='stop'){roomNowUid=null;dropEmbed();vid.pause();vid.removeAttribute('src');vid.load()}
+        }
+      }
+      if(!REMOTE&&!st.now&&st.queue&&st.queue.length&&!roomNowUid){
+        roomPost('command',{type:'next'}).catch(function(){});
+      }
+    }).catch(function(){roomBusy=false});
+  }
+  vid.addEventListener('ended',function(){
+    if(ROOM&&roomNowUid&&!REMOTE){var u=roomNowUid;roomNowUid=null;roomPost('done',{uid:u}).then(function(){pollRoom()}).catch(function(){})}
+  });
+  $('bRoomBtn').onclick=function(){if(ROOM&&!REMOTE){stopRoom();toast('Remote disconnected')}else openRoom()};
+  var rb=$('rRoomBtn');if(rb)rb.onclick=function(){openRoom()};
+  $('roomCloseBtn').onclick=function(){$('roomModal').classList.remove('on');if(!embedEl&&!vid.getAttribute('src'))stage.classList.remove('on','modalopen')};
+  $('roomCopyBtn').onclick=function(){
+    var l=$('roomLink');try{l.select();if(document.execCommand)document.execCommand('copy')}catch(e){}
+    if(navigator.clipboard)navigator.clipboard.writeText(l.value).catch(function(){});
+    toast('Link copied');
+  };
+  $('roomNextBtn').onclick=function(){if(ROOM)roomPost('command',{type:'next'}).then(function(){pollRoom()}).catch(function(){})};
+  if(REMOTE&&ROOM){
+    document.body.classList.add('remote-mode');
+    stage.classList.remove('on');
+    $('roomBar').style.display='';
+    $('roomCodeLbl2').textContent=ROOM;
+    startPolling();
+  }else if(ROOM){
+    startPolling();
+    var bb=$('bRoomBtn');if(bb)bb.textContent='Remote: '+ROOM;
+  }
 
   search('opm karaoke');
 })();

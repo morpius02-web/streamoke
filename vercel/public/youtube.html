@@ -89,6 +89,11 @@ h1{font-family:'Sora',sans-serif;font-size:clamp(1.7rem,4.5vw,2.6rem);letter-spa
 .rrow .reserve{margin-left:auto;flex:none;border:0;border-radius:999px;background:linear-gradient(135deg,#0891b2,var(--cyan));color:#04222b;font-weight:800;padding:.42rem .85rem;font-size:.78rem;cursor:pointer}
 .rrow.cur{border-color:var(--cyan)}
 .armed{border-color:#ff3355!important;background:#ff33551f!important}
+#bFs{font-size:1rem;font-weight:800;padding:.8rem 1.5rem;background:linear-gradient(135deg,#F2B33D,#F59E0B);color:#1A1206;border:0;display:inline-flex;align-items:center;gap:.55rem}
+#bFs svg{width:1.2rem;height:1.2rem;fill:currentColor}
+#bFs:hover,#bFs:focus-visible{filter:brightness(1.08)}
+#rFsBtn{background:linear-gradient(135deg,#F2B33D,#F59E0B);color:#1A1206;border-color:transparent}
+#rFsBtn svg{fill:currentColor}
 .songpop{position:fixed;inset:0;z-index:80;display:none;place-items:center;background:#05030cb8;padding:1rem}
 .songpop.on{display:grid}
 .songpop-card{background:var(--panel);border:1px solid var(--line);border-radius:1.1rem;padding:1.1rem 1.1rem 1rem;max-width:min(26rem,94vw);width:100%;text-align:center;box-shadow:0 24px 60px #000000b3}
@@ -239,6 +244,7 @@ h1,h2{text-wrap:balance}
           <button type="button" id="rQueueBtn">Queue <span id="rQN"></span></button>
           <button type="button" id="rNextBtn">Next</button>
           <button type="button" id="rRoomBtn">Room</button>
+          <button type="button" id="rFsBtn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 14H5v5h5v-2H7v-3zm-2-4h2V7h3V5H5v5zm12 7h-3v2h5v-5h-2v3zM14 5v2h3v3h2V5h-5z"/></svg>Full screen</button>
           <span class="rsp"></span>
           <span class="rhint">REMOTE — pick a song: Play or Reserve</span>
         </div>
@@ -281,8 +287,7 @@ h1,h2{text-wrap:balance}
     <div class="nowplay">
       <div class="t"><b id="npTitle">—</b><small id="npArtist">YouTube</small></div>
       <span class="sp"></span>
-      <button class="pill" id="bFs" type="button">Full screen</button>
-      <a class="pill" id="ytLink" href="#" target="_blank" rel="noopener">Open on YouTube</a>
+      <button class="pill" id="bFs" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 14H5v5h5v-2H7v-3zm-2-4h2V7h3V5H5v5zm12 7h-3v2h5v-5h-2v3zM14 5v2h3v3h2V5h-5z"/></svg>Full screen</button>
     </div>
   </section>
 
@@ -294,7 +299,7 @@ h1,h2{text-wrap:balance}
     <div id="qlist"></div>
   </section>
 
-  <p class="foot">Videos come from YouTube. Some videos do not allow embedding — if the screen is black or shows “video unavailable”, try “Open on YouTube” or pick another result. Stream Oke does not host any media files here.</p>
+  <p class="foot">Videos come from YouTube. Playback uses direct streams whenever available (no YouTube ads); if a video cannot be provided that way, the embedded player is used as a fallback. Stream Oke does not host any media files here.</p>
 </div>
 <div class="songpop" id="songPop" role="dialog" aria-modal="true" aria-labelledby="songPopTitle">
   <div class="songpop-card">
@@ -333,14 +338,42 @@ h1,h2{text-wrap:balance}
   function dropEmbed(){if(embedEl){embedEl.remove();embedEl=null}vid.style.display=''}
 
   function useEmbed(id){
+    stopDash();
     dropEmbed();
     vid.style.display='none';vid.removeAttribute('src');vid.load();
     embedEl=document.createElement('iframe');
-    embedEl.src='https://www.youtube-nocookie.com/embed/'+encodeURIComponent(id)+'?autoplay=1&rel=0&playsinline=1';
+    /* fs=0 hides the embed's own fullscreen button (it does not work inside
+       our fullscreen remote); our Full screen buttons own that job. */
+    embedEl.src='https://www.youtube-nocookie.com/embed/'+encodeURIComponent(id)+'?autoplay=1&rel=0&playsinline=1&fs=0&iv_load_policy=3';
     embedEl.title='YouTube karaoke video';
     embedEl.allow='accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen';
     embedEl.allowFullscreen=true;
+    embedEl.setAttribute('allowfullscreen','');
+    embedEl.setAttribute('webkitallowfullscreen','');
     box.appendChild(embedEl);
+  }
+
+  var dashP=null;
+  function stopDash(){if(dashP){try{dashP.reset()}catch(e){}dashP=null}}
+  function useDash(id){
+    function go(){
+      if(!window.dashjs)return false;
+      try{
+        stopDash();dropEmbed();
+        vid.style.display='';
+        dashP=dashjs.MediaPlayer().create();
+        /* Segments go through our same-origin /proxy: the manifest's BaseURL
+           points there, because googlevideo blocks cross-origin XHR (CORS). */
+        dashP.on('error',function(){useEmbed(id)});
+        dashP.initialize(vid,'/yt/dash?id='+encodeURIComponent(id),true);
+        return true;
+      }catch(e){return false}
+    }
+    if(window.dashjs){if(!go())useEmbed(id);return}
+    var sc=document.createElement('script');sc.src='/dash.all.min.js';
+    sc.onload=function(){if(!go())useEmbed(id)};
+    sc.onerror=function(){useEmbed(id)};
+    document.head.appendChild(sc);
   }
 
   function playItem(it){
@@ -349,20 +382,20 @@ h1,h2{text-wrap:balance}
     stage.classList.add('on');stage.scrollIntoView({behavior:'smooth',block:'start'});
     $('npTitle').textContent=it.title||'YouTube video';
     $('npArtist').textContent=(it.artist||'YouTube')+(it.reserver?(' · reserved by '+it.reserver):'');
-    $('ytLink').href='https://www.youtube.com/watch?v='+encodeURIComponent(it.id);
     renderQueue();
+    /* Ad-free order: muxed stream -> DASH direct stream -> embed fallback. */
     fetch('/yt/video?id='+encodeURIComponent(it.id)).then(function(r){
       return r.json().catch(function(){return{}}).then(function(j){return{ok:r.ok,j:j}});
     }).then(function(x){
       if(x.ok&&x.j&&x.j.url){
-        dropEmbed();
+        stopDash();dropEmbed();
         vid.src=x.j.url;vid.type=x.j.type||'video/mp4';
         vid.load();
-        var p=vid.play();if(p&&p.catch)p.catch(function(){useEmbed(it.id)});
+        var p=vid.play();if(p&&p.catch)p.catch(function(){useDash(it.id)});
       }else{
-        useEmbed(it.id);
+        useDash(it.id);
       }
-    }).catch(function(){useEmbed(it.id)});
+    }).catch(function(){useDash(it.id)});
   }
 
   vid.addEventListener('error',function(){
@@ -437,14 +470,16 @@ h1,h2{text-wrap:balance}
     $('q').value=b.getAttribute('data-q');
     search(b.getAttribute('data-q'));
   });
-  $('bFs').onclick=function(){
+  function toggleFs(){
     var el=box;
     try{
       if(document.fullscreenElement)document.exitFullscreen();
       else if(el.requestFullscreen)el.requestFullscreen();
       else if(vid.requestFullscreen)vid.requestFullscreen();
     }catch(e){}
-  };
+  }
+  $('bFs').onclick=toggleFs;
+  var rfsBtn=$('rFsBtn');if(rfsBtn)rfsBtn.onclick=toggleFs;
 
   /* ---------- fullscreen remote (search & reserve without exiting FS) ---------- */
   var rToastT=null;

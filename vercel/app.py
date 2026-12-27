@@ -3,6 +3,7 @@ import base64
 import gzip
 import hashlib
 import hmac
+import http.cookiejar
 import json
 import os
 import queue
@@ -160,6 +161,76 @@ def yt_post(path, payload, ua=None):
         method="POST",
     )
     with urllib.request.urlopen(req, timeout=30) as r:
+        return json.loads(r.read().decode("utf-8", "replace"))
+
+
+# DASH needs googlevideo URLs that answer every byte range: the ANDROID/IOS
+# clients' URLs start returning 403 after roughly 1 MB of ranges (and carry the
+# `n` throttle parameter), which is why dash.js could not finish a single song
+# with them. VISIONOS and IOS_PRODUCER hand out URLs without `n` that serve
+# the whole file; VISIONOS covers most videos, IOS_PRODUCER also covers the
+# made-for-kids videos VISIONOS refuses.
+YT_VISIONOS_UA = ("Mozilla/5.0 (Macintosh; Intel Mac OS X 15_7_3) AppleWebKit/605.1.15 "
+                  "(KHTML, like Gecko) Version/26.0 Safari/605.1.15")
+YT_PRODUCER_UA = ("com.google.ios.youtubeproducer/0.147.945 (iPhone16,2; U; CPU iOS 18_3_2 "
+                  "like Mac OS X;)")
+YT_WEB_UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+             "(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36")
+YT_DASH_CLIENTS = [
+    ({"client": {"clientName": "VISIONOS", "clientVersion": "1.02",
+                 "deviceMake": "Apple", "deviceModel": "RealityDevice17,1",
+                 "userAgent": YT_VISIONOS_UA, "osName": "visionOS",
+                 "osVersion": "26.5.23O471", "hl": "en",
+                 "timeZone": "UTC", "utcOffsetMinutes": 0}},
+     {"User-Agent": YT_VISIONOS_UA, "X-YouTube-Client-Name": "101",
+      "X-YouTube-Client-Version": "1.02"}),
+    ({"client": {"clientName": "IOS_PRODUCER", "clientVersion": "0.147.945",
+                 "deviceMake": "Apple", "deviceModel": "iPhone16,2",
+                 "userAgent": YT_PRODUCER_UA, "osName": "iPhone",
+                 "osVersion": "18.3.2.22D82", "hl": "en"}},
+     {"User-Agent": YT_PRODUCER_UA, "X-YouTube-Client-Name": "92",
+      "X-YouTube-Client-Version": "0.147.945"}),
+]
+
+
+def yt_dash_player(vid, ctx, client_headers):
+    """Player response from a client that yields streamable googlevideo URLs.
+
+    YouTube only answers these clients when the call looks like the real app:
+    a watch-page visit first (which sets the consent cookies and yields a
+    visitor id), then the player request carrying the client identity headers.
+    Without them it answers "Sign in to confirm you're not a bot".
+    """
+    jar = http.cookiejar.CookieJar()
+    handlers = [urllib.request.HTTPCookieProcessor(jar)]
+    if YT_PROXY:
+        handlers.append(urllib.request.ProxyHandler({"http": YT_PROXY, "https": YT_PROXY}))
+    opener = urllib.request.build_opener(*handlers)
+    html = ""
+    try:
+        page = urllib.request.Request(
+            YT_ORIGIN + "/watch?v=" + vid + "&bpctr=9999999999&has_verified=1",
+            headers={"User-Agent": YT_WEB_UA, "Accept-Language": "en-us,en;q=0.5",
+                     "Cookie": "PREF=hl=en&tz=UTC; SOCS=CAI"})
+        with opener.open(page, timeout=20) as r:
+            html = r.read().decode("utf-8", "replace")
+    except Exception:
+        pass
+    m = re.search(r'"VISITOR_DATA":"([^"]+)"', html)
+    payload = {"context": ctx, "videoId": vid,
+               "playbackContext": {"contentPlaybackContext": {
+                   "html5Preference": "HTML5_PREF_WANTS"}},
+               "contentCheckOk": True, "racyCheckOk": True}
+    headers = dict(client_headers)
+    headers.update({"Content-Type": "application/json",
+                    "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+                    "Accept-Language": "en-us,en;q=0.5", "Origin": YT_ORIGIN})
+    if m:
+        headers["X-Goog-Visitor-Id"] = m.group(1)
+    req = urllib.request.Request(YT_ORIGIN + "/youtubei/v1/player?prettyPrint=false",
+                                 data=json.dumps(payload).encode("utf-8"),
+                                 headers=headers, method="POST")
+    with opener.open(req, timeout=30) as r:
         return json.loads(r.read().decode("utf-8", "replace"))
 
 
@@ -357,6 +428,108 @@ def yt_video(request: Request):
             "artist": vd.get("author", "") or "YouTube",
             "art": (vd.get("thumbnail", {}).get("thumbnails") or [{}])[-1].get("url", ""),
         }, headers=CORS)
+
+    return JSONResponse({"error": last_reason}, status_code=442, headers=CORS)
+
+
+_YT_DASH_CACHE = {}
+_YT_DASH_TTL = 240
+
+
+@app.get("/yt/dash")
+def yt_dash(request: Request):
+    """Ad-free DASH manifest (best video + best audio adaptive formats) for
+    the YouTube Oke karaoke player. Direct googlevideo streams carry no ads,
+    unlike the YouTube embed fallback. Returns a static single-period MPD;
+    dash.js plays it from the page."""
+    vid = request.query_params.get("id", "")
+    if not vid:
+        return JSONResponse({"error": "missing id"}, status_code=400, headers=CORS)
+
+    def esc(s):
+        return (str(s).replace("&", "&amp;").replace("<", "&lt;")
+                .replace(">", "&gt;").replace('"', "&quot;"))
+
+    def rep(f, rid):
+        mt = str(f.get("mimeType") or "")
+        m = re.search(r'codecs="([^"]+)"', mt)
+        codecs = m.group(1) if m else ""
+        ir = f.get("indexRange") or {}
+        init = f.get("initRange") or {}
+        attrs = f'id="{rid}" bandwidth="{int(f.get("bitrate") or 0)}" codecs="{esc(codecs)}"'
+        if f.get("width"):
+            attrs += f' width="{int(f["width"])}"'
+        if f.get("height"):
+            attrs += f' height="{int(f["height"])}"'
+        if f.get("fps"):
+            attrs += f' frameRate="{int(f["fps"])}"'
+        # Segments are fetched same-origin through /proxy: googlevideo blocks
+        # cross-origin XHR (CORS), and this dash.js build has no working
+        # request interceptor. /proxy forwards Range and answers CORS.
+        proxied = "/proxy?u=" + urllib.parse.quote(f["url"], safe="")
+        return (f"<Representation {attrs}>"
+                f"<BaseURL>{esc(proxied)}</BaseURL>"
+                f'<SegmentBase indexRange="{int(ir.get("start") or 0)}-{int(ir.get("end") or 0)}">'
+                f'<Initialization range="{int(init.get("start") or 0)}-{int(init.get("end") or 0)}"/>'
+                f"</SegmentBase></Representation>")
+
+    hit = _YT_DASH_CACHE.get(vid)
+    if hit and hit[0] > time.time():
+        return Response(content=hit[1], media_type="application/dash+xml", headers=CORS)
+
+    sources = [lambda c=ctx, h=hdrs: yt_dash_player(vid, c, h) for ctx, hdrs in YT_DASH_CLIENTS]
+    # Only the clients above give URLs that survive a whole song; the older
+    # YT_PLAYERS ones break after ~1 MB, so when both refuse we let the page
+    # fall back to the embed instead of starting a stream that dies midway.
+
+    last_reason = "no dash stream"
+    for source in sources:
+        try:
+            d = source()
+        except Exception as e:
+            last_reason = str(e)
+            continue
+        status = d.get("playabilityStatus", {})
+        if status.get("status") != "OK":
+            last_reason = status.get("reason", "unplayable")
+            continue
+        sd = d.get("streamingData") or {}
+        fmts = sd.get("adaptiveFormats") or []
+        vids = [f for f in fmts if f.get("url") and str(f.get("mimeType", "")).startswith("video/")]
+        auds = [f for f in fmts if f.get("url") and str(f.get("mimeType", "")).startswith("audio/")]
+        if not vids or not auds:
+            last_reason = "no dash stream"
+            continue
+        # H.264 in MP4 first (plays everywhere), capped at 1080p.
+        hd = [f for f in vids if int(f.get("height") or 0) <= 1080]
+        vids = sorted(hd or vids, key=lambda f: (
+            1 if str(f.get("mimeType", "")).startswith("video/mp4") else 0,
+            1 if "avc1" in str(f.get("mimeType", "")) else 0,
+            int(f.get("height") or 0), int(f.get("bitrate") or 0)), reverse=True)
+        # MP4/AAC audio for DASH: SegmentBase+sidx handling is far more
+        # reliable than WebM/Opus in dash.js (WebM has no sidx to enumerate).
+        auds.sort(key=lambda f: (1 if str(f.get("mimeType", "")).startswith("audio/mp4") else 0,
+                                 2 if "opus" in str(f.get("mimeType", "")) else 1,
+                                 int(f.get("bitrate") or f.get("averageBitrate") or 0)), reverse=True)
+        v, a = vids[0], auds[0]
+        dur = int((d.get("videoDetails") or {}).get("lengthSeconds") or 0)
+        avail = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+        vmt = str(v.get("mimeType") or "video/mp4").split(";")[0]
+        amt = str(a.get("mimeType") or "audio/mp4").split(";")[0]
+        mpd = ('<?xml version="1.0" encoding="UTF-8"?>'
+               f'<MPD xmlns="urn:mpeg:dash:schema:mpd:2011" mediaTypes="audio,video" minBufferTime="PT1.5S" type="static" '
+               f'mediaPresentationDuration="PT{dur}S" '
+               f'availabilityStartTime="{avail}" profiles="urn:mpeg:dash:profile:isoff-live:2011">'
+               f'<Period id="0" start="PT0S" duration="PT{dur}S">'
+               f'<AdaptationSet id="0" mimeType="{esc(vmt)}">{rep(v, "v1")}</AdaptationSet>'
+               f'<AdaptationSet id="1" mimeType="{esc(amt)}">{rep(a, "a1")}</AdaptationSet>'
+               '</Period></MPD>')
+        if len(_YT_DASH_CACHE) > 64:
+            now = time.time()
+            for k in [k for k, val in _YT_DASH_CACHE.items() if val[0] <= now]:
+                _YT_DASH_CACHE.pop(k, None)
+        _YT_DASH_CACHE[vid] = (time.time() + _YT_DASH_TTL, mpd)
+        return Response(content=mpd, media_type="application/dash+xml", headers=CORS)
 
     return JSONResponse({"error": last_reason}, status_code=442, headers=CORS)
 

@@ -534,6 +534,50 @@ def yt_dash(request: Request):
     return JSONResponse({"error": last_reason}, status_code=442, headers=CORS)
 
 
+@app.get("/yt/dbg")
+def yt_dbg(request: Request):
+    """Per-client diagnostics for the YouTube relay (temporary)."""
+    vid = request.query_params.get("id", "")
+    out = {"vid": vid, "watch": {}, "clients": []}
+    try:
+        req = urllib.request.Request(
+            YT_ORIGIN + "/watch?v=" + vid,
+            headers={"User-Agent": YT_WEB_UA, "Accept-Language": "en-us,en;q=0.5",
+                     "Cookie": "PREF=hl=en&tz=UTC; SOCS=CAI"})
+        with urllib.request.urlopen(req, timeout=20) as r:
+            html = r.read().decode("utf-8", "replace")
+            out["watch"] = {"status": r.status, "len": len(html),
+                            "visitor": bool(re.search(r'"VISITOR_DATA":"([^"]+)"', html)),
+                            "final": r.geturl()[:120]}
+    except Exception as e:
+        out["watch"] = {"err": "%s: %s" % (type(e).__name__, str(e)[:120])}
+    for ctx, hdrs in YT_DASH_CLIENTS:
+        name = ctx["client"]["clientName"]
+        try:
+            d = yt_dash_player(vid, ctx, hdrs)
+            ps = d.get("playabilityStatus", {})
+            sd = d.get("streamingData") or {}
+            out["clients"].append({"name": name, "status": ps.get("status"),
+                                   "reason": str(ps.get("reason"))[:90],
+                                   "adaptive": len(sd.get("adaptiveFormats") or []),
+                                   "formats": len(sd.get("formats") or [])})
+        except Exception as e:
+            out["clients"].append({"name": name, "err": "%s: %s" % (type(e).__name__, str(e)[:100])})
+    for ctx, ua in YT_PLAYERS:
+        name = ctx["client"]["clientName"]
+        try:
+            d = yt_post("player", {"context": ctx, "videoId": vid}, ua)
+            ps = d.get("playabilityStatus", {})
+            sd = d.get("streamingData") or {}
+            out["clients"].append({"name": name, "status": ps.get("status"),
+                                   "reason": str(ps.get("reason"))[:90],
+                                   "adaptive": len(sd.get("adaptiveFormats") or []),
+                                   "formats": len(sd.get("formats") or [])})
+        except Exception as e:
+            out["clients"].append({"name": name, "err": "%s: %s" % (type(e).__name__, str(e)[:100])})
+    return JSONResponse(out, headers=CORS)
+
+
 # --- YouTube Oke remote link (phone-as-remote via QR / room code) ---
 # One screen plays the karaoke (usually a TV/phone fullscreen), another
 # phone scans the QR and acts as the remote: search + reserve songs into a

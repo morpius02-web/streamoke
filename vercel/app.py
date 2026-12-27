@@ -152,15 +152,15 @@ def relay_blocked(ctype, is_download=False):
 
 def yt_post(path, payload, ua=None):
     body = json.dumps(payload).encode("utf-8")
-    req = urllib.request.Request(
-        "https://www.youtube.com/youtubei/v1/" + path + "?prettyPrint=false",
-        data=body,
-        headers={"Content-Type": "text/plain;charset=UTF-8",
-                 "User-Agent": ua or YT_UA,
-                 "Origin": "https://www.youtube.com"},
-        method="POST",
-    )
-    with urllib.request.urlopen(req, timeout=30) as r:
+    url = "https://www.youtube.com/youtubei/v1/" + path + "?prettyPrint=false"
+    headers = {"Content-Type": "text/plain;charset=UTF-8",
+               "User-Agent": ua or YT_UA,
+               "Origin": "https://www.youtube.com"}
+    # YT_COOKIE (when set) authenticates the call: a signed-in identity is not
+    # stopped by the "confirm you're not a bot" gate that datacenter IPs hit.
+    headers.update(_yt_auth_headers(url))
+    req = urllib.request.Request(url, data=body, headers=headers, method="POST")
+    with _yt_opener()(req, timeout=30) as r:
         return json.loads(r.read().decode("utf-8", "replace"))
 
 
@@ -208,10 +208,13 @@ def yt_dash_player(vid, ctx, client_headers):
     opener = urllib.request.build_opener(*handlers)
     html = ""
     try:
+        cookie = "PREF=hl=en&tz=UTC; SOCS=CAI"
+        if YT_COOKIE:
+            cookie += "; " + YT_COOKIE
         page = urllib.request.Request(
             YT_ORIGIN + "/watch?v=" + vid + "&bpctr=9999999999&has_verified=1",
             headers={"User-Agent": YT_WEB_UA, "Accept-Language": "en-us,en;q=0.5",
-                     "Cookie": "PREF=hl=en&tz=UTC; SOCS=CAI"})
+                     "Cookie": cookie})
         with opener.open(page, timeout=20) as r:
             html = r.read().decode("utf-8", "replace")
     except Exception:
@@ -225,6 +228,7 @@ def yt_dash_player(vid, ctx, client_headers):
     headers.update({"Content-Type": "application/json",
                     "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
                     "Accept-Language": "en-us,en;q=0.5", "Origin": YT_ORIGIN})
+    headers.update(_yt_auth_headers(YT_ORIGIN + "/youtubei/v1/player"))
     if m:
         headers["X-Goog-Visitor-Id"] = m.group(1)
     req = urllib.request.Request(YT_ORIGIN + "/youtubei/v1/player?prettyPrint=false",
@@ -532,50 +536,6 @@ def yt_dash(request: Request):
         return Response(content=mpd, media_type="application/dash+xml", headers=CORS)
 
     return JSONResponse({"error": last_reason}, status_code=442, headers=CORS)
-
-
-@app.get("/yt/dbg")
-def yt_dbg(request: Request):
-    """Per-client diagnostics for the YouTube relay (temporary)."""
-    vid = request.query_params.get("id", "")
-    out = {"vid": vid, "watch": {}, "clients": []}
-    try:
-        req = urllib.request.Request(
-            YT_ORIGIN + "/watch?v=" + vid,
-            headers={"User-Agent": YT_WEB_UA, "Accept-Language": "en-us,en;q=0.5",
-                     "Cookie": "PREF=hl=en&tz=UTC; SOCS=CAI"})
-        with urllib.request.urlopen(req, timeout=20) as r:
-            html = r.read().decode("utf-8", "replace")
-            out["watch"] = {"status": r.status, "len": len(html),
-                            "visitor": bool(re.search(r'"VISITOR_DATA":"([^"]+)"', html)),
-                            "final": r.geturl()[:120]}
-    except Exception as e:
-        out["watch"] = {"err": "%s: %s" % (type(e).__name__, str(e)[:120])}
-    for ctx, hdrs in YT_DASH_CLIENTS:
-        name = ctx["client"]["clientName"]
-        try:
-            d = yt_dash_player(vid, ctx, hdrs)
-            ps = d.get("playabilityStatus", {})
-            sd = d.get("streamingData") or {}
-            out["clients"].append({"name": name, "status": ps.get("status"),
-                                   "reason": str(ps.get("reason"))[:90],
-                                   "adaptive": len(sd.get("adaptiveFormats") or []),
-                                   "formats": len(sd.get("formats") or [])})
-        except Exception as e:
-            out["clients"].append({"name": name, "err": "%s: %s" % (type(e).__name__, str(e)[:100])})
-    for ctx, ua in YT_PLAYERS:
-        name = ctx["client"]["clientName"]
-        try:
-            d = yt_post("player", {"context": ctx, "videoId": vid}, ua)
-            ps = d.get("playabilityStatus", {})
-            sd = d.get("streamingData") or {}
-            out["clients"].append({"name": name, "status": ps.get("status"),
-                                   "reason": str(ps.get("reason"))[:90],
-                                   "adaptive": len(sd.get("adaptiveFormats") or []),
-                                   "formats": len(sd.get("formats") or [])})
-        except Exception as e:
-            out["clients"].append({"name": name, "err": "%s: %s" % (type(e).__name__, str(e)[:100])})
-    return JSONResponse(out, headers=CORS)
 
 
 # --- YouTube Oke remote link (phone-as-remote via QR / room code) ---

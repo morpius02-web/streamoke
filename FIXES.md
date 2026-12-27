@@ -99,3 +99,59 @@ commit either to git). Because the signature changed, existing users must
 uninstall 1.0.8 before installing 1.0.9; this is stated in the release
 notes, the download page, and the in-app update notes. Future updates must
 be signed with `streamoke-new.jks` to install over 1.0.9.
+
+---
+
+# YouTube Oke — ad-free playback + fullscreen controls (Dec 2026)
+
+## What the user asked
+- The embed's own fullscreen icon did nothing; remove it. Make the "Full screen"
+  button bigger and give it an icon. Remove "Open on YouTube".
+- Make sure songs in YouTube Oke play without YouTube ads.
+
+## Playback chain (vercel/public/youtube.html)
+`/yt/video` (muxed MP4, no ads) -> `/yt/dash` (DASH via dash.js, no ads) -> YouTube
+embed (last resort, shows ads). The embed gets `fs=0&iv_load_policy=3` so its
+broken fullscreen button and annotations are hidden; our own Full screen buttons
+(`#bFs` under the player, `#rFsBtn` inside the remote bar that stays visible in
+fullscreen) toggle `#playerbox` fullscreen.
+
+## /yt/dash (vercel/app.py)
+- Builds a static single-period MPD from `adaptiveFormats`: H.264/MP4 video
+  (<=1080p) + AAC/MP4 audio, `SegmentBase` with `indexRange`/`initRange`, and
+  `BaseURL=/proxy?u=<googlevideo url>` so segments are fetched same-origin
+  (`/proxy` forwards `Range` and answers CORS). `mediaPresentationDuration` is
+  set, otherwise the native controls show a bogus duration.
+- Stream URLs come from the **VISIONOS** and **IOS_PRODUCER** clients
+  (`yt_dash_player`, yt-dlp-style: watch page first for cookies + visitor id,
+  then the player POST with client identity headers). ANDROID/IOS URLs carry
+  the `n` throttle and start returning 403 after ~1MB of range requests, which
+  is why dash.js could not finish a song with them. VISIONOS covers most
+  videos; IOS_PRODUCER covers the made-for-kids videos VISIONOS refuses.
+- Short per-video MPD cache (240 s) on the warm instance.
+
+## Known limitation: Vercel's IP is bot-gated
+From Vercel (sin1) YouTube answers `LOGIN_REQUIRED / "Sign in to confirm you're
+not a bot"` to **every** client (VISIONOS, IOS_PRODUCER, ANDROID, IOS, MWEB) for
+almost all karaoke videos — verified with `/yt/dbg` (watch page loads fine and
+returns a visitor id, so it is the IP, not the request shape). In that case
+`/yt/dash` returns 442 and the page falls back to the embed (with ads).
+Locally the same code plays 1080p ad-free.
+
+To make the live site ad-free the server needs a trusted identity (see the
+YT_PROXY / YT_COOKIE note at the top of vercel/app.py):
+- `YT_COOKIE` — cookie string from a signed-in youtube.com browser session;
+  `yt_post` and `yt_dash_player` now send it with SAPISIDHASH auth.
+- `YT_PROXY` — residential proxy; honoured by `yt_post` (`_yt_opener`) and
+  `yt_dash_player`.
+Set either in Vercel -> Project -> Settings -> Environment Variables, then
+redeploy. Check with `GET /yt/dash?id=<videoId>` (200 = MPD, 442 = still gated).
+
+## Verified locally (uvicorn on :8791, headless Chrome via Playwright)
+- Huling El Bimbo / Pusong Ligaw / Magic Star MS805 (VISIONOS) and a
+  made-for-kids video (IOS_PRODUCER): 1080p/720p playback advancing, all
+  `/proxy` segment responses 206, no embed fallback, correct duration.
+- Switching songs, remote search -> Play now popup -> playback: all DASH.
+- `#bFs` enters fullscreen on `#playerbox` (1280x900); `#rFsBtn` visible in
+  fullscreen and exits it; works from normal view too. `#ytLink` gone.
+- Forced DASH failure -> embed iframe with `fs=0`.

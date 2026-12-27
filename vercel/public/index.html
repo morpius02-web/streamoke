@@ -865,15 +865,25 @@ body{background:#0B0B11}
 .so-btn:hover{border-color:var(--gold)}
 .so-legal a{color:var(--dim)}
 .so-legal a:hover,.so-legal a:focus{color:var(--gold);border-color:var(--gold)}
-.so-rail{grid-template-columns:1fr 1fr;grid-template-rows:1.12fr 1fr}
-#bYt{grid-column:1/-1}
-#bMovie,#bIptv{grid-column:auto}
+.so-rail{grid-template-columns:1.12fr 1fr;grid-template-rows:1fr 1fr}
+#bYt{grid-column:auto;grid-row:1/-1}
 .so-card{border-radius:1.25rem;border:1px solid #FFFFFF1F;box-shadow:0 18px 40px #00000080}
 .so-card .tag{background:#0B0B11D9;border-color:#FFFFFF1F}
 .so-card .meta b{letter-spacing:-.02em}
 .so-card .meta small{color:#D8D4C8}
 .so-card:hover,.so-card:focus{border-color:#F2B33D99;box-shadow:0 24px 50px #00000090}
 .so-card:focus-visible{box-shadow:0 0 0 3px #0B0B11,0 0 0 6px #F2B33D,0 24px 50px #00000090}
+/* Distinct tile silhouettes: karaoke feature / cinema split panel / leaf-corner live banner */
+.so-card{border-radius:1.4rem}
+#bYt{border-radius:2rem 4.5rem 2rem 2rem}
+#bMovie{border-radius:1rem}
+#bIptv{border-radius:.7rem 2.4rem .7rem 2.4rem}
+#bMovie .art img{object-position:72% 50%}
+#bMovie .meta{left:0;top:0;bottom:0;width:47%;max-width:19rem;background:linear-gradient(90deg,#160B26F5 0%,#160B26D9 62%,transparent 100%);padding:1.1rem 2.2rem 1.1rem 1.15rem;justify-content:flex-end}
+#bMovie .meta small{color:#E9D5FF}
+.chips{display:flex;gap:.4rem;flex-wrap:wrap;margin-top:.45rem}
+.chips span{border:1px solid #FFFFFF30;background:#0B0B11B8;border-radius:999px;padding:.22rem .6rem;font-size:.68rem;font-weight:700;color:#E0F2FE;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+@media (orientation:portrait),(max-width:760px){#bMovie .meta{width:62%}}
 .so-card .tag{letter-spacing:.14em;font-weight:800;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
 .so-card .meta{text-shadow:0 2px 14px #000000D9}
 .so-card .go{opacity:.82;transform:none;background:#0B0B11B8;border-color:#FFFFFF33;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
@@ -887,15 +897,19 @@ body{background:#0B0B11}
 #bIptv .tag i{animation:soLivePulse 1.8s ease-in-out infinite}
 @keyframes soLivePulse{0%,100%{transform:scale(1);opacity:1}50%{transform:scale(1.45);opacity:.55}}
 @media (orientation:portrait),(max-width:760px){
-  .so-rail{grid-template-columns:1fr;grid-template-rows:1.15fr 1fr .85fr}
-  #bYt{grid-column:auto}
+  .so-rail{grid-template-columns:1fr;grid-template-rows:1.25fr 1fr 1fr}
+  #bYt{grid-column:auto;grid-row:auto}
 }
 @media (orientation:landscape){
-  .so-rail{grid-template-columns:1fr;grid-template-rows:1.15fr 1fr .85fr}
-  #bYt{grid-column:auto}
+  .so-rail{grid-template-columns:1fr;grid-template-rows:1.25fr 1fr 1fr}
+  #bYt{grid-column:auto;grid-row:auto}
   .so-stage{grid-template-columns:34% 66%}
   .so-hero{min-width:0}
   .so-hero h1{font-size:clamp(1.4rem,3.4vw,2.1rem)}
+}
+@media (min-width:1100px){
+  .so-rail{grid-template-columns:1.12fr 1fr;grid-template-rows:1fr 1fr}
+  #bYt{grid-column:auto;grid-row:1/-1}
 }
 </style>
 </head><body>
@@ -953,7 +967,7 @@ body{background:#0B0B11}
       <span class="wash"></span>
       <span class="tag"><i></i>Live now</span>
       <span class="go"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
-      <span class="meta"><b>IPTV Oke</b><small>GMA, A2Z, Cinemo &amp; more live channels</small></span>
+      <span class="meta"><b>IPTV Oke</b><span class="chips"><span>GMA</span><span>A2Z</span><span>Cinemo</span><span>Live TV</span></span></span>
     </button>
   </main>
 </div>

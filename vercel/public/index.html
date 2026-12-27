@@ -174,7 +174,7 @@ svg{display:block;fill:currentColor}
 .so-btn.primary{border-color:transparent;background:linear-gradient(135deg,#3b82f6,#8b5cf6)}
 .so-btn.primary small{color:#e8e4ff}
 .so-btn.primary:hover,.so-btn.primary:focus{background:linear-gradient(135deg,#48d6e8,#a78bfa)}
-body.so-platform-android .so-btn-ios,body.so-platform-ios .so-btn-android{display:none}
+body.so-platform-android .so-install{display:none}
 @media (orientation:portrait),(max-width:760px){
   .so-install{margin-top:.55rem;gap:.45rem}
   .so-btn{min-height:2.5rem;padding:.5rem .75rem}
@@ -851,8 +851,6 @@ body{background:#0B0B11}
 .so-hero h1{letter-spacing:-.035em;text-wrap:balance}
 .so-hero h1 .l2{color:#A8A4B8;font-weight:650}
 .so-hero .so-lede{color:var(--dim);max-width:38ch}
-.so-btn.android.primary{background:var(--gold);border-color:transparent;color:#1A1206}
-.so-btn.android.primary small{color:#1A1206B3}
 .so-btn.ios{background:#FFFFFF08;border-color:#FFFFFF30;color:var(--ink)}
 .so-btn:hover{border-color:var(--gold)}
 .so-legal a{color:var(--dim)}
@@ -918,16 +916,12 @@ body{background:#0B0B11}
     <h1>Pinoy entertainment,<br><span class="l2">one screen.</span></h1>
     <p class="so-lede">Live channels, plus new Philippine movies and series. Free to use, no sign-in.</p>
     <div class="so-install">
-      <a class="so-btn android primary" id="aAndroid" href="download.html">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v10.17l3.59-3.58L17 11l-5 5-5-5 1.41-1.41L11 13.17V3zM5 18h14v2H5z"/></svg>
-        <span>Download app<small>Android</small></span>
-      </a>
       <button class="so-btn ios" id="bIOS" type="button">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 5 7v10l7 5 7-5V7zM5 7l7 5 7-5M12 12v10" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
         <span>Save as web app<small>iPhone / iPad</small></span>
       </button>
     </div>
-    <p class="so-legal"><a href="download.html">Install the Android app</a><a href="privacy.html">Privacy</a><a href="terms.html">Terms</a><a href="https://github.com/morpius02-web/streamoke/issues" target="_blank" rel="noopener">Contact</a></p>
+    <p class="so-legal"><a href="privacy.html">Privacy</a><a href="terms.html">Terms</a><a href="https://github.com/morpius02-web/streamoke/issues" target="_blank" rel="noopener">Contact</a></p>
   </section>
 
   <main class="so-rail">
@@ -964,8 +958,8 @@ body{background:#0B0B11}
 function $(i){return document.getElementById(i)}
 function go(w){try{Android.open(w)}catch(e){}}
 function close(){try{Android.close()}catch(e){}}
-/* Device-aware install actions. Desktop shows both; phone/tablet sees only the
-   action that actually works on that platform. */
+/* "Save as web app" is an Add-to-Home-Screen hint for iPhone/iPad (and desktop);
+   Android hides it since the instructions are Safari-specific. */
 var UA=navigator.userAgent;
 var iOS=/iP(hone|ad|od)/.test(UA)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
 var android=/Android/i.test(UA);

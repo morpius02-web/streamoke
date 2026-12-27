@@ -88,6 +88,22 @@ h1{font-family:'Sora',sans-serif;font-size:clamp(1.7rem,4.5vw,2.6rem);letter-spa
 .rrow small{color:var(--dim)}
 .rrow .reserve{margin-left:auto;flex:none;border:0;border-radius:999px;background:linear-gradient(135deg,#0891b2,var(--cyan));color:#04222b;font-weight:800;padding:.42rem .85rem;font-size:.78rem;cursor:pointer}
 .rrow.cur{border-color:var(--cyan)}
+.armed{border-color:#ff3355!important;background:#ff33551f!important}
+.songpop{position:fixed;inset:0;z-index:80;display:none;place-items:center;background:#05030cb8;padding:1rem}
+.songpop.on{display:grid}
+.songpop-card{background:var(--panel);border:1px solid var(--line);border-radius:1.1rem;padding:1.1rem 1.1rem 1rem;max-width:min(26rem,94vw);width:100%;text-align:center;box-shadow:0 24px 60px #000000b3}
+.songpop-title{font-family:'Sora',sans-serif;font-weight:800;font-size:1.02rem;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.songpop-sub{color:var(--dim);font-size:.82rem;margin:.25rem 0 .9rem}
+.songpop-btns{display:flex;gap:.5rem;flex-wrap:wrap;justify-content:center}
+.songpop-btns button{border-radius:999px;padding:.6rem 1.15rem;font-weight:800;font-size:.88rem;cursor:pointer;border:1px solid var(--line)}
+.pop-play{background:linear-gradient(135deg,#0891b2,var(--cyan));border:0;color:#04222b}
+.pop-reserve{background:#a855f71f;border-color:#a855f766;color:#fff}
+.pop-cancel{background:#ffffff0d;color:var(--dim)}
+.mvbtns{display:inline-flex;gap:.3rem;margin-left:auto;flex:none}
+.mvbtn{border:1px solid var(--line);background:#ffffff0d;color:#fff;border-radius:.5rem;padding:.28rem .55rem;cursor:pointer;font-size:.8rem;line-height:1}
+.mvbtn:hover,.mvbtn:focus-visible{border-color:var(--cyan)}
+.qitem .rm{margin-left:.4rem}
+.rrow .reserve{margin-left:.4rem}
 .rtoast{position:absolute;left:50%;bottom:3.6rem;transform:translateX(-50%) translateY(.5rem);background:#241637f2;border:1px solid #22d3ee66;border-radius:999px;padding:.5rem 1rem;font-size:.82rem;opacity:0;pointer-events:none;transition:.25s;max-width:92%;text-align:center}
 .rtoast.on{opacity:1;transform:translateX(-50%)}
 /* --- room / QR remote link --- */
@@ -224,7 +240,7 @@ h1,h2{text-wrap:balance}
           <button type="button" id="rNextBtn">Next</button>
           <button type="button" id="rRoomBtn">Room</button>
           <span class="rsp"></span>
-          <span class="rhint">REMOTE — search &amp; reserve</span>
+          <span class="rhint">REMOTE — pick a song: Play or Reserve</span>
         </div>
         <div class="rpanel" id="rSearchPanel">
           <form id="rForm">
@@ -243,6 +259,7 @@ h1,h2{text-wrap:balance}
           <div id="qrbox"></div>
           <div class="roomcode" id="roomCodeLbl">------</div>
           <input class="roomlink" id="roomLink" type="text" readonly>
+          <div style="display:flex;gap:.5rem;align-items:center;justify-content:center;flex-wrap:wrap;margin-top:.55rem"><label for="myNameInput" style="font-size:.8rem;color:var(--dim);font-weight:700">Name:</label><input id="myNameInput" type="text" maxlength="40" placeholder="Your name" autocomplete="name" style="background:#ffffff0d;border:1px solid var(--line);border-radius:.6rem;color:#fff;padding:.45rem .7rem;font:inherit;min-width:11rem"></div>
           <div class="rowbtns">
             <button class="pill" id="roomCopyBtn" type="button">Copy link</button>
             <button class="pill" id="roomCloseBtn" type="button">Close</button>
@@ -254,11 +271,12 @@ h1,h2{text-wrap:balance}
     <section id="roomBar" style="display:none">
       <b>Remote · Room <span id="roomCodeLbl2">------</span></b>
       <small id="remoteNow">Walang tumutugtog pa.</small>
+      <div style="display:flex;gap:.5rem;align-items:center;margin-top:.55rem;flex-wrap:wrap"><label for="myNameInputR" style="font-size:.8rem;color:var(--dim);font-weight:700">Name:</label><input id="myNameInputR" type="text" maxlength="40" placeholder="Your name" autocomplete="name" style="background:#ffffff0d;border:1px solid var(--line);border-radius:.6rem;color:#fff;padding:.45rem .7rem;font:inherit;min-width:11rem"></div>
       <div style="display:flex;gap:.5rem;margin-top:.6rem;flex-wrap:wrap">
         <button class="pill" id="roomNextBtn" type="button">Next song</button>
         <a class="pill" href="youtube.html">Player screen</a>
       </div>
-      <small style="margin-top:.5rem">Mag-search sa ibaba at i-tap ang kanta para i-reserve nang sunod-sunod.</small>
+      <small style="margin-top:.5rem">Protection ON: ang isang tap sa kanta ay reserve/select lang — hindi agad magpe-play. I-tap ulit para mag-play. Ang pag-reserve ay hindi rin agad magsisimula ng tugtog.</small>
     </section>
     <div class="nowplay">
       <div class="t"><b id="npTitle">—</b><small id="npArtist">YouTube</small></div>
@@ -277,6 +295,28 @@ h1,h2{text-wrap:balance}
   </section>
 
   <p class="foot">Ang mga video ay galing sa YouTube. Ang ilang video ay hindi pumapayag na i-embed — kung kulay itim o may “video unavailable”, subukan ang “Open on YouTube” o pumili ng ibang result. Ang Stream Oke ay hindi nagho-host ng anumang media file dito.</p>
+</div>
+<div class="songpop" id="songPop" role="dialog" aria-modal="true" aria-labelledby="songPopTitle">
+  <div class="songpop-card">
+    <div class="songpop-title" id="songPopTitle">YouTube video</div>
+    <div class="songpop-sub" id="songPopSub">Ano ang gagawin sa kantang ito?</div>
+    <div class="songpop-btns">
+      <button type="button" id="popPlay" class="pop-play">Play now</button>
+      <button type="button" id="popReserve" class="pop-reserve">Reserve</button>
+      <button type="button" id="popCancel" class="pop-cancel">Cancel</button>
+    </div>
+  </div>
+</div>
+<div class="songpop" id="namePop" role="dialog" aria-modal="true" aria-labelledby="namePopTitle">
+  <div class="songpop-card">
+    <div class="songpop-title" id="namePopTitle">Sino ang magre-reserve?</div>
+    <div class="songpop-sub">Ilagay ang pangalan mo — lalabas ito sa queue at sa screen para sa fair turns.</div>
+    <input id="nameInput" type="text" maxlength="40" placeholder="Hal. Juan Dela Cruz" autocomplete="name" style="width:100%;background:#ffffff0d;border:1px solid var(--line);border-radius:.6rem;color:#fff;padding:.6rem .8rem;font:inherit;margin-bottom:.8rem">
+    <div class="songpop-btns">
+      <button type="button" id="nameSaveBtn" class="pop-play">Save name</button>
+      <button type="button" id="nameCancelBtn" class="pop-cancel">Cancel</button>
+    </div>
+  </div>
 </div>
 <div class="toast" id="toast"></div>
 
@@ -308,7 +348,7 @@ h1,h2{text-wrap:balance}
     cur=QUEUE.indexOf(it);
     stage.classList.add('on');stage.scrollIntoView({behavior:'smooth',block:'start'});
     $('npTitle').textContent=it.title||'YouTube video';
-    $('npArtist').textContent=it.artist||'YouTube';
+    $('npArtist').textContent=(it.artist||'YouTube')+(it.reserver?(' · reserved by '+it.reserver):'');
     $('ytLink').href='https://www.youtube.com/watch?v='+encodeURIComponent(it.id);
     renderQueue();
     fetch('/yt/video?id='+encodeURIComponent(it.id)).then(function(r){
@@ -338,14 +378,21 @@ h1,h2{text-wrap:balance}
     qb.style.display='';
     $('qN').textContent='('+QUEUE.length+')';
     $('qlist').innerHTML=QUEUE.map(function(x,i){
-      return '<button type="button" class="qitem'+(i===cur?' cur':'')+'" data-qi="'+i+'"><img alt="" loading="lazy" src="'+esc(x.art||'')+'"><span><b>'+esc(x.title||'')+'</b><small>'+esc(x.artist||'')+'</small></span><span class="rm pill" data-rm="'+i+'">Remove</span></button>';
+      return '<button type="button" class="qitem'+(i===cur?' cur':'')+'" data-qi="'+i+'"><img alt="" loading="lazy" src="'+esc(x.art||'')+'"><span><b>'+esc(x.title||'')+'</b><small>'+esc(x.artist||'')+(x.reserver?(' · '+esc(x.reserver)):'')+'</small></span><span class="mvbtns"><span class="mvbtn" data-dn="'+i+'" title="Move down" aria-label="Move down">↓</span><span class="mvbtn" data-up="'+i+'" title="Move up" aria-label="Move up">↑</span></span><span class="rm pill" data-rm="'+i+'">Remove</span></button>';
     }).join('');
   }
   $('qlist').addEventListener('click',function(e){
     var rm=e.target.closest&&e.target.closest('[data-rm]');
     if(rm){e.stopPropagation();var i=+rm.getAttribute('data-rm');var it=QUEUE[i];QUEUE.splice(i,1);if(i<cur)cur--;else if(i===cur)cur=-1;renderQueue();if(REMOTE&&it&&it.uid)roomPost('remove',{uid:it.uid}).then(function(){pollRoom()}).catch(function(){});return}
+    var mv=e.target.closest&&e.target.closest('[data-up],[data-dn]');
+    if(mv){e.stopPropagation();var mdir=mv.hasAttribute('data-up')?-1:1;var mi=parseInt(mv.getAttribute('data-up')!==null?mv.getAttribute('data-up'):mv.getAttribute('data-dn'),10);var mit=QUEUE[mi];if(!mit)return;
+      if(ROOM&&mit.uid){roomPost('reorder',{uid:mit.uid,dir:mdir}).then(function(){pollRoom()}).catch(function(){})}
+      else{var ni=mi+mdir;if(ni>=0&&ni<QUEUE.length){var tmp=QUEUE[mi];QUEUE[mi]=QUEUE[ni];QUEUE[ni]=tmp;if(cur===mi)cur=ni;else if(cur===ni)cur=mi;renderQueue()}}
+      return}
     var b=e.target.closest&&e.target.closest('[data-qi]');
-    if(b&&!REMOTE)playItem(QUEUE[+b.getAttribute('data-qi')]);
+    if(b){var qi=+b.getAttribute('data-qi');var qit=QUEUE[qi];if(!qit)return;
+      openSongPopup(qit,false,function(){playNowItem(qit)},null);
+    }
   });
 
   function renderResults(list){
@@ -355,13 +402,12 @@ h1,h2{text-wrap:balance}
   }
   grid.addEventListener('click',function(e){
     var add=e.target.closest&&e.target.closest('[data-add]');
-    if(add){e.stopPropagation();var it=lastResults[+add.getAttribute('data-add')];if(it){if(REMOTE)enqueueRoom(it);else{QUEUE.push(it);renderQueue();toast('Added to queue')}}return}
+    if(add){e.stopPropagation();var it=lastResults[+add.getAttribute('data-add')];if(it)reserveItem(it);return}
     var c=e.target.closest&&e.target.closest('.card');
     if(!c)return;
     var it2=lastResults[+c.getAttribute('data-i')];
     if(!it2)return;
-    if(REMOTE){enqueueRoom(it2);return}
-    if(QUEUE.indexOf(it2)<0)QUEUE.push(it2);playItem(it2);
+    openSongPopup(it2,true,function(){playNowItem(it2)},function(){reserveItem(it2)});
   });
 
   var lastResults=[];
@@ -407,7 +453,7 @@ h1,h2{text-wrap:balance}
     var n=$('rQN');if(n)n.textContent=QUEUE.length?'('+QUEUE.length+')':'';
     var list=$('rQList');if(!list)return;
     list.innerHTML=QUEUE.length?QUEUE.map(function(x,i){
-      return '<button type="button" class="rrow'+(i===cur?' cur':'')+'" data-rqi="'+i+'"><img alt="" loading="lazy" src="'+esc(x.art||'')+'"><span><b>'+esc(x.title||'')+'</b><small>'+esc(x.artist||'')+'</small></span><span class="reserve" data-rrm="'+i+'">Remove</span></button>';
+      return '<button type="button" class="rrow'+(i===cur?' cur':'')+'" data-rqi="'+i+'"><img alt="" loading="lazy" src="'+esc(x.art||'')+'"><span><b>'+esc(x.title||'')+'</b><small>'+esc(x.artist||'')+(x.reserver?(' · '+esc(x.reserver)):'')+'</small></span><span class="mvbtns"><span class="mvbtn" data-rdn="'+i+'" title="Move down" aria-label="Move down">↓</span><span class="mvbtn" data-rup="'+i+'" title="Move up" aria-label="Move up">↑</span></span><span class="reserve" data-rrm="'+i+'">Remove</span></button>';
     }).join(''):'<div class="empty" style="border:0;padding:1rem">Queue is empty — mag-search at mag-reserve ng kanta.</div>';
   }
   var _rqBase=renderQueue;
@@ -420,6 +466,7 @@ h1,h2{text-wrap:balance}
   $('rSearchBtn').onclick=function(){rToggle('search')};
   $('rQueueBtn').onclick=function(){rToggle('queue')};
   $('rNextBtn').onclick=function(){
+    if(ROOM){confirmTap('rnext',$('rNextBtn'),function(){roomPost('command',{type:'next'}).then(function(){pollRoom()}).catch(function(){})});return}
     if(cur>=0&&cur+1<QUEUE.length)playItem(QUEUE[cur+1]);
     else rtoast('Queue is empty — mag-reserve muna ng kanta sa Search.');
   };
@@ -442,16 +489,135 @@ h1,h2{text-wrap:balance}
   $('rResults').addEventListener('click',function(e){
     var t=e.target.closest&&e.target.closest('[data-ri],[data-ri2]');if(!t)return;
     var it=rData[+(t.getAttribute('data-ri')||t.getAttribute('data-ri2'))];if(!it)return;
-    QUEUE.push(it);renderQueue();
-    rtoast('Reserved: '+(it.title||'YouTube video'));
+    openSongPopup(it,true,function(){playNowItem(it)},function(){reserveItem(it)});
   });
   $('rQList').addEventListener('click',function(e){
     var rm=e.target.closest&&e.target.closest('[data-rrm]');
     if(rm){e.stopPropagation();var i=+rm.getAttribute('data-rrm');QUEUE.splice(i,1);if(i<cur)cur--;else if(i===cur)cur=-1;renderQueue();return}
+    var mv=e.target.closest&&e.target.closest('[data-rup],[data-rdn]');
+    if(mv){e.stopPropagation();var mdir=mv.hasAttribute('data-rup')?-1:1;var mi=parseInt(mv.getAttribute('data-rup')!==null?mv.getAttribute('data-rup'):mv.getAttribute('data-rdn'),10);var mit=QUEUE[mi];if(!mit)return;
+      if(ROOM&&mit.uid){roomPost('reorder',{uid:mit.uid,dir:mdir}).then(function(){pollRoom()}).catch(function(){})}
+      else{var ni=mi+mdir;if(ni>=0&&ni<QUEUE.length){var tmp=QUEUE[mi];QUEUE[mi]=QUEUE[ni];QUEUE[ni]=tmp;if(cur===mi)cur=ni;else if(cur===ni)cur=mi;renderQueue()}}
+      return}
     var b=e.target.closest&&e.target.closest('[data-rqi]');
-    if(b)playItem(QUEUE[+b.getAttribute('data-rqi')]);
+    if(b){var ri=+b.getAttribute('data-rqi');var rit=QUEUE[ri];if(!rit)return;
+      openSongPopup(rit,false,function(){playNowItem(rit)},null);
+    }
   });
   renderRemoteQueue();
+
+  /* ---------- play protection: tap once = arm/select, tap again = play ---------- */
+  var armedKey=null,armedUntil=0,armT=null;
+  function disarm(){armedKey=null;var a=document.querySelectorAll('.armed');for(var j=0;j<a.length;j++)a[j].classList.remove('armed')}
+  function confirmTap(key,btnEl,action){
+    var now=Date.now();
+    if(armedKey===key&&now<armedUntil){
+      armedKey=null;clearTimeout(armT);disarm();action();return;
+    }
+    armedKey=key;armedUntil=now+4000;
+    disarm();
+    if(btnEl)btnEl.classList.add('armed');
+    clearTimeout(armT);
+    armT=setTimeout(function(){armedKey=null;disarm()},4100);
+    var msg='Tap again to play';
+    if(typeof REMOTE!=='undefined'&&REMOTE)toast(msg);else rtoast(msg);
+  }
+
+  /* ---------- reserver name (fair turns attribution) ---------- */
+  function myName(){try{return (localStorage.getItem('yt_room_name')||'').trim()}catch(e){return ''}}
+  function setMyName(n){
+    n=String(n||'').trim().slice(0,40);
+    try{localStorage.setItem('yt_room_name',n)}catch(e){}
+    var a=$('myNameInput'),b=$('myNameInputR');
+    if(a)a.value=n;if(b)b.value=n;
+  }
+  var pendingNameAction=null;
+  function ensureName(cb){
+    var n=myName();
+    if(n){cb(n);return}
+    pendingNameAction=cb;
+    var inp=$('nameInput');inp.value='';
+    var host=document.fullscreenElement||document.body;
+    host.appendChild($('namePop'));
+    $('namePop').classList.add('on');
+    setTimeout(function(){try{inp.focus()}catch(e){}},60);
+  }
+  function closeNamePop(){
+    $('namePop').classList.remove('on');
+    document.body.appendChild($('namePop'));
+  }
+  $('nameSaveBtn').onclick=function(){
+    var n=($('nameInput').value||'').trim().slice(0,40)||'Guest';
+    setMyName(n);closeNamePop();
+    var cb=pendingNameAction;pendingNameAction=null;
+    if(cb)cb(n);
+  };
+  $('nameCancelBtn').onclick=function(){
+    closeNamePop();pendingNameAction=null;
+    toast('Walang name — hindi natuloy ang reserve/play.');
+  };
+  $('nameInput').addEventListener('keydown',function(e){if(e.key==='Enter'){$('nameSaveBtn').click()}});
+  [$('myNameInput'),$('myNameInputR')].forEach(function(el){
+    if(!el)return;
+    el.value=myName();
+    el.addEventListener('change',function(){setMyName(el.value)});
+  });
+
+  /* ---------- song choice popup: Play now vs Reserve (play protection) ---------- */
+  var popState=null;
+  function openSongPopup(it,allowReserve,onPlay,onReserve){
+    if(!it)return;
+    popState={it:it,onPlay:onPlay,onReserve:onReserve};
+    $('songPopTitle').textContent=it.title||'YouTube video';
+    $('songPopSub').textContent=(it.artist?('by '+it.artist+' · '):'')+(it.reserver?('reserved by '+it.reserver+' · '):'')+'Ano ang gagawin sa kantang ito?';
+    $('popReserve').style.display=allowReserve?'':'none';
+    var host=document.fullscreenElement||document.body;
+    host.appendChild($('songPop'));
+    $('songPop').classList.add('on');
+    try{$('popPlay').focus()}catch(e){}
+  }
+  function closeSongPopup(){
+    $('songPop').classList.remove('on');
+    document.body.appendChild($('songPop'));
+    popState=null;disarm();
+  }
+  $('popPlay').onclick=function(){var s=popState;closeSongPopup();if(s&&s.onPlay)s.onPlay()};
+  $('popReserve').onclick=function(){var s=popState;closeSongPopup();if(s&&s.onReserve)s.onReserve()};
+  $('popCancel').onclick=closeSongPopup;
+  $('songPop').addEventListener('click',function(e){if(e.target.id==='songPop')closeSongPopup()});
+  function playNowItem(it){
+    if(REMOTE||ROOM){
+      if(it.uid&&ROOM){
+        roomPost('command',{type:'play_item',uid:it.uid})
+          .then(function(){pollRoom()})
+          .catch(function(){toast('Hindi ma-play ang kanta. Check connection.')});
+        return;
+      }
+      ensureName(function(nm){
+        roomPost('enqueue',{id:it.id,title:it.title,artist:it.artist,art:it.art,duration:it.duration,reserver:nm})
+          .then(function(j){return roomPost('command',{type:'play_item',uid:j.uid})})
+          .then(function(){pollRoom()})
+          .catch(function(){toast('Hindi ma-play ang kanta. Check connection.')});
+      });
+      return;
+    }
+    if(QUEUE.indexOf(it)<0)QUEUE.push(it);
+    playItem(it);
+  }
+  function reserveItem(it){
+    if(REMOTE){ensureName(function(nm){enqueueRoom(it,nm)});return}
+    if(ROOM){
+      if(it.uid){toast('Nasa queue na ito');return}
+      ensureName(function(nm){
+        roomPost('enqueue',{id:it.id,title:it.title,artist:it.artist,art:it.art,duration:it.duration,reserver:nm})
+          .then(function(){toast('Na-reserve: '+(it.title||''));pollRoom()})
+          .catch(function(){toast('Hindi ma-reserve. Check connection.')});
+      });
+      return;
+    }
+    if(QUEUE.indexOf(it)>=0){toast('Nasa queue na ito');return}
+    QUEUE.push(it);renderQueue();toast('Na-reserve: '+(it.title||''));
+  }
 
   /* ---------- room link: player screen <-> phone remote (QR) ---------- */
   var params=new URLSearchParams(location.search);
@@ -460,9 +626,9 @@ h1,h2{text-wrap:balance}
   var roomTimer=null,seenRev=0,roomNowUid=null,roomBusy=false;
   function roomApi(path,opts){return fetch(path,opts).then(function(r){return r.json()})}
   function roomPost(action,body){return roomApi('/ytlink/'+encodeURIComponent(ROOM)+'/'+action,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body||{})})}
-  function enqueueRoom(it){
+  function enqueueRoom(it,name){
     if(!ROOM)return;
-    roomPost('enqueue',{id:it.id,title:it.title,artist:it.artist,art:it.art,duration:it.duration}).then(function(){
+    roomPost('enqueue',{id:it.id,title:it.title,artist:it.artist,art:it.art,duration:it.duration,reserver:name||'Guest'}).then(function(){
       toast('Na-reserve: '+(it.title||'YouTube video'));pollRoom();
     }).catch(function(){toast('Hindi ma-reserve. Check connection.')});
   }
@@ -507,8 +673,12 @@ h1,h2{text-wrap:balance}
       }
       if(REMOTE){
         QUEUE=(st.queue||[]).slice();cur=-1;renderQueue();
-        $('remoteNow').textContent=st.now?('Now playing: '+(st.now.title||'')):'Walang tumutugtog pa — mag-reserve ng kanta.';
+        $('remoteNow').textContent=st.now?('Now playing: '+(st.now.title||'')+(st.now.reserver?(' — reserved by '+st.now.reserver):'')):'Walang tumutugtog pa — mag-reserve ng kanta.';
         var lc=$('roomCodeLbl2');if(lc)lc.textContent=ROOM;
+      }
+      if(!REMOTE){
+        var sig=(st.queue||[]).map(function(q){return q.uid}).join(',');
+        if(sig!==pollRoom._sig){pollRoom._sig=sig;QUEUE=(st.queue||[]).slice();if(!roomNowUid)cur=-1;renderQueue()}
       }
       var cmd=st.cmd;
       if(cmd&&cmd.rev>seenRev){
@@ -519,13 +689,13 @@ h1,h2{text-wrap:balance}
           else if(cmd.type==='stop'){roomNowUid=null;dropEmbed();vid.pause();vid.removeAttribute('src');vid.load()}
         }
       }
-      if(!REMOTE&&!st.now&&st.queue&&st.queue.length&&!roomNowUid){
-        roomPost('command',{type:'next'}).catch(function(){});
-      }
+      /* Play protection: reserving a song never auto-starts playback.
+         Playback only starts via an explicit play (tap-twice on a queued
+         item, Next) or by natural advance after a song ends. */
     }).catch(function(){roomBusy=false});
   }
   vid.addEventListener('ended',function(){
-    if(ROOM&&roomNowUid&&!REMOTE){var u=roomNowUid;roomNowUid=null;roomPost('done',{uid:u}).then(function(){pollRoom()}).catch(function(){})}
+    if(ROOM&&roomNowUid&&!REMOTE){var u=roomNowUid;roomNowUid=null;roomPost('done',{uid:u}).then(function(){return roomPost('command',{type:'next'})}).then(function(){pollRoom()}).catch(function(){})}
   });
   $('bRoomBtn').onclick=function(){if(ROOM&&!REMOTE){stopRoom();toast('Remote disconnected')}else openRoom()};
   var rb=$('rRoomBtn');if(rb)rb.onclick=function(){openRoom()};
@@ -535,7 +705,10 @@ h1,h2{text-wrap:balance}
     if(navigator.clipboard)navigator.clipboard.writeText(l.value).catch(function(){});
     toast('Link copied');
   };
-  $('roomNextBtn').onclick=function(){if(ROOM)roomPost('command',{type:'next'}).then(function(){pollRoom()}).catch(function(){})};
+  $('roomNextBtn').onclick=function(){
+    if(!ROOM)return;
+    confirmTap('roomnext',$('roomNextBtn'),function(){roomPost('command',{type:'next'}).then(function(){pollRoom()}).catch(function(){})});
+  };
   if(REMOTE&&ROOM){
     document.body.classList.add('remote-mode');
     stage.classList.remove('on');

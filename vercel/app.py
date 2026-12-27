@@ -394,7 +394,7 @@ def _room_get(code, create=False):
         del _ROOMS[code]
         room = None
     if room is None and create:
-        room = {"queue": [], "now": None, "rev": 0, "cmd": None, "ts": now}
+        room = {"queue": [], "now": None, "rev": 0, "cmd": None, "ts": now, "seq": 0}
         _ROOMS[code] = room
     if room is not None:
         room["ts"] = now
@@ -431,17 +431,31 @@ async def ytlink_enqueue(code: str, request: Request):
         return JSONResponse({"error": "invalid json"}, status_code=400, headers=CORS)
     if not body.get("id"):
         return JSONResponse({"error": "missing id"}, status_code=400, headers=CORS)
-    item = {
-        "uid": _uuid.uuid4().hex[:10],
-        "id": str(body.get("id")),
-        "title": str(body.get("title") or "YouTube video")[:200],
-        "artist": str(body.get("artist") or "YouTube")[:120],
-        "art": str(body.get("art") or "")[:500],
-        "duration": str(body.get("duration") or "")[:30],
-    }
+    reserver = str(body.get("reserver") or "Guest").strip()[:40] or "Guest"
     with _ROOMS_LOCK:
         room = _room_get(code, create=True)
-        room["queue"].append(item)
+        # Fair turns: a reserver's Nth queued song gets round N-1 (their 1st
+        # song is round 0), and new songs insert before the first queued song
+        # of a later round — so everyone gets one turn before anyone's
+        # second song plays. Manual reorder still applies on top.
+        prior = ([room["now"]] if room["now"] else []) + room["queue"]
+        rnd = sum(1 for q in prior
+                  if str(q.get("reserver") or "Guest").strip().lower() == reserver.lower())
+        room["seq"] = room.get("seq", 0) + 1
+        item = {
+            "uid": _uuid.uuid4().hex[:10],
+            "id": str(body.get("id")),
+            "title": str(body.get("title") or "YouTube video")[:200],
+            "artist": str(body.get("artist") or "YouTube")[:120],
+            "art": str(body.get("art") or "")[:500],
+            "duration": str(body.get("duration") or "")[:30],
+            "reserver": reserver,
+            "round": rnd,
+            "seq": room["seq"],
+        }
+        idx = next((i for i, q in enumerate(room["queue"]) if int(q.get("round") or 0) > rnd),
+                   len(room["queue"]))
+        room["queue"].insert(idx, item)
         if len(room["queue"]) > 60:
             room["queue"] = room["queue"][-60:]
         return JSONResponse({"ok": True, "uid": item["uid"], "queue_len": len(room["queue"])}, headers=CORS)
@@ -459,6 +473,30 @@ async def ytlink_remove(code: str, request: Request):
         if room is None:
             return JSONResponse({"error": "room not found or expired"}, status_code=404, headers=CORS)
         room["queue"] = [q for q in room["queue"] if q.get("uid") != uid]
+        return JSONResponse(_room_state(code.upper(), room), headers=CORS)
+
+
+@app.post("/ytlink/{code}/reorder")
+async def ytlink_reorder(code: str, request: Request):
+    """Move a queued song one step up/down (dir=-1|1) for remote queue mgmt."""
+    try:
+        body = await request.json()
+    except Exception:
+        return JSONResponse({"error": "invalid json"}, status_code=400, headers=CORS)
+    uid = str(body.get("uid") or "")
+    try:
+        direction = int(body.get("dir") or 0)
+    except Exception:
+        direction = 0
+    with _ROOMS_LOCK:
+        room = _room_get(code)
+        if room is None:
+            return JSONResponse({"error": "room not found or expired"}, status_code=404, headers=CORS)
+        idx = next((i for i, q in enumerate(room["queue"]) if q.get("uid") == uid), -1)
+        if idx >= 0 and direction in (-1, 1):
+            ni = idx + direction
+            if 0 <= ni < len(room["queue"]):
+                room["queue"][idx], room["queue"][ni] = room["queue"][ni], room["queue"][idx]
         return JSONResponse(_room_state(code.upper(), room), headers=CORS)
 
 
@@ -482,6 +520,13 @@ async def ytlink_command(code: str, request: Request):
                 room["now"] = None
                 room["rev"] += 1
                 room["cmd"] = {"type": "stop", "rev": room["rev"]}
+        elif ctype == "play_item":
+            uid = str(body.get("uid") or "")
+            idx = next((i for i, q in enumerate(room["queue"]) if q.get("uid") == uid), -1)
+            if idx >= 0:
+                room["now"] = room["queue"].pop(idx)
+                room["rev"] += 1
+                room["cmd"] = {"type": "play", "item": room["now"], "rev": room["rev"]}
         elif ctype == "skip":
             room["rev"] += 1
             room["cmd"] = {"type": "skip", "rev": room["rev"]}

@@ -211,23 +211,23 @@ h1,h2{text-wrap:balance}
     <a class="pill" href="index.html">Stream Oke home</a>
   </div>
 
-  <h1>Maghanap ng karaoke,<br>kumanta nang todo.</h1>
-  <p class="lede">OPM, love songs, at mga kantang pang-videoke — hanapin ang gusto mong kantahin at i-play nang full screen. Libre, walang sign-in.</p>
+  <h1>Find a karaoke song,<br>sing your heart out.</h1>
+  <p class="lede">OPM, love songs, and videoke favorites — find the song you want to sing and play it fullscreen. Free, no sign-in.</p>
 
   <form class="searchrow" id="fSearch">
     <label class="searchbox">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.5 14h-.79l-.28-.27A6.47 6.47 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.39 4.23-1.23l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5 5 7.01 7.01 5 9.5 5S14 7.01 14 9.5 11.99 14 9.5 14z"/></svg>
-      <input id="q" type="search" placeholder="Search karaoke songs… hal. Habang May Buhay karaoke" autocomplete="off" enterkeyhint="search">
+      <input id="q" type="search" placeholder="Search karaoke songs… e.g. Habang May Buhay karaoke" autocomplete="off" enterkeyhint="search">
     </label>
     <button class="gosearch" type="submit">Search</button>
   </form>
   <div class="chips" id="chips">
     <button type="button" data-q="opm karaoke">OPM Karaoke</button>
     <button type="button" data-q="tagalog love song karaoke">Tagalog Love Songs</button>
-    <button type="button" data-q="christmas karaoke pinoy">Pinoy Christmas</button>
+    <button type="button" data-q="christmas karaoke pinoy">Filipino Christmas</button>
     <button type="button" data-q="birthday song karaoke">Birthday</button>
     <button type="button" data-q="international love song karaoke">Love Songs</button>
-    <button type="button" data-q="rap karaoke pinoy">Pinoy Rap</button>
+    <button type="button" data-q="rap karaoke pinoy">Filipino Rap</button>
   </div>
 
   <section class="stage" id="stage">
@@ -255,7 +255,7 @@ h1,h2{text-wrap:balance}
       <div class="roommodal" id="roomModal">
         <div class="roomcard">
           <h3>Remote control</h3>
-          <p>I-scan ang QR gamit ang phone camera para maging remote — makakapag-search at makakapag-reserve ng kanta habang tuloy ang fullscreen dito.</p>
+          <p>Scan the QR with your phone camera to turn it into the remote — search and reserve songs while playback continues fullscreen here.</p>
           <div id="qrbox"></div>
           <div class="roomcode" id="roomCodeLbl">------</div>
           <input class="roomlink" id="roomLink" type="text" readonly>
@@ -270,13 +270,13 @@ h1,h2{text-wrap:balance}
 
     <section id="roomBar" style="display:none">
       <b>Remote · Room <span id="roomCodeLbl2">------</span></b>
-      <small id="remoteNow">Walang tumutugtog pa.</small>
+      <small id="remoteNow">Nothing playing yet.</small>
       <div style="display:flex;gap:.5rem;align-items:center;margin-top:.55rem;flex-wrap:wrap"><label for="myNameInputR" style="font-size:.8rem;color:var(--dim);font-weight:700">Name:</label><input id="myNameInputR" type="text" maxlength="40" placeholder="Your name" autocomplete="name" style="background:#ffffff0d;border:1px solid var(--line);border-radius:.6rem;color:#fff;padding:.45rem .7rem;font:inherit;min-width:11rem"></div>
       <div style="display:flex;gap:.5rem;margin-top:.6rem;flex-wrap:wrap">
         <button class="pill" id="roomNextBtn" type="button">Next song</button>
         <a class="pill" href="youtube.html">Player screen</a>
       </div>
-      <small style="margin-top:.5rem">Protection ON: ang isang tap sa kanta ay reserve/select lang — hindi agad magpe-play. I-tap ulit para mag-play. Ang pag-reserve ay hindi rin agad magsisimula ng tugtog.</small>
+      <small style="margin-top:.5rem">Play protection ON: tapping a song only reserves/selects it — it never plays right away. Tap again to play. Reserving also never starts playback by itself.</small>
     </section>
     <div class="nowplay">
       <div class="t"><b id="npTitle">—</b><small id="npArtist">YouTube</small></div>
@@ -287,19 +287,19 @@ h1,h2{text-wrap:balance}
   </section>
 
   <div class="grid" id="grid"></div>
-  <div class="empty" id="empty">Hinihintayan ang unang kanta… mag-search sa itaas.</div>
+  <div class="empty" id="empty">Waiting for the first song… search above.</div>
 
   <section class="queuebox" id="queuebox" style="display:none">
     <h2>Queue <small id="qN" style="color:var(--dim);font-size:.8rem"></small></h2>
     <div id="qlist"></div>
   </section>
 
-  <p class="foot">Ang mga video ay galing sa YouTube. Ang ilang video ay hindi pumapayag na i-embed — kung kulay itim o may “video unavailable”, subukan ang “Open on YouTube” o pumili ng ibang result. Ang Stream Oke ay hindi nagho-host ng anumang media file dito.</p>
+  <p class="foot">Videos come from YouTube. Some videos do not allow embedding — if the screen is black or shows “video unavailable”, try “Open on YouTube” or pick another result. Stream Oke does not host any media files here.</p>
 </div>
 <div class="songpop" id="songPop" role="dialog" aria-modal="true" aria-labelledby="songPopTitle">
   <div class="songpop-card">
     <div class="songpop-title" id="songPopTitle">YouTube video</div>
-    <div class="songpop-sub" id="songPopSub">Ano ang gagawin sa kantang ito?</div>
+    <div class="songpop-sub" id="songPopSub">What should happen with this song?</div>
     <div class="songpop-btns">
       <button type="button" id="popPlay" class="pop-play">Play now</button>
       <button type="button" id="popReserve" class="pop-reserve">Reserve</button>
@@ -309,9 +309,9 @@ h1,h2{text-wrap:balance}
 </div>
 <div class="songpop" id="namePop" role="dialog" aria-modal="true" aria-labelledby="namePopTitle">
   <div class="songpop-card">
-    <div class="songpop-title" id="namePopTitle">Sino ang magre-reserve?</div>
-    <div class="songpop-sub">Ilagay ang pangalan mo — lalabas ito sa queue at sa screen para sa fair turns.</div>
-    <input id="nameInput" type="text" maxlength="40" placeholder="Hal. Juan Dela Cruz" autocomplete="name" style="width:100%;background:#ffffff0d;border:1px solid var(--line);border-radius:.6rem;color:#fff;padding:.6rem .8rem;font:inherit;margin-bottom:.8rem">
+    <div class="songpop-title" id="namePopTitle">Who is reserving this song?</div>
+    <div class="songpop-sub">Enter your name — it will show in the queue and on the player screen for fair turns.</div>
+    <input id="nameInput" type="text" maxlength="40" placeholder="e.g. Juan Dela Cruz" autocomplete="name" style="width:100%;background:#ffffff0d;border:1px solid var(--line);border-radius:.6rem;color:#fff;padding:.6rem .8rem;font:inherit;margin-bottom:.8rem">
     <div class="songpop-btns">
       <button type="button" id="nameSaveBtn" class="pop-play">Save name</button>
       <button type="button" id="nameCancelBtn" class="pop-cancel">Cancel</button>
@@ -421,11 +421,11 @@ h1,h2{text-wrap:balance}
       return r.json();
     }).then(function(j){
       lastResults=(j&&j.results)||[];
-      if(!lastResults.length){empty.style.display='';empty.textContent='Walang nahanap. Subukan ang ibang titolo o artist.';renderResults([]);return}
+      if(!lastResults.length){empty.style.display='';empty.textContent='Nothing found. Try another title or artist.';renderResults([]);return}
       empty.style.display='none';
       renderResults(lastResults);
     }).catch(function(){
-      empty.style.display='';empty.textContent='Hindi ma-contact ang YouTube ngayon. Check your connection tapos subukan ulit.';
+      empty.style.display='';empty.textContent='Cannot reach YouTube right now. Check your connection and try again.';
     });
   }
 
@@ -454,7 +454,7 @@ h1,h2{text-wrap:balance}
     var list=$('rQList');if(!list)return;
     list.innerHTML=QUEUE.length?QUEUE.map(function(x,i){
       return '<button type="button" class="rrow'+(i===cur?' cur':'')+'" data-rqi="'+i+'"><img alt="" loading="lazy" src="'+esc(x.art||'')+'"><span><b>'+esc(x.title||'')+'</b><small>'+esc(x.artist||'')+(x.reserver?(' · '+esc(x.reserver)):'')+'</small></span><span class="mvbtns"><span class="mvbtn" data-rdn="'+i+'" title="Move down" aria-label="Move down">↓</span><span class="mvbtn" data-rup="'+i+'" title="Move up" aria-label="Move up">↑</span></span><span class="reserve" data-rrm="'+i+'">Remove</span></button>';
-    }).join(''):'<div class="empty" style="border:0;padding:1rem">Queue is empty — mag-search at mag-reserve ng kanta.</div>';
+    }).join(''):'<div class="empty" style="border:0;padding:1rem">Queue is empty — search and reserve a song.</div>';
   }
   var _rqBase=renderQueue;
   renderQueue=function(){_rqBase();renderRemoteQueue()};
@@ -468,14 +468,14 @@ h1,h2{text-wrap:balance}
   $('rNextBtn').onclick=function(){
     if(ROOM){confirmTap('rnext',$('rNextBtn'),function(){roomPost('command',{type:'next'}).then(function(){pollRoom()}).catch(function(){})});return}
     if(cur>=0&&cur+1<QUEUE.length)playItem(QUEUE[cur+1]);
-    else rtoast('Queue is empty — mag-reserve muna ng kanta sa Search.');
+    else rtoast('Queue is empty — reserve a song from Search first.');
   };
   var rData=[];
   function renderRemoteResults(list){
     rData=list;
     $('rResults').innerHTML=list.length?list.map(function(x,i){
       return '<button type="button" class="rrow" data-ri="'+i+'"><img alt="" loading="lazy" src="'+esc(x.art||'')+'"><span><b>'+esc(x.title||'')+'</b><small>'+esc(x.artist||'')+' · '+esc(x.duration||'')+'</small></span><span class="reserve" data-ri2="'+i+'">Reserve</span></button>';
-    }).join(''):'<div class="empty" style="border:0;padding:1rem">Walang nahanap. Subukan ang ibang titolo.</div>';
+    }).join(''):'<div class="empty" style="border:0;padding:1rem">Nothing found. Try another title.</div>';
   }
   function remoteSearch(q){
     q=withKaraoke(q);if(!q)return;
@@ -483,7 +483,7 @@ h1,h2{text-wrap:balance}
     fetch('/yt/search?q='+encodeURIComponent(q)).then(function(r){
       if(!r.ok)throw new Error('HTTP '+r.status);return r.json();
     }).then(function(j){renderRemoteResults((j&&j.results)||[])})
-    .catch(function(){$('rResults').innerHTML='<div class="empty" style="border:0;padding:1rem">Hindi ma-contact ang YouTube. Subukan ulit.</div>'});
+    .catch(function(){$('rResults').innerHTML='<div class="empty" style="border:0;padding:1rem">Cannot reach YouTube. Try again.</div>'});
   }
   $('rForm').addEventListener('submit',function(e){e.preventDefault();remoteSearch($('rQ').value)});
   $('rResults').addEventListener('click',function(e){
@@ -554,7 +554,7 @@ h1,h2{text-wrap:balance}
   };
   $('nameCancelBtn').onclick=function(){
     closeNamePop();pendingNameAction=null;
-    toast('Walang name — hindi natuloy ang reserve/play.');
+    toast('No name entered — reserve/play cancelled.');
   };
   $('nameInput').addEventListener('keydown',function(e){if(e.key==='Enter'){$('nameSaveBtn').click()}});
   [$('myNameInput'),$('myNameInputR')].forEach(function(el){
@@ -569,7 +569,7 @@ h1,h2{text-wrap:balance}
     if(!it)return;
     popState={it:it,onPlay:onPlay,onReserve:onReserve};
     $('songPopTitle').textContent=it.title||'YouTube video';
-    $('songPopSub').textContent=(it.artist?('by '+it.artist+' · '):'')+(it.reserver?('reserved by '+it.reserver+' · '):'')+'Ano ang gagawin sa kantang ito?';
+    $('songPopSub').textContent=(it.artist?('by '+it.artist+' · '):'')+(it.reserver?('reserved by '+it.reserver+' · '):'')+'What should happen with this song?';
     $('popReserve').style.display=allowReserve?'':'none';
     var host=document.fullscreenElement||document.body;
     host.appendChild($('songPop'));
@@ -590,14 +590,14 @@ h1,h2{text-wrap:balance}
       if(it.uid&&ROOM){
         roomPost('command',{type:'play_item',uid:it.uid})
           .then(function(){pollRoom()})
-          .catch(function(){toast('Hindi ma-play ang kanta. Check connection.')});
+          .catch(function(){toast('Cannot play this song. Check your connection.')});
         return;
       }
       ensureName(function(nm){
         roomPost('enqueue',{id:it.id,title:it.title,artist:it.artist,art:it.art,duration:it.duration,reserver:nm})
           .then(function(j){return roomPost('command',{type:'play_item',uid:j.uid})})
           .then(function(){pollRoom()})
-          .catch(function(){toast('Hindi ma-play ang kanta. Check connection.')});
+          .catch(function(){toast('Cannot play this song. Check your connection.')});
       });
       return;
     }
@@ -607,16 +607,16 @@ h1,h2{text-wrap:balance}
   function reserveItem(it){
     if(REMOTE){ensureName(function(nm){enqueueRoom(it,nm)});return}
     if(ROOM){
-      if(it.uid){toast('Nasa queue na ito');return}
+      if(it.uid){toast('Already in the queue');return}
       ensureName(function(nm){
         roomPost('enqueue',{id:it.id,title:it.title,artist:it.artist,art:it.art,duration:it.duration,reserver:nm})
-          .then(function(){toast('Na-reserve: '+(it.title||''));pollRoom()})
-          .catch(function(){toast('Hindi ma-reserve. Check connection.')});
+          .then(function(){toast('Reserved: '+(it.title||''));pollRoom()})
+          .catch(function(){toast('Cannot reserve. Check your connection.')});
       });
       return;
     }
-    if(QUEUE.indexOf(it)>=0){toast('Nasa queue na ito');return}
-    QUEUE.push(it);renderQueue();toast('Na-reserve: '+(it.title||''));
+    if(QUEUE.indexOf(it)>=0){toast('Already in the queue');return}
+    QUEUE.push(it);renderQueue();toast('Reserved: '+(it.title||''));
   }
 
   /* ---------- room link: player screen <-> phone remote (QR) ---------- */
@@ -629,8 +629,8 @@ h1,h2{text-wrap:balance}
   function enqueueRoom(it,name){
     if(!ROOM)return;
     roomPost('enqueue',{id:it.id,title:it.title,artist:it.artist,art:it.art,duration:it.duration,reserver:name||'Guest'}).then(function(){
-      toast('Na-reserve: '+(it.title||'YouTube video'));pollRoom();
-    }).catch(function(){toast('Hindi ma-reserve. Check connection.')});
+      toast('Reserved: '+(it.title||'YouTube video'));pollRoom();
+    }).catch(function(){toast('Cannot reserve. Check your connection.')});
   }
   function roomUrl(){return location.origin.replace(/\/+$/,'')+'/youtube.html?room='+ROOM+'&remote=1'}
   function showRoomModal(){
@@ -648,11 +648,11 @@ h1,h2{text-wrap:balance}
   }
   function openRoom(){
     ensureRoom().then(function(){
-      if(!ROOM){toast('Hindi makagawa ng room.');return}
+      if(!ROOM){toast('Cannot create a room.');return}
       startPolling();showRoomModal();
       var b=$('bRoomBtn');if(b)b.textContent='Remote: '+ROOM;
       rtoast('Room '+ROOM+' connected — scan the QR to open the remote');
-    }).catch(function(){toast('Hindi ma-contact ang server.')});
+    }).catch(function(){toast('Cannot reach the server.')});
   }
   function stopRoom(){
     if(roomTimer){clearInterval(roomTimer);roomTimer=null}
@@ -668,12 +668,12 @@ h1,h2{text-wrap:balance}
     roomApi('/ytlink/'+encodeURIComponent(ROOM)+'/state').then(function(st){
       roomBusy=false;
       if(!st||st.error){
-        if(REMOTE)$('remoteNow').textContent='Nawala ang room — buksan ulit ang QR mula sa player screen.';
+        if(REMOTE)$('remoteNow').textContent='Room lost — open the QR link from the player screen again.';
         stopRoom();return;
       }
       if(REMOTE){
         QUEUE=(st.queue||[]).slice();cur=-1;renderQueue();
-        $('remoteNow').textContent=st.now?('Now playing: '+(st.now.title||'')+(st.now.reserver?(' — reserved by '+st.now.reserver):'')):'Walang tumutugtog pa — mag-reserve ng kanta.';
+        $('remoteNow').textContent=st.now?('Now playing: '+(st.now.title||'')+(st.now.reserver?(' — reserved by '+st.now.reserver):'')):'Nothing playing yet — reserve a song.';
         var lc=$('roomCodeLbl2');if(lc)lc.textContent=ROOM;
       }
       if(!REMOTE){
